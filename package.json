@@ -71,7 +71,7 @@
     "eslint-plugin-import-x": "^4.16.1",
     "eslint-plugin-react-hooks": "^6.0.0",
     "jsdom": "^26.1.0",
-    "knip": "^5.62.0",
+    "knip": "^6.32.2",
     "lefthook": "^1.12.2",
     "pino-pretty": "^13.0.0",
     "prettier": "^3.6.2",
