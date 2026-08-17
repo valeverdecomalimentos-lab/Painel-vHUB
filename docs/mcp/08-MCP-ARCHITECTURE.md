@@ -54,6 +54,30 @@ Catálogo de componentes de UI            →  shadcn
 A regra que mantém isso honesto: **se dois servidores respondem a mesma pergunta, um dos
 dois sai.** Não existe "instalar os dois por garantia".
 
+### Custo de contexto medido (handshake em 2026-08-17)
+
+O §24 pergunta "qual é o custo de contexto?". Estes são os números reais, não estimativas:
+
+| Servidor        | Ferramentas |
+| --------------- | ----------: |
+| chrome-devtools |      **29** |
+| serena          |          14 |
+| repowise        |          11 |
+| memory          |           9 |
+| shadcn          |           7 |
+| context7        |           2 |
+| **Total stdio** |      **72** |
+
+Duas leituras práticas:
+
+1. **`chrome-devtools` sozinho é 40% do custo.** Ele só rende durante trabalho de UI e de
+   performance. Em sessões de domínio, importação ou release, **desligue-o** — é o maior
+   ganho de contexto disponível por uma única ação.
+2. Context7 custa quase nada (2 ferramentas) e evita a classe de erro mais cara do agente:
+   escrever código contra uma API que ele lembra errado. Melhor relação custo/benefício da lista.
+
+Reavaliar estes números a cada onda de migração (§82).
+
 ---
 
 ## 2. TIER 0 — Obrigatórios (instalados)
