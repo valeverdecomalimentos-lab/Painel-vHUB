@@ -11,9 +11,9 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "electron-vite dev",
-    "start": "electron-vite preview",
-    "build": "npm run typecheck && electron-vite build",
+    "dev": "node scripts/electron-vite.mjs dev",
+    "start": "node scripts/electron-vite.mjs preview",
+    "build": "npm run typecheck && node scripts/electron-vite.mjs build",
     "package": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.e2e.json",

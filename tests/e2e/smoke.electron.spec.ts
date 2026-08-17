@@ -1,5 +1,5 @@
-import { join } from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+import { expect, test, type ElectronApplication } from '@playwright/test';
+import { launchApp } from './launch-app';
 
 /**
  * §43 SMOKE — o app sobe, a janela renderiza e a fronteira do §58 está de pé.
@@ -9,25 +9,10 @@ import { _electron as electron, expect, test, type ElectronApplication } from '@
  * Se ele quebrar, nada mais importa.
  */
 
-const repoRoot = join(import.meta.dirname, '..', '..');
-
 let app: ElectronApplication;
 
 test.beforeAll(async () => {
-  /*
-   * `ELECTRON_RUN_AS_NODE` faz o binário do Electron rodar como Node puro — sem
-   * app, sem janela, com o módulo `electron` vazio. Alguns ambientes de editor
-   * (a extensão do VS Code, por exemplo) exportam essa variável, o que faz o E2E
-   * falhar com erros enganosos sobre exports do módulo `electron`.
-   * Limpar aqui é obrigatório, não conveniência.
-   */
-  const { ELECTRON_RUN_AS_NODE: _ignored, ...cleanEnv } = process.env;
-
-  app = await electron.launch({
-    args: [join(repoRoot, 'out/main/index.js')],
-    cwd: repoRoot,
-    env: cleanEnv as Record<string, string>,
-  });
+  app = await launchApp();
 });
 
 test.afterAll(async () => {

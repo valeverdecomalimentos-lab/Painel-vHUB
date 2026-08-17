@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+import { expect, test, type ElectronApplication } from '@playwright/test';
 import type { AxeResults } from 'axe-core';
+import { launchApp } from './launch-app';
 
 /**
  * §51 UI + §91 requisitos não funcionais.
@@ -19,19 +19,11 @@ import type { AxeResults } from 'axe-core';
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve('axe-core'), 'utf8');
-const repoRoot = join(import.meta.dirname, '..', '..');
 
 let app: ElectronApplication;
 
 test.beforeAll(async () => {
-  // Ver docs/troubleshooting/electron-run-as-node.md.
-  const { ELECTRON_RUN_AS_NODE: _ignored, ...cleanEnv } = process.env;
-
-  app = await electron.launch({
-    args: [join(repoRoot, 'out/main/index.js')],
-    cwd: repoRoot,
-    env: cleanEnv as Record<string, string>,
-  });
+  app = await launchApp();
 });
 
 test.afterAll(async () => {

@@ -41,3 +41,9 @@ $env:ELECTRON_RUN_AS_NODE=$null; npm run dev
 **O que NÃO fazer.** Não troque `import { app } from 'electron'` por import default para
 "resolver" isso. O named import é a forma documentada para main process em ESM e funciona
 corretamente — o problema nunca esteve ali.
+
+**Correção adotada (parte 2).** `scripts/electron-vite.mjs` remove a variável antes de
+lançar o `electron-vite`, e `dev`, `start` e `build` passam por ele. Corrigir só o E2E não
+bastava: `npm run dev` é o primeiro comando que alguém roda no projeto, e ele falhava com
+`SyntaxError: ... does not provide an export named 'BrowserWindow'` — mensagem que aponta
+para o import, não para a variável de ambiente.
