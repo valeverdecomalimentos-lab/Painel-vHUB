@@ -1,0 +1,9 @@
+{
+  "$comment": "Arquivo raiz apenas para IDEs. O typecheck real roda os dois projetos: `npm run typecheck`.",
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.web.json" },
+    { "path": "./tsconfig.e2e.json" }
+  ]
+}

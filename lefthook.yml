@@ -1,0 +1,39 @@
+# §69 DEFINITION OF DONE + §97 GIT SAFETY, aplicados na porta de entrada.
+#
+# Filosofia: o pre-commit é RÁPIDO (só o que mudou). O gate pesado é o CI (§15).
+# Um hook lento é um hook que as pessoas contornam com --no-verify.
+
+pre-commit:
+  parallel: true
+  commands:
+    format:
+      glob: "*.{ts,tsx,js,jsx,json,md,css,yml,yaml}"
+      run: npx prettier --write {staged_files}
+      stage_fixed: true
+
+    lint:
+      glob: "*.{ts,tsx}"
+      run: npx eslint --max-warnings 0 {staged_files}
+
+    secrets:
+      # §17: nada de credencial no git. Rede de segurança grosseira e barata —
+      # o gate real é o push protection do GitHub + toolset secret_protection.
+      # Em Node, não em shell: a versão em sh quebrava no Windows por quoting.
+      run: node scripts/check-secrets.mjs
+
+pre-push:
+  parallel: false
+  commands:
+    typecheck:
+      run: npm run typecheck
+    arch:
+      # §10: a barreira arquitetural não é opcional.
+      run: npm run arch:check
+    test:
+      run: npm run test
+
+commit-msg:
+  commands:
+    conventional:
+      # §96: commits pequenos e semanticamente coerentes.
+      run: npx commitlint --edit {1}

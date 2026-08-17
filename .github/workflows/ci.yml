@@ -1,0 +1,139 @@
+# §15 CI/CD — "Uma release não pode ser publicada se os quality gates falharem."
+#
+# Ordem exata do Códice:
+#   lint → typecheck → unit → integration → E2E → architecture → security → build
+#
+# Os jobs rodam em paralelo onde não há dependência real; `gate` é o job
+# obrigatório de branch protection.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  quality:
+    name: Lint · Typecheck · Arquitetura
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Formatação
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Barreiras arquiteturais (§10)
+        run: npm run arch:check
+
+      - name: Dead code e dependências não usadas (§10, §61)
+        run: npm run dead:check
+
+  test:
+    name: Testes (unit · integration · contract)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Vitest + cobertura
+        run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+
+  security:
+    name: Segurança e supply chain (§17, §61)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+
+      - name: Vulnerabilidades conhecidas
+        run: npm audit --audit-level=high
+
+      - name: SBOM (CycloneDX)
+        run: npm run sbom
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: docs/releases/sbom.json
+          retention-days: 90
+
+  e2e:
+    name: E2E Electron
+    runs-on: windows-latest
+    needs: [quality]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build do app
+        run: npm run build
+      - name: Playwright (Electron)
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+  # Job único exigido pela branch protection. Falha se qualquer gate falhar.
+  gate:
+    name: Quality Gate
+    runs-on: ubuntu-latest
+    needs: [quality, test, security, e2e]
+    if: always()
+    steps:
+      - name: Verificar gates
+        run: |
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "Quality gate REPROVADO (Codice 15)."
+            exit 1
+          fi
+          echo "Quality gate aprovado."

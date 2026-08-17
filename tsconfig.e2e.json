@@ -1,0 +1,20 @@
+{
+  "$comment": [
+    "Projeto E2E. Precisa de um tsconfig próprio porque os specs rodam em Node",
+    "(acesso a fs, path, process) mas os callbacks de page.evaluate executam no",
+    "renderer e exigem os tipos de DOM. Nenhum dos outros dois projetos pode ter",
+    "as duas libs sem furar a barreira do §58."
+  ],
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["src/shared/*"],
+      "@contracts/*": ["src/contracts/*"]
+    }
+  },
+  "include": ["tests/e2e/**/*.ts", "playwright.config.ts"],
+  "exclude": ["node_modules", "out", "dist"]
+}

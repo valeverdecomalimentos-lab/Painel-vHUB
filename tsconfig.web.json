@@ -1,0 +1,22 @@
+{
+  "$comment": [
+    "Projeto WEB: apenas o renderer React.",
+    "Codice secao 58 - 'O renderer nao deve ter acesso irrestrito ao Node'.",
+    "Note que 'types' NAO inclui node: process.env ou require aqui sao erro de compilacao,",
+    "nao apenas violacao de lint."
+  ],
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/renderer/*"],
+      "@contracts/*": ["src/contracts/*"],
+      "@shared/*": ["src/shared/*"]
+    }
+  },
+  "include": ["src/renderer/**/*.ts", "src/renderer/**/*.tsx", "src/preload/*.d.ts"],
+  "exclude": ["node_modules", "out", "dist"]
+}

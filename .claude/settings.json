@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(npm run lint:*)",
+      "Bash(npm run typecheck:*)",
+      "Bash(npm run test:*)",
+      "Bash(npm run arch:*)",
+      "Bash(npm run dead:*)",
+      "Bash(npm run verify:*)",
+      "Bash(npm run format:*)",
+      "Bash(npx depcruise:*)",
+      "Bash(npx ast-grep:*)",
+      "Bash(npx vitest:*)",
+      "Bash(npx tsc:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./data/**)",
+      "Read(./logs/**)",
+      "Read(./.wwebjs_auth/**)",
+      "Read(./.wwebjs_cache/**)",
+      "Read(./**/*.fdb)",
+      "Read(./**/*.fbk)",
+      "Read(./**/*.gbk)",
+      "Read(./**/*.sqlite)",
+      "Write(C:/Users/Lenovo/Documents/GitHub/Bot-cobrancas/**)",
+      "Edit(C:/Users/Lenovo/Documents/GitHub/Bot-cobrancas/**)"
+    ]
+  },
+  "$comment": [
+    "deny de data/, logs/ e sessao WhatsApp implementa o Codice 18 e 20 (least context):",
+    "PII e dado financeiro nao entram no contexto do agente sem necessidade explicita.",
+    "deny de Write/Edit em Bot-cobrancas torna o legado read-only por construcao (Codice 4)."
+  ]
+}

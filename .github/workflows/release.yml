@@ -1,0 +1,103 @@
+# §15 / §16 — build → package → sign → publish → release → update channel
+#
+# Disparo por tag. O canal (§14) é derivado do sufixo da tag:
+#   v1.2.0          → stable
+#   v1.2.0-beta.1   → beta
+#   v1.2.0-canary.3 → canary
+#
+# Nada é publicado sem o CI verde (§15).
+
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Empacotar sem publicar"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Quality gates
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+
+  release:
+    name: Build · Package · Publish
+    needs: [verify]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Determinar canal (§14)
+        id: channel
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if   [[ "$TAG" == *-canary* ]]; then CH=canary
+          elif [[ "$TAG" == *-beta*   ]]; then CH=beta
+          elif [[ "$TAG" == *-rc*     ]]; then CH=beta
+          else                                 CH=latest
+          fi
+          echo "channel=$CH" >> "$GITHUB_OUTPUT"
+          echo "Canal: $CH  (tag: $TAG)"
+
+      - name: Conferir que a tag bate com a versão do package.json
+        shell: bash
+        run: |
+          PKG=$(node -p "require('./package.json').version")
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ "$PKG" != "$TAG" ]; then
+            echo "Tag ($TAG) diverge do package.json ($PKG). Release abortada."
+            exit 1
+          fi
+
+      - name: Build
+        run: npm run build
+
+      - name: Package e publicar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EP_PRE_RELEASE: ${{ steps.channel.outputs.channel != 'latest' }}
+        run: npx electron-builder --win --publish ${{ inputs.dry_run && 'never' || 'always' }}
+
+      - name: SBOM da release (§16 provenance)
+        run: npm run sbom
+
+      - name: Hashes dos artefatos (§16)
+        shell: bash
+        run: |
+          cd release
+          sha256sum *.exe *.yml > SHA256SUMS.txt || true
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.ref_name }}
+          path: |
+            release/*.exe
+            release/*.yml
+            release/SHA256SUMS.txt
+            docs/releases/sbom.json
+          retention-days: 90

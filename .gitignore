@@ -1,0 +1,61 @@
+# ─── §50 SEPARAÇÃO: Code | Configuration | Secrets | Runtime State | User Data ───
+# Só "Code" e "Configuration" entram no git. Todo o resto fica fora.
+
+# Dependências e build
+node_modules/
+out/
+dist/
+release/
+*.tsbuildinfo
+
+# ─── §17 SEGREDOS — nunca versionar ───
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+
+# ─── §18 DADOS SENSÍVEIS: PII, financeiro, sessão ───
+.wwebjs_auth/
+.wwebjs_cache/
+data/
+uploads/
+reports/
+logs/
+*.fdb
+*.fbk
+*.gbk
+*.fbconsumer
+*.sqlite
+*.sqlite3
+*.db
+
+# Resultados de teste e relatórios
+coverage/
+playwright-report/
+test-results/
+.artifacts/
+
+# Índices de ferramenta de agente (regeneráveis — §25: derivado não se versiona)
+.repowise/
+.serena/
+
+# NÃO ignorar .knowledge/: o grafo de DECISÕES é versionado de propósito.
+# Ele registra intenção humana, não fato derivável. Ver docs/mcp/08-MCP-ARCHITECTURE.md.
+
+# SO / editor
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Claude Code — settings.json do projeto é compartilhado; o local não.
+.claude/settings.local.json

@@ -1,0 +1,39 @@
+{
+  "$comment": [
+    "Projeto NODE: main, preload e todas as camadas puras.",
+    "Codice secao 58 - o renderer NAO entra aqui, e por isso nao enxerga tipos de Node.",
+    "A separacao de tsconfig e a primeira barreira; eslint-plugin-boundaries e a segunda."
+  ],
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["src/shared/*"],
+      "@contracts/*": ["src/contracts/*"],
+      "@domains/*": ["src/domains/*"],
+      "@application/*": ["src/application/*"],
+      "@infrastructure/*": ["src/infrastructure/*"]
+    }
+  },
+  "include": [
+    "src/shared/**/*.ts",
+    "src/contracts/**/*.ts",
+    "src/domains/**/*.ts",
+    "src/application/**/*.ts",
+    "src/infrastructure/**/*.ts",
+    "src/main/**/*.ts",
+    "src/preload/**/*.ts",
+    "tests/**/*.ts",
+    "*.config.ts"
+  ],
+  "exclude": [
+    "src/renderer/**",
+    "tests/e2e/**",
+    "playwright.config.ts",
+    "node_modules",
+    "out",
+    "dist"
+  ]
+}

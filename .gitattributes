@@ -1,2 +1,28 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Fonte e configuração são LF no repositório E no working copy.
+#
+# `text=auto` sozinho converteria para CRLF no Windows, o que quebraria
+# `prettier --check` (endOfLine: lf) num clone novo — quality gate vermelho
+# sem ninguém ter mudado uma linha de código.
+* text=auto eol=lf
+
+# Scripts de Windows precisam de CRLF de verdade.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binários: nunca converter.
+*.png binary
+*.jpg binary
+*.ico binary
+*.exe binary
+*.dll binary
+*.asar binary
+*.fbk binary
+*.gbk binary
+*.fdb binary
+*.sqlite binary
+*.xlsx binary
+*.pdf binary
+
+# Lockfile: diff enorme e sem valor em review.
+package-lock.json linguist-generated=true -diff

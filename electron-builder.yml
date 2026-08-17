@@ -1,0 +1,61 @@
+# §14 ATUALIZAÇÃO REMOTA + §16 RELEASE ENGINEERING
+#
+# "Nunca permita que uma atualização corrompida deixe o cliente inutilizável."
+#
+# Decisões refletidas aqui:
+#  - NSIS por usuário (sem UAC) → update silencioso sem prompt de admin
+#  - differentialPackage → download incremental em conexão ruim
+#  - publish: github + channel → habilita stable / beta / canary (§14)
+#  - ASAR ligado: não é segurança, é integridade e velocidade de leitura
+
+appId: com.valeverde.painelvhub
+productName: Painel vHUB
+copyright: Copyright © 2026 Vale Verde Com Alimentos
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+  - "!**/{.eslintrc,.prettierrc,tsconfig*.json}"
+
+asar: true
+# Binários que precisam existir como arquivo real no disco entram aqui.
+asarUnpack: []
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  # §17/§16 ASSINATURA DE CÓDIGO — ver ADR-0003. Sem certificado, o SmartScreen
+  # avisa o usuário a cada instalação. Preencher quando o certificado existir:
+  # signtoolOptions:
+  #   publisherName: 'Vale Verde Com Alimentos LTDA'
+
+nsis:
+  oneClick: false
+  perMachine: false # por usuário → update sem UAC
+  allowToChangeInstallationDirectory: true
+  allowElevation: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Painel vHUB
+  deleteAppDataOnUninstall: false # §18: dado do cliente não some numa desinstalação
+  differentialPackage: true
+
+# §14: canais de release. O canal vem da tag (ex.: v1.2.0-beta.1 → beta).
+publish:
+  provider: github
+  owner: valeverdecomalimentos-lab
+  repo: Painel-vHUB
+  releaseType: release
+  publishAutoUpdate: true
+
+# §16: rastreabilidade Source Commit → Build → Artifact → Signature → Release
+extraMetadata:
+  buildCommit: ${env.GITHUB_SHA}
+  buildRunId: ${env.GITHUB_RUN_ID}

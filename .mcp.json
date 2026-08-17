@@ -1,0 +1,59 @@
+{
+  "$comment": [
+    "MCP TOOLING ARCHITECTURE - Codice Arquitetural secoes 22, 23 e 24.",
+    "Cada servidor aqui passou pelo teste de sobreposicao. Justificativa, escopo,",
+    "risco e servidores REJEITADOS estao em docs/mcp/08-MCP-ARCHITECTURE.md.",
+    "NAO adicione um servidor sem antes atualizar aquele documento.",
+    "Versoes sao fixadas de proposito (secao 61 - supply chain)."
+  ],
+  "mcpServers": {
+    "serena": {
+      "type": "stdio",
+      "command": "serena",
+      "args": [
+        "start-mcp-server",
+        "--context",
+        "claude-code",
+        "--mode",
+        "editing",
+        "--mode",
+        "no-onboarding",
+        "--mode",
+        "no-memories",
+        "--project-from-cwd"
+      ]
+    },
+    "repowise": {
+      "type": "stdio",
+      "command": "repowise",
+      "args": ["mcp"]
+    },
+    "memory": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-memory@2026.7.4"],
+      "env": {
+        "MEMORY_FILE_PATH": "C:\\Users\\Lenovo\\Documents\\GitHub\\Painel-vHUB\\.knowledge\\project-graph.jsonl"
+      }
+    },
+    "context7": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@4.0.2"]
+    },
+    "chrome-devtools": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@1.7.0"]
+    },
+    "shadcn": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "shadcn@4.18.0", "mcp"]
+    },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/"
+    }
+  }
+}

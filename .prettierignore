@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+release/
+coverage/
+playwright-report/
+test-results/
+.knowledge/
+package-lock.json
+*.dot
+src/renderer/components/ui/
