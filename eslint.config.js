@@ -277,9 +277,13 @@ export default tseslint.config(
       'import-x/no-useless-path-segments': 'error',
 
       // ─── §68 NO SILENT DEBT: TODO sem registro é erro ────────────────────
+      // `location: 'start'` é obrigatório aqui: o código é comentado em português,
+      // e "todo/toda/todos" aparece em texto normal o tempo inteiro. Com
+      // 'anywhere', a regra acusaria "afeta todo o módulo" e seria desligada em
+      // uma semana — e aí o §68 deixaria de ser aplicado de verdade.
       'no-warning-comments': [
         'error',
-        { terms: ['todo', 'fixme', 'hack', 'xxx'], location: 'anywhere' },
+        { terms: ['todo:', 'todo ', 'fixme', 'hack', 'xxx'], location: 'start' },
       ],
 
       // ─── §17 SEGURANÇA ───────────────────────────────────────────────────
@@ -287,6 +291,26 @@ export default tseslint.config(
       'no-implied-eval': 'error',
       'no-new-func': 'error',
       'no-console': 'error', // §38: use o logger estruturado, não console
+    },
+  },
+
+  // Scripts de tooling (.mjs) ficam fora dos projetos TS de propósito: são
+  // utilitários de build/hook, não código do produto. Linta sem type-checking.
+  {
+    files: ['**/*.mjs'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        URL: 'readonly',
+      },
+    },
+    rules: {
+      'no-console': 'off',
+      'max-lines-per-function': 'off',
     },
   },
 

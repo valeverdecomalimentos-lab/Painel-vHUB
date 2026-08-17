@@ -16,7 +16,8 @@
       "Bash(npx depcruise:*)",
       "Bash(npx ast-grep:*)",
       "Bash(npx vitest:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(npx eslint:*)"
     ],
     "deny": [
       "Read(./.env)",
@@ -33,9 +34,24 @@
       "Edit(C:/Users/Lenovo/Documents/GitHub/Bot-cobrancas/**)"
     ]
   },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/arch-guard.mjs",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  },
   "$comment": [
     "deny de data/, logs/ e sessao WhatsApp implementa o Codice 18 e 20 (least context):",
     "PII e dado financeiro nao entram no contexto do agente sem necessidade explicita.",
-    "deny de Write/Edit em Bot-cobrancas torna o legado read-only por construcao (Codice 4)."
+    "deny de Write/Edit em Bot-cobrancas torna o legado read-only por construcao (Codice 4).",
+    "O hook PostToolUse faz a barreira do Codice 10 agir no momento da edicao, nao no commit."
   ]
 }
