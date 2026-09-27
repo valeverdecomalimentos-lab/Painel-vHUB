@@ -5,4 +5,7 @@
  * A taxonomia de erros do §40 e o Result type entram na Fase 6 (Fundação),
  * depois que o Discovery disser quais erros o sistema realmente produz.
  */
-export {};
+export { applicationError } from './application-error';
+export type { ApplicationError, ApplicationErrorCode } from './application-error';
+export { err, ok } from './result';
+export type { Result } from './result';

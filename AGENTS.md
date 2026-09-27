@@ -6,6 +6,8 @@ Instruções para qualquer agente de código (Claude Code, Codex, Cursor, Copilo
 agentes, não só para o Claude. Este arquivo existe apenas para agentes que procuram por
 `AGENTS.md` por convenção.
 
+Depois leia `docs/ai/PROJECT-CONTEXT.md` para identidade, estado e fontes de verdade do produto.
+
 ## Resumo executável
 
 1. Governo: `arc.md` (Códice Arquitetural). Em conflito, o Códice vence.
@@ -16,3 +18,6 @@ agentes, não só para o Claude. Este arquivo existe apenas para agentes que pro
 6. Pare e pergunte nos gatilhos do §98 (dado financeiro, perda de dado, breaking change,
    segurança, política de envio, credenciais).
 7. `C:\Users\Lenovo\Documents\GitHub\Bot-cobrancas` é legado **somente leitura**.
+8. Sempre manter todos os arquivos limpos sem comentarios com mas de 2 linhas, sempre preferirir comentarios curtos e objetivos.
+9. Manter Nomeclatura semantica coesa em pt-br assim como os comentarios para melhor legibilidade e manutenção.
+10. Produto multi-loja: Vale Verde é apenas um exemplo real do legado. O Painel vHUB atende lojas que usam o Consumer como PDV principal; nome, logotipo, ícone e características visuais devem ser configuráveis por loja/instalação. Não presumir multi-tenancy simultânea sem decisão registrada. O ícone oficial será fornecido pelo usuário como `Void-Cla` (vHUB); não gerar ou substituir o ativo antes do seu recebimento.

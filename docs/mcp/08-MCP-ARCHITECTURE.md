@@ -1,7 +1,7 @@
 # 08 — MCP TOOLING ARCHITECTURE
 
 > Códice Arquitetural §22, §23, §24 — _"Não instale MCPs indiscriminadamente."_
-> Status: **ATIVO** · Última revisão: 2026-08-17
+> Status: **ATIVO** · Última revisão: 2026-09-25
 
 Este documento é a **fonte única de verdade** sobre quais MCPs este projeto usa, por quê,
 e — igualmente importante (§72) — **quais foram rejeitados e por quê**.
@@ -92,7 +92,7 @@ Reavaliar estes números a cada onda de migração (§82).
 | **Risco**             | **Médio** — pode editar arquivos. Mitigado por git + `arch:check` no pre-commit                  |
 | **Custo de contexto** | Médio. Mitigado pelo contexto `claude-code` (remove ferramentas que o cliente já tem)            |
 | **Licença / custo**   | MIT · gratuito · self-hosted                                                                     |
-| **Runtime**           | Python 3.13 via `uv tool` (isolado; não toca o projeto)                                          |
+| **Runtime**           | Python isolado via `uvx`, com pacote fixado em `serena-agent==1.7.0`                             |
 
 **Quando usar:** antes de qualquer alteração estrutural. É o executor obrigatório das
 regras §65 (_read before write_), §66 (_search before create_) e §67 (_impact before change_).
@@ -110,6 +110,10 @@ Claude Code são mais baratas. Serena rende quando a pergunta é _relacional_
 --mode no-onboarding    # não gera relatório de onboarding: CLAUDE.md já é isso
 --mode no-memories      # DESLIGA a memória do Serena — ver §3 abaixo
 ```
+
+`.serena/project.yml` é configuração versionada; caches, logs e estado local continuam ignorados.
+Ele aponta o onboarding para `docs/ai/PROJECT-CONTEXT.md` e exclui `botcobrança/`, evitando que a
+fotografia do legado contamine o índice semântico do produto alvo.
 
 > ⚠️ **`no-memories` é uma decisão deliberada, não um descuido.** A memória do Serena seria
 > um quarto depósito de conhecimento convivendo com `docs/`, o knowledge graph e o RepoWise.
@@ -158,6 +162,9 @@ hotspots — que Serena não tem).
 > Como ferramenta de desenvolvimento local que não é linkada ao Painel vHUB, não contamina
 > a licença do aplicativo. **Não empacote RepoWise no installer.**
 
+O servidor parte de `uvx --from repowise==0.43.0`, e o índice inicial é gerado sem modelo por
+`repowise init --no-prose -x botcobrança/`. `.repowise/` é derivável e permanece fora do Git.
+
 ---
 
 ### 2.3 Memory / Knowledge Graph — `@modelcontextprotocol/server-memory` v2026.7.4
@@ -188,6 +195,9 @@ trabalho do RepoWise, é derivável, e mantê-lo à mão garante que ficará des
 > O grafo é **índice**, não conteúdo. O texto da decisão vive no ADR em `docs/decisions/`.
 > O grafo guarda o _nó_ e as _arestas_ que o ligam a riscos, módulos e decisões rejeitadas.
 
+`MEMORY_FILE_PATH` usa `.knowledge/project-graph.jsonl` relativo à raiz do projeto. Caminho
+absoluto de uma estação não pode entrar na configuração compartilhada.
+
 ---
 
 ### 2.4 Context7 — `@upstash/context7-mcp` v4.0.2
@@ -216,8 +226,8 @@ não o Painel vHUB.
 | Campo                 | Valor                                                                         |
 | --------------------- | ----------------------------------------------------------------------------- |
 | **Finalidade**        | §23 — repositório, commits, branches, issues, PRs, releases, CI/CD, histórico |
-| **Escopo**            | Endpoint remoto `https://api.githubcopilot.com/mcp/`, OAuth pelo `/mcp`       |
-| **Permissões**        | Herda o escopo do token. **Comece read-only**                                 |
+| **Escopo**            | Endpoint remoto `https://api.githubcopilot.com/mcp/`, OAuth ou PAT local      |
+| **Permissões**        | Herda o escopo concedido. **Comece com acesso mínimo**                        |
 | **Risco**             | **Alto se irrestrito** — escreve no repositório remoto                        |
 | **Custo de contexto** | Alto se todos os toolsets ligarem. Habilite por toolset                       |
 | **Licença / custo**   | Open-source, mantido pelo GitHub · gratuito                                   |
@@ -227,8 +237,18 @@ segredos expostos **antes do commit** — implementa diretamente o §17 (_"Nunca
 keys, tokens, senhas, credenciais, cookies, sessões WhatsApp no Git"_) num projeto que hoje
 manipula credenciais de IA e sessão do WhatsApp.
 
-**Autenticação:** rode `/mcp` no Claude Code e autentique por OAuth.
-**Não coloque PAT em `.mcp.json`** — o arquivo é versionado.
+**Autenticação e escopo:** há duas integrações deliberadamente separadas:
+
+1. `.mcp.json` mantém somente o endpoint público e versionável. Clientes que suportam OAuth
+   podem autenticar por sua interface, sem criar token.
+2. O Codex local usa `~/.codex/config.toml`, fora do repositório, com
+   `bearer_token_env_var = "GITHUB_MCP_PAT"`. O valor do token permanece apenas na variável
+   de ambiente do usuário; nunca em `.mcp.json`, `.env`, terminal, chat ou Git.
+
+O GitHub MCP atua no repositório **remoto** (issues, PRs, releases e operações de API). O
+commit local continua sendo feito por `git` e passa pelos hooks de qualidade. A configuração,
+o escopo mínimo e o procedimento de revogação estão em
+[`docs/development/github-mcp.md`](../development/github-mcp.md).
 
 ---
 

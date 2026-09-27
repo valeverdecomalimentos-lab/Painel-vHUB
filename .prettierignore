@@ -5,6 +5,7 @@ release/
 coverage/
 playwright-report/
 test-results/
+botcobrança/
 .knowledge/
 package-lock.json
 *.dot

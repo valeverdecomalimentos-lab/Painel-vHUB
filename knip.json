@@ -26,5 +26,5 @@
     "zod",
     "tailwindcss"
   ],
-  "ignore": ["src/renderer/components/ui/**"]
+  "ignore": ["botcobrança/**", "src/preload/window.d.ts", "src/renderer/components/ui/**"]
 }

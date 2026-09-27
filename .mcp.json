@@ -9,8 +9,11 @@
   "mcpServers": {
     "serena": {
       "type": "stdio",
-      "command": "serena",
+      "command": "uvx",
       "args": [
+        "--from",
+        "serena-agent==1.7.0",
+        "serena",
         "start-mcp-server",
         "--context",
         "claude-code",
@@ -25,15 +28,15 @@
     },
     "repowise": {
       "type": "stdio",
-      "command": "repowise",
-      "args": ["mcp"]
+      "command": "uvx",
+      "args": ["--from", "repowise==0.43.0", "repowise", "mcp", "."]
     },
     "memory": {
       "type": "stdio",
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-memory@2026.7.4"],
       "env": {
-        "MEMORY_FILE_PATH": "C:\\Users\\Lenovo\\Documents\\GitHub\\Painel-vHUB\\.knowledge\\project-graph.jsonl"
+        "MEMORY_FILE_PATH": ".knowledge/project-graph.jsonl"
       }
     },
     "context7": {

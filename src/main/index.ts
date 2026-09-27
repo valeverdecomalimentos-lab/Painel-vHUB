@@ -1,20 +1,6 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, shell } from 'electron';
-
-/**
- * Composition root do processo main.
- *
- * ESTE ARQUIVO É O SECURITY BASELINE DO §17 + §58, em forma executável.
- * Ele não contém regra de negócio e não deve conter — Fase 1 é Discovery (§101).
- *
- * Cada flag abaixo é um requisito do Códice, não uma preferência:
- *   contextIsolation: true   → §17 context isolation
- *   sandbox: true            → §17 sandbox
- *   nodeIntegration: false   → §58 "o renderer não deve ter acesso irrestrito ao Node"
- *   webSecurity: true        → §17 CSP
- *
- * Nenhuma dessas linhas pode ser afrouxada sem um ADR.
- */
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { APPLICATION_INFO_CHANNEL, type ApplicationInfo } from '@contracts/index';
 
 const isDev = !app.isPackaged;
 
@@ -59,6 +45,7 @@ function createMainWindow(): BrowserWindow {
 }
 
 void app.whenReady().then(() => {
+  ipcMain.handle(APPLICATION_INFO_CHANNEL, (): ApplicationInfo => ({ version: app.getVersion() }));
   createMainWindow();
 
   app.on('activate', () => {

@@ -8,6 +8,9 @@ dist/
 release/
 *.tsbuildinfo
 
+# Snapshot local do legado: referência somente leitura, nunca artefato do vHUB.
+botcobrança/
+
 # ─── §17 SEGREDOS — nunca versionar ───
 .env
 .env.*
@@ -42,7 +45,8 @@ test-results/
 
 # Índices de ferramenta de agente (regeneráveis — §25: derivado não se versiona)
 .repowise/
-.serena/
+.serena/*
+!.serena/project.yml
 
 # NÃO ignorar .knowledge/: o grafo de DECISÕES é versionado de propósito.
 # Ele registra intenção humana, não fato derivável. Ver docs/mcp/08-MCP-ARCHITECTURE.md.

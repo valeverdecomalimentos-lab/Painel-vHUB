@@ -22,7 +22,7 @@ test.afterAll(async () => {
 test('a janela principal abre e renderiza o app', async () => {
   const window = await app.firstWindow();
   await expect(window.locator('#root')).not.toBeEmpty();
-  await expect(window.getByRole('heading', { name: 'Painel vHUB' })).toBeVisible();
+  await expect(window.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
 });
 
 test('§58 — o renderer não tem acesso a Node', async () => {
@@ -54,7 +54,7 @@ test('§59 — a ponte do preload expõe apenas a API contratada', async () => {
 
   expect(bridge.exists).toBe(true);
   // Se esta lista crescer, é porque alguém expôs algo sem contrato (§59).
-  expect(bridge.keys).toEqual(['version']);
+  expect(bridge.keys).toEqual(['applicationInfo']);
 });
 
 test('§17 — o preload sandboxado carregou de fato', async () => {
@@ -71,13 +71,13 @@ test('§17 — o preload sandboxado carregou de fato', async () => {
    */
   const window = await app.firstWindow();
 
-  const version = await window.evaluate(() => {
+  const applicationInfo = await window.evaluate(async () => {
     const api = (globalThis as Record<string, unknown>)['painel'] as
-      { version?: unknown } | undefined;
-    return api?.version;
+      { applicationInfo?: () => Promise<unknown> } | undefined;
+    return api?.applicationInfo?.();
   });
 
-  expect(typeof version).toBe('string');
+  expect(applicationInfo).toEqual({ version: expect.any(String) });
 
   const windowCount = await app.evaluate(
     ({ BrowserWindow }) => BrowserWindow.getAllWindows().length,

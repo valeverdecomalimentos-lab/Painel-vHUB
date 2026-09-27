@@ -1,0 +1,27 @@
+project_name: "Painel-vHUB"
+language_servers:
+  - typescript
+encoding: "utf-8"
+ignore_all_files_in_gitignore: true
+ls_workspace_folders:
+  - "."
+ignored_paths:
+  - "botcobrança/**"
+read_only: false
+initial_prompt: >-
+  Leia AGENTS.md, CLAUDE.md e docs/ai/PROJECT-CONTEXT.md antes de agir.
+  O legado é somente leitura. Serena indexa símbolos; não use sua memória.
+default_modes:
+added_modes:
+excluded_tools: []
+included_optional_tools: []
+fixed_tools: []
+symbol_info_budget:
+language_backend:
+line_ending:
+read_only_memory_patterns: []
+ignored_memory_patterns: []
+ls_specific_settings: {}
+ls_additional_workspace_folders: []
+activation_command:
+activation_command_timeout: 180.0

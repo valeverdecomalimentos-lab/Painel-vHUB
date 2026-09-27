@@ -3,8 +3,8 @@
 Plataforma desktop Windows para cobrança, importação de backups Consumer/Firebird e
 automação de WhatsApp.
 
-> **Fase atual: DISCOVERY.** O ambiente de engenharia está montado; nenhum código de
-> domínio foi escrito ainda, por decisão do §101 do Códice Arquitetural.
+> **Fase atual: pós-Discovery, pré-arquitetura alvo.** Nenhum código de domínio foi escrito
+> ainda, por decisão do §105 do Códice Arquitetural.
 
 ## Governança
 
@@ -13,6 +13,7 @@ automação de WhatsApp.
 | [`arc.md`](arc.md)                                                   | **Códice Arquitetural** — a lei do projeto    |
 | [`CLAUDE.md`](CLAUDE.md)                                             | Protocolo operacional para agentes e humanos  |
 | [`docs/README.md`](docs/README.md)                                   | Mapa da documentação e propriedade da verdade |
+| [`docs/ai/PROJECT-CONTEXT.md`](docs/ai/PROJECT-CONTEXT.md)           | Entrada rápida para qualquer IA ou agente     |
 | [`docs/mcp/08-MCP-ARCHITECTURE.md`](docs/mcp/08-MCP-ARCHITECTURE.md) | Ferramentas MCP: adotadas e rejeitadas        |
 | [`docs/decisions/`](docs/decisions/)                                 | ADRs                                          |
 

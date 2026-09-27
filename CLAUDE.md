@@ -3,12 +3,14 @@
 > Governado pelo **Códice Arquitetural** (`arc.md`). Em qualquer conflito, o Códice vence.
 > Este arquivo é a tradução do Códice em procedimento executável.
 
+Contexto universal e estado resumido: `docs/ai/PROJECT-CONTEXT.md`.
+
 ---
 
 ## ESTADO ATUAL DO PROJETO
 
-**Fase: 1 — DISCOVERY.** O ambiente de engenharia está montado. **Nenhum código de
-domínio foi escrito e nenhum deve ser escrito ainda** (§101).
+**Fase: pós-Discovery, pré-arquitetura alvo.** O Discovery e a decisão de tecnologia foram
+concluídos. **Nenhum código de domínio foi escrito e nenhum deve ser escrito ainda** (§105).
 
 | Repositório                                      | Papel                                                                                         |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -19,11 +21,21 @@ domínio foi escrito e nenhum deve ser escrito ainda** (§101).
 Negócio, Evidência Operacional e Material de Migração. Não o modifique. Não o apague.
 Extraia dele.
 
+### Diretriz de produto e marca
+
+- **Vale Verde é somente um exemplo real do legado**, não a identidade fixa do produto alvo.
+- O **Painel vHUB** deve atender várias lojas que utilizam o **Consumer** como PDV principal.
+- Nome, logotipo, ícone e características visuais precisam ser configuráveis por loja/instalação.
+- A forma de operação — uma loja por instalação ou várias lojas na mesma instalação — permanece
+  **pendente de decisão arquitetural**; não inferir modelo de dados ou multi-tenancy antes dela.
+- O ícone oficial será fornecido pelo usuário como **`Void-Cla` (vHUB)**. Os ativos atuais são
+  provisórios do legado e não devem ser substituídos ou recriados até o recebimento do arquivo.
+
 ### Entregáveis pendentes, em ordem (§101–§105)
 
-1. `docs/00-DISCOVERY-REPORT.md` — 25 seções ← **próximo**
-2. `docs/01-TECHNOLOGY-DECISION.md`
-3. `docs/02-TARGET-ARCHITECTURE.md` … `11-MIGRATION-PLAN.md`
+1. `docs/00-DISCOVERY-REPORT.md` — 25 seções ✅
+2. `docs/01-TECHNOLOGY-DECISION.md` ✅
+3. `docs/02-TARGET-ARCHITECTURE.md` … `11-MIGRATION-PLAN.md` ← **próximos**
 4. ADRs
 5. Só então: implementação
 
@@ -237,7 +249,7 @@ Não repita esta investigação; parta daqui.
 - **Duas persistências.** `core/database.js` grava blob JSON único (`valeverde-db.json`,
   `version: 3`); `core/consumer-store.js:6` usa `node:sqlite` (`DatabaseSync`). Sem migrations.
 - **Nenhum updater.** Zero `autoUpdater`/`electron-updater`. O §14 é greenfield.
-- **31 canais IPC sem schema** em `electron-main.js` (931 linhas).
+- **32 canais IPC sem schema** em `electron-main.js` (1.030 linhas).
 - **God objects:** `dashboard/css/layout.css` (4514 linhas), `core/consumer-store.js` (1650),
   `dashboard/js/telas/configuracoes.js` (935), `core/consumer-extractor.js` (894).
 - **Design tokens já existem:** `dashboard/css/tokens.css` (433 linhas) — insumo real para
