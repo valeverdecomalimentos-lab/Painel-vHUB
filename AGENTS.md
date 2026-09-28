@@ -11,7 +11,8 @@ Depois leia `docs/ai/PROJECT-CONTEXT.md` para identidade, estado e fontes de ver
 ## Resumo executável
 
 1. Governo: `arc.md` (Códice Arquitetural). Em conflito, o Códice vence.
-2. Fase atual: **Discovery**. Não escreva código de domínio.
+2. Fase atual: **implementação incremental**. Domínio puro, contratos e fakes estão autorizados;
+   efeitos externos exigem seus gates e testes.
 3. Antes de editar: §65 read-before-write, §66 search-before-create, §67 impact-before-change.
 4. Antes de commitar: `npm run verify`.
 5. Direção de dependência (§57) é verificada por máquina: `npm run arch:check`.

@@ -3,8 +3,8 @@
 Plataforma desktop Windows para cobrança, importação de backups Consumer/Firebird e
 automação de WhatsApp.
 
-> **Fase atual: pós-Discovery, pré-arquitetura alvo.** Nenhum código de domínio foi escrito
-> ainda, por decisão do §105 do Códice Arquitetural.
+> **Fase atual: implementação incremental.** Domínio puro, contratos e fakes estão autorizados;
+> integrações reais permanecem atrás de testes e gates operacionais.
 
 ## Governança
 
@@ -57,14 +57,15 @@ Violação reprova o build.
 
 ## Comandos
 
-| Comando                     | O que faz                                                    |
-| --------------------------- | ------------------------------------------------------------ |
-| `npm run dev`               | App em desenvolvimento                                       |
-| `npm run verify`            | format + lint + typecheck + arquitetura + dead code + testes |
-| `npm run arch:check`        | Barreiras arquiteturais (§10)                                |
-| `npm run arch:graph`        | Gera o grafo de dependências (§62)                           |
-| `npm run test` / `test:e2e` | Vitest / Playwright Electron                                 |
-| `npm run dist`              | Build + installer NSIS                                       |
+| Comando              | O que faz                                                    |
+| -------------------- | ------------------------------------------------------------ |
+| `npm run dev`        | App em desenvolvimento                                       |
+| `npm run verify`     | format + lint + typecheck + arquitetura + dead code + testes |
+| `npm run arch:check` | Barreiras arquiteturais (§10)                                |
+| `npm run arch:graph` | Gera o grafo de dependências (§62)                           |
+| `npm run test`       | Vitest                                                       |
+| `npm run test:e2e`   | Compila o bundle atual e executa Playwright no Electron      |
+| `npm run dist`       | Build + installer NSIS                                       |
 
 ## Legado
 

@@ -9,8 +9,9 @@ Contexto universal e estado resumido: `docs/ai/PROJECT-CONTEXT.md`.
 
 ## ESTADO ATUAL DO PROJETO
 
-**Fase: pós-Discovery, pré-arquitetura alvo.** O Discovery e a decisão de tecnologia foram
-concluídos. **Nenhum código de domínio foi escrito e nenhum deve ser escrito ainda** (§105).
+**Fase: implementação incremental.** Discovery, arquitetura alvo e decisões D-01 a D-10 foram
+concluídos. Domínio puro, contratos e fakes estão autorizados; adapters reais entram somente após
+testes de fronteira, segurança e recuperação (§105).
 
 | Repositório                                      | Papel                                                                                         |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -26,8 +27,7 @@ Extraia dele.
 - **Vale Verde é somente um exemplo real do legado**, não a identidade fixa do produto alvo.
 - O **Painel vHUB** deve atender várias lojas que utilizam o **Consumer** como PDV principal.
 - Nome, logotipo, ícone e características visuais precisam ser configuráveis por loja/instalação.
-- A forma de operação — uma loja por instalação ou várias lojas na mesma instalação — permanece
-  **pendente de decisão arquitetural**; não inferir modelo de dados ou multi-tenancy antes dela.
+- Uma instalação mantém várias lojas configuradas, com somente uma operação ativa por vez.
 - O ícone oficial será fornecido pelo usuário como **`Void-Cla` (vHUB)**. Os ativos atuais são
   provisórios do legado e não devem ser substituídos ou recriados até o recebimento do arquivo.
 
@@ -35,9 +35,9 @@ Extraia dele.
 
 1. `docs/00-DISCOVERY-REPORT.md` — 25 seções ✅
 2. `docs/01-TECHNOLOGY-DECISION.md` ✅
-3. `docs/02-TARGET-ARCHITECTURE.md` … `11-MIGRATION-PLAN.md` ← **próximos**
-4. ADRs
-5. Só então: implementação
+3. `docs/02-TARGET-ARCHITECTURE.md` … `11-MIGRATION-PLAN.md` ✅
+4. ADRs D-01 a D-10 e atendimento personalizado ✅
+5. Implementação incremental ← **atual**
 
 ---
 

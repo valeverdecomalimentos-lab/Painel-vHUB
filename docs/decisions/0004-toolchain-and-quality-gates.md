@@ -38,7 +38,12 @@ produz `--no-verify`, e um gate contornado não é gate.
 
 ## Consequences
 
-- `npm run verify` reproduz o CI inteiro localmente — sem surpresa no PR.
+- `npm run verify` cobre os gates locais de formatação, código, arquitetura e testes unitários;
+  a CI acrescenta cobertura, supply chain e E2E.
+- `npm run test:e2e` sempre compila o bundle atual antes de iniciar o Playwright; assim, o comando
+  não pode validar um diretório `out/` ausente ou desatualizado.
+- Os E2E no Windows lançam o binário Electron instalado pelo `npm ci`; não baixam Chromium do
+  Playwright, reduzindo tempo e tráfego sem diminuir cobertura do aplicativo desktop.
 - Violar a arquitetura passa a ser **difícil de fazer e impossível de passar despercebido**,
   que é literalmente o objetivo declarado no §0 do Códice.
 - Custo: a primeira semana escrevendo código sob `strict-type-checked` + boundaries é mais

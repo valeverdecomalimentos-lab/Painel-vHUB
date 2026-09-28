@@ -1,8 +1,8 @@
 # ADR-0009 — Provedor de IA, Custos e Fallback
 
-- **Status:** Proposto
-- **Data:** 2026-09-25
-- **Decisores:** proprietário do projeto — confirmação pendente
+- **Status:** Aceito
+- **Data:** 2026-09-27
+- **Decisores:** proprietário do projeto
 - **Códice:** §17, §20, §30, §39, §73, §98, §103
 
 ## Context
@@ -47,11 +47,14 @@ seguro quando o modelo, a rede ou o orçamento não estiver disponível?
 
 ## Decision
 
-**Ainda não decidido.**
+Adotar **D — abstração multi-provider**, habilitando inicialmente **A — BYOK** e **C — local/híbrido**.
+Cada cliente fornece e paga sua chave quando usar provider externo. Intenções de baixo risco podem
+usar modelo local ou híbrido. Indisponibilidade de IA não interrompe as demais automações.
 
-### Proposta técnica
+Os primeiros adapters externos são Gemini e OpenAI. A loja escolhe provider e modelo, informa a
+própria chave e pode operar somente com regras determinísticas quando não configurar IA.
 
-Adotar **D — abstração multi-provider**, com estas regras mínimas:
+Regras mínimas:
 
 - credenciais, modelo, limite e orçamento são configuração da instalação, nunca constantes no código;
 - `AIProvider` é uma porta; domínio e atendimento não importam SDK de Gemini, OpenAI ou outro;
@@ -61,15 +64,7 @@ Adotar **D — abstração multi-provider**, com estas regras mínimas:
 - indisponibilidade gera fallback seguro: resposta limitada, fila para operador ou retry classificado;
 - logs e diagnósticos registram provider, modelo, latência, custo estimado e correlação, nunca chave,
   prompt completo ou PII desnecessária;
-- a opção comercial A, B ou C deve ser escolhida por instalação somente após licenciamento,
-  privacidade e suporte estarem definidos.
-
-Para o primeiro MVP, a proposta operacional é começar com **A — BYOK**, caso o proprietário aceite
-que cada empresa forneça e pague sua chave. A vHUB não deve cobrar consumo de IA antes de existir um
-plano comercial, medição, limites, termos e recuperação definidos.
-
-Essa é uma proposta técnica e comercial pendente. O proprietário deve responder D-05 informando
-responsável pela chave, pagamento, limite mensal, modelos, dados que podem sair e fallback.
+- a vHUB não fornece consumo de IA no escopo atual; inclusão de plano próprio exige novo ADR.
 
 ## Consequences
 
@@ -100,8 +95,8 @@ Se D for aceita:
 
 ## Rejected Alternatives
 
-Nenhuma opção foi rejeitada definitivamente; o status é **Proposto**. A proposta de abstração não
-autoriza oferecer todos os providers nem permite que o usuário cole uma chave em logs, JSON comum ou
+A opção B é rejeitada no escopo atual: a vHUB não fornecerá serviço de IA nem assumirá seu consumo.
+A abstração não autoriza oferecer todo provider, nem permite registrar chaves em logs, JSON comum ou
 chat de suporte.
 
 ## Migration Impact

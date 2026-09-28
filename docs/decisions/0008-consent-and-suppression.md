@@ -1,8 +1,8 @@
 # ADR-0008 — Consentimento, Supressão e Política de Envio
 
-- **Status:** Proposto
-- **Data:** 2026-09-25
-- **Decisores:** proprietário do projeto — confirmação pendente
+- **Status:** Aceito para o MVP
+- **Data:** 2026-09-28
+- **Decisor:** proprietário do projeto
 - **Códice:** §30, §39, §68, §73, §98, §103
 
 ## Context
@@ -16,6 +16,10 @@ Consentimento, supressão, atendimento e transporte serão módulos diferentes. 
 pode depender de IA, de sessão ativa, de campanha em memória ou de disponibilidade de provedor.
 Este ADR trata de política operacional e arquitetura; validação jurídica da operação comercial ainda
 é obrigatória.
+
+O histórico de compras também pode produzir oportunidades de retenção, como atraso em relação ao
+ritmo do cliente ou recorrência de um produto em determinado dia. Essa evidência melhora a
+relevância da abordagem, mas não constitui consentimento nem remove uma supressão existente.
 
 ## Problem
 
@@ -47,10 +51,6 @@ cardápio e marketing no Painel vHUB?
 
 ## Decision
 
-**Ainda não decidido.**
-
-### Proposta técnica
-
 Adotar **D — política híbrida por finalidade**, combinada com o nível de segurança de A/C:
 
 - marketing e promoções exigem autorização registrada para a finalidade;
@@ -61,15 +61,36 @@ Adotar **D — política híbrida por finalidade**, combinada com o nível de se
 - cobrança transacional só será separada de marketing após o proprietário confirmar sua definição,
   texto, janela e base legal/operacional;
 - contatos migrados do legado entram como `preferência_desconhecida`, não como autorizados;
+- oportunidades de retenção são calculadas por regras determinísticas, versionadas e auditáveis;
+- a IA pode redigir e explicar uma sugestão, mas não escolhe destinatários, remove supressões ou
+  altera limites de frequência;
+- lembretes de produto exigem snapshot recente e item ativo; preço ou disponibilidade desconhecidos
+  bloqueiam a sugestão comercial correspondente;
 - toda decisão de envio registra finalidade, regra, versão, momento, origem e resultado.
 
-Essa proposta não é aceite jurídico nem autorização de disparo. O proprietário deve definir D-04:
-finalidades, comandos de saída, reentrada, frequência máxima, silêncio, cobrança transacional e
-responsável pela aprovação.
+### Parâmetros iniciais aceitos
+
+- finalidade separada `retencao_personalizada`;
+- mínimo de três compras válidas para formar um perfil comportamental;
+- pelo menos duas ocorrências para sustentar recorrência de produto ou dia;
+- aprovação humana obrigatória antes do envio;
+- no máximo um contato proativo de retenção por cliente a cada 14 dias;
+- janela de contato das 09:00 às 18:00, no horário local da loja;
+- oportunidade expira em 48 horas e deve ser recalculada após novo snapshot;
+- `PARAR`, `SAIR`, `CANCELAR`, `NÃO QUERO` e `PARE`, sem distinção de maiúsculas ou acentos, causam
+  supressão imediata;
+- reentrada somente após manifestação explícita do cliente;
+- ausência de preço ou disponibilidade confirmada impede citar oferta, preço ou estoque.
+
+Para a finalidade `cobranca_assistida`, a proposta acrescenta:
+
+- nunca autorizar lote, relógio, reinício, IA ou fila a confirmar uma cobrança;
+- exigir ação individual sobre cliente, valor, texto e momento;
+- revalidar supressão, evidência financeira e validade da prévia imediatamente antes do envio;
+- tratar falha indeterminada como revisão humana, sem retry automático;
+- manter frequência e histórico separados de marketing e retenção personalizada.
 
 ## Consequences
-
-Se a proposta for aceita:
 
 - cada mensagem terá uma finalidade obrigatória;
 - a fila consulta supressão imediatamente antes do envio, mesmo que o segmento já tenha sido criado;
@@ -77,17 +98,14 @@ Se a proposta for aceita:
 - preferências desconhecidas, autorizadas, recusadas e suprimidas são estados distintos;
 - campanha, atendimento e cobrança não compartilham um booleano genérico de “pode enviar”;
 - reentrada exige ação válida e trilha de auditoria;
+- oportunidade inelegível pode permanecer na análise agregada, mas não entra na fila de envio;
 - relatórios precisam separar tentativa bloqueada, envio aceito, falha e resposta do cliente.
-
-Se B for aceita, o proprietário assume explicitamente o risco de enviar a contatos sem autorização
-registrada e precisa documentar a justificativa, limites e validação jurídica. Essa alternativa não é
-recomendada tecnicamente.
 
 ## Rejected Alternatives
 
-Nenhuma opção foi rejeitada definitivamente; o status é **Proposto**. A migração automática da
-elegibilidade do legado fica registrada como alternativa de maior risco, não como comportamento
-herdado obrigatório.
+**B — migrar elegibilidade do legado** foi rejeitada porque ausência de preferência não autoriza
+marketing. **A** e **C** foram incorporadas como salvaguardas da política híbrida, em vez de adotadas
+isoladamente.
 
 ## Migration Impact
 

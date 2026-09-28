@@ -1,9 +1,9 @@
-# Update e Distribuição — Painel vHUB (rascunho)
+# Update e Distribuição — Painel vHUB
 
-- **Status:** Rascunho não normativo
-- **Data:** 2026-09-25
-- **Pré-condição:** D-06, D-07, D-10 e decisão de canal de distribuição aguardam confirmação
-- **Regra:** não assinar, publicar ou instalar artefatos reais com base apenas neste documento
+- **Status:** Aceito para implementação incremental
+- **Data:** 2026-09-28
+- **Pré-condição de produção:** certificado de assinatura e endpoint HTTPS controlado pela vHUB
+- **Regra:** nenhum artefato não assinado é oferecido como update estável
 
 ## Objetivo
 
@@ -31,6 +31,16 @@ Cada release deve produzir, de forma reprodutível:
 
 O canal não deve alterar dados ou habilitar campanha por si só. Uma instalação pode permanecer em
 versão estável quando um update não é compatível ou não há conectividade.
+
+## Distribuição aceita
+
+O MVP consulta um manifesto assinado em endpoint HTTPS controlado pela vHUB, independente do
+provedor de armazenamento. O aplicativo pode baixar o instalador NSIS assinado, verificar hash,
+assinatura e compatibilidade e pedir confirmação do operador. Instalação silenciosa automática não
+faz parte do primeiro corte.
+
+Se o endpoint estiver indisponível, a aplicação continua funcionando e permite importar manualmente
+um pacote assinado. URL, chave pública e canal são configuração de distribuição da vHUB, não da loja.
 
 ## Fluxo de atualização
 
@@ -85,13 +95,13 @@ tolerância offline, grace period e limites de dispositivo só serão implementa
 - compatibilidade com configurações e marca da loja;
 - ausência de segredo em instalador, logs e notas de release.
 
-## Pontos bloqueados
+## Decisões aplicadas
 
-- D-06 define entitlement, grace period, limites e recuperação comercial.
+- D-06 separa licença vitalícia do mecanismo de update.
 - D-07 e D-10 definem backup, retenção e tratamento de segredos.
-- A decisão de distribuição define hospedagem, suporte e canais de entrega.
+- Distribuição usa manifesto HTTPS e instalador NSIS assinados, com confirmação do operador.
 
 ## Próximo uso
 
-Após as decisões, criar pipeline de release, política de assinatura, matriz de compatibilidade e
-runbook de rollback. Até lá, este documento permanece orientação e nenhum artefato é publicado.
+Criar pipeline de release, política de assinatura, matriz de compatibilidade e runbook de rollback.
+Publicação estável continua bloqueada até certificado e endpoint existirem.

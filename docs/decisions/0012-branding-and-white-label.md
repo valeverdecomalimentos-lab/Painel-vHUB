@@ -1,8 +1,8 @@
 # ADR-0012 — Marca vHUB e Personalização da Loja
 
-- **Status:** Proposto
-- **Data:** 2026-09-25
-- **Decisores:** proprietário do projeto — confirmação pendente
+- **Status:** Aceito
+- **Data:** 2026-09-27
+- **Decisores:** proprietário do projeto
 - **Códice:** §14, §16, §30, §38, §73, §103
 
 ## Context
@@ -34,9 +34,11 @@ Quais elementos permanecem identificados como vHUB e quais podem ser personaliza
 
 ## Decision
 
-Pendente de confirmação. Proposta técnica: **C**. A configuração deve ser validada, versionada,
-exportável e separada de regras de negócio. Ativos ausentes devem usar fallback seguro; o sistema
-não deve gerar ou substituir o ícone oficial antes do recebimento.
+Adotar **C — marca híbrida** com presença mínima de vHUB: ícone do programa e créditos de rodapé.
+A identidade operacional — nome, logo, cores, textos, imagens e cardápio — é configurável pela loja.
+Vale Verde é apenas exemplo de configuração, nunca identidade fixa. A configuração deve ser validada,
+versionada, exportável e separada de regras de negócio. Ativos ausentes usam fallback seguro; o
+sistema não gera nem substitui o ícone oficial antes do recebimento de `Void-Cla`.
 
 ## Consequences
 
@@ -45,7 +47,8 @@ auditoria de alterações e limites para textos que possam induzir o cliente a e
 
 ## Rejected Alternatives
 
-Nenhuma opção foi rejeitada enquanto a decisão estiver pendente.
+A marca vHUB integral e o white-label integral são rejeitados: o primeiro não oferece a
+personalização escolhida; o segundo remove a identificação mínima de vHUB definida pelo proprietário.
 
 ## Migration Impact
 

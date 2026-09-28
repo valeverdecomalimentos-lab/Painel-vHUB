@@ -6,42 +6,42 @@
 
 ## Mapa de propriedade (§78)
 
-| Verdade                                 | Dono único                                  | Estado        |
-| --------------------------------------- | ------------------------------------------- | ------------- |
-| Arquitetura alvo                        | `02-TARGET-ARCHITECTURE.md`                 | 🟡 revisão    |
-| Vocabulário de domínio                  | `03-DOMAIN-MODEL.md`                        | 🟡 rascunho   |
-| Fronteiras de módulos                   | `04-MODULE-BOUNDARIES.md`                   | 🟡 rascunho   |
-| Arquitetura de dados                    | `05-DATA-ARCHITECTURE.md`                   | 🟡 rascunho   |
-| Integrações e adapters                  | `06-INTEGRATION-ARCHITECTURE.md`            | 🟡 rascunho   |
-| IA e atendimento                        | `07-AI-ARCHITECTURE.md`                     | 🟡 rascunho   |
-| Segurança e privacidade                 | `09-SECURITY-ARCHITECTURE.md`               | 🟡 rascunho   |
-| Update e distribuição                   | `10-UPDATE-ARCHITECTURE.md`                 | 🟡 rascunho   |
-| Migração por ondas                      | `11-MIGRATION-PLAN.md`                      | 🟡 rascunho   |
-| Decisões                                | `decisions/` (ADR)                          | ✅ 4 ADRs     |
-| Relações entre decisões, riscos, dívida | `.knowledge/project-graph.jsonl`            | ✅ ativo      |
-| Regras de negócio por domínio           | `domains/`                                  | ⏳ pendente   |
-| Contratos (ports)                       | `contracts/` + o source em `src/contracts/` | ⏳ pendente   |
-| Fluxos críticos (Mermaid, §71)          | `flows/`                                    | ⏳ pendente   |
-| Banco, schema, migrations               | `database/`                                 | ⏳ pendente   |
-| Integrações externas                    | `integrations/`                             | ⏳ pendente   |
-| Segurança e dados sensíveis             | `security/`                                 | ⏳ pendente   |
-| Build, package, installer               | `deployment/`                               | ⏳ pendente   |
-| Releases, SBOM, hashes                  | `releases/`                                 | ⏳ pendente   |
-| Runbook operacional                     | `operations/`                               | ⏳ pendente   |
-| Contexto universal para agentes         | `ai/PROJECT-CONTEXT.md`                     | ✅ ativo      |
-| Plano de execução retomável             | `ai/EXECUTION-PLAN.md`                      | ✅ ativo      |
-| Registro de decisões pendentes          | `ai/DECISION-REGISTER.md`                   | 🟡 aguardando |
-| Ficha de respostas do proprietário      | `ai/OWNER-DECISION-SHEET.md`                | 🟡 aguardando |
-| Matriz de prontidão                     | `ai/READINESS-MATRIX.md`                    | ✅ ativo      |
-| Arquitetura de IA                       | `07-AI-ARCHITECTURE.md`                     | ⏳ pendente   |
-| **Discovery do legado e do produto**    | `00-DISCOVERY-REPORT.md`                    | ✅ completo   |
-| **Arquitetura de MCP**                  | `mcp/08-MCP-ARCHITECTURE.md`                | ✅ completo   |
-| **GitHub MCP e commits**                | `development/github-mcp.md`                 | ✅ completo   |
-| Estratégia de testes                    | `testing/`                                  | ⏳ pendente   |
-| Plano de migração por ondas             | `migration/`                                | ⏳ pendente   |
-| Troubleshooting                         | `troubleshooting/`                          | ⏳ pendente   |
-| Setup de desenvolvimento                | `development/`                              | ⏳ pendente   |
-| Fato derivável do código                | **RepoWise** — nunca escrito à mão          | —             |
+| Verdade                                 | Dono único                                  | Estado                              |
+| --------------------------------------- | ------------------------------------------- | ----------------------------------- |
+| Arquitetura alvo                        | `02-TARGET-ARCHITECTURE.md`                 | 🟡 revisão final                    |
+| Vocabulário de domínio                  | `03-DOMAIN-MODEL.md`                        | 🟡 revisão final                    |
+| Fronteiras de módulos                   | `04-MODULE-BOUNDARIES.md`                   | 🟡 revisão final                    |
+| Arquitetura de dados                    | `05-DATA-ARCHITECTURE.md`                   | 🟡 revisão final                    |
+| Integrações e adapters                  | `06-INTEGRATION-ARCHITECTURE.md`            | 🟡 revisão final                    |
+| IA e atendimento                        | `07-AI-ARCHITECTURE.md`                     | ✅ aceito                           |
+| Segurança e privacidade                 | `09-SECURITY-ARCHITECTURE.md`               | 🟡 revisão final                    |
+| Update e distribuição                   | `10-UPDATE-ARCHITECTURE.md`                 | 🟡 rascunho                         |
+| Migração por ondas                      | `11-MIGRATION-PLAN.md`                      | 🟡 revisão final                    |
+| Decisões                                | `decisions/` (ADR)                          | ✅ 15 ADRs aceitos                  |
+| Relações entre decisões, riscos, dívida | `.knowledge/project-graph.jsonl`            | ✅ ativo                            |
+| Regras de negócio por domínio           | `domains/`                                  | 🟡 inclui atendimento personalizado |
+| Contratos (ports)                       | `contracts/` + o source em `src/contracts/` | 🚧 atendimento v1 implementado     |
+| Fluxos críticos (Mermaid, §71)          | `flows/`                                    | ⏳ pendente                         |
+| Banco, schema, migrations               | `database/`                                 | ⏳ pendente                         |
+| Integrações externas                    | `integrations/`                             | 🟡 baseline do WhatsApp web         |
+| Segurança e dados sensíveis             | `security/`                                 | ⏳ pendente                         |
+| Build, package, installer               | `deployment/`                               | ⏳ pendente                         |
+| Releases, SBOM, hashes                  | `releases/`                                 | ⏳ pendente                         |
+| Runbook operacional                     | `operations/`                               | ⏳ pendente                         |
+| Contexto universal para agentes         | `ai/PROJECT-CONTEXT.md`                     | ✅ ativo                            |
+| Plano de execução retomável             | `ai/EXECUTION-PLAN.md`                      | ✅ ativo                            |
+| Registro de decisões                    | `ai/DECISION-REGISTER.md`                   | ✅ concluído                        |
+| Ficha de respostas do proprietário      | `ai/OWNER-DECISION-SHEET.md`                | ✅ concluída                        |
+| Matriz de prontidão                     | `ai/READINESS-MATRIX.md`                    | ✅ ativo                            |
+| Arquitetura de IA                       | `07-AI-ARCHITECTURE.md`                     | ✅ aceita                           |
+| **Discovery do legado e do produto**    | `00-DISCOVERY-REPORT.md`                    | ✅ completo                         |
+| **Arquitetura de MCP**                  | `mcp/08-MCP-ARCHITECTURE.md`                | ✅ completo                         |
+| **GitHub MCP e commits**                | `development/github-mcp.md`                 | ✅ completo                         |
+| Estratégia de testes                    | `testing/`                                  | ⏳ pendente                         |
+| Plano de migração por ondas             | `migration/`                                | ⏳ pendente                         |
+| Troubleshooting                         | `troubleshooting/`                          | ⏳ pendente                         |
+| Setup de desenvolvimento                | `development/`                              | ⏳ pendente                         |
+| Fato derivável do código                | **RepoWise** — nunca escrito à mão          | —                                   |
 
 ## Entregáveis do Códice (§101–§104), em ordem
 
@@ -62,22 +62,24 @@
 
 ## ADRs
 
-| ADR                                                   | Assunto                                | Status   |
-| ----------------------------------------------------- | -------------------------------------- | -------- |
-| [0000](decisions/0000-template.md)                    | Template                               | —        |
-| [0001](decisions/0001-desktop-runtime.md)             | Runtime desktop: Electron              | Aceito   |
-| [0002](decisions/0002-mcp-tooling-architecture.md)    | Arquitetura de ferramentas MCP         | Aceito   |
-| [0003](decisions/0003-renderer-stack.md)              | Renderer: React + Tailwind + shadcn/ui | Aceito   |
-| [0004](decisions/0004-toolchain-and-quality-gates.md) | Toolchain e quality gates              | Aceito   |
-| [0005](decisions/0005-installation-scope.md)          | Escopo de loja por instalação          | Proposto |
-| [0006](decisions/0006-whatsapp-channel.md)            | Canal de WhatsApp e adapter            | Proposto |
-| [0007](decisions/0007-consumer-source.md)             | Fonte de dados Consumer/Firebird       | Proposto |
-| [0008](decisions/0008-consent-and-suppression.md)     | Consentimento e supressão              | Proposto |
-| [0009](decisions/0009-ai-provider-governance.md)      | Provedor de IA e fallback              | Proposto |
-| [0010](decisions/0010-licensing-and-activation.md)    | Licenciamento e ativação               | Proposto |
-| [0011](decisions/0011-data-governance-retention.md)   | Governança, retenção e exclusão        | Proposto |
-| [0012](decisions/0012-branding-and-white-label.md)    | Marca vHUB e personalização da loja    | Proposto |
-| [0013](decisions/0013-secrets-and-session-backup.md)  | Backup de segredos e sessão            | Proposto |
+| ADR                                                     | Assunto                                       | Status |
+| ------------------------------------------------------- | --------------------------------------------- | ------ |
+| [0000](decisions/0000-template.md)                      | Template                                      | —      |
+| [0001](decisions/0001-desktop-runtime.md)               | Runtime desktop: Electron                     | Aceito |
+| [0002](decisions/0002-mcp-tooling-architecture.md)      | Arquitetura de ferramentas MCP                | Aceito |
+| [0003](decisions/0003-renderer-stack.md)                | Renderer: React + Tailwind + shadcn/ui        | Aceito |
+| [0004](decisions/0004-toolchain-and-quality-gates.md)   | Toolchain e quality gates                     | Aceito |
+| [0005](decisions/0005-installation-scope.md)            | Escopo de loja por instalação                 | Aceito |
+| [0006](decisions/0006-whatsapp-channel.md)              | Automação web e adapter substituível          | Aceito |
+| [0007](decisions/0007-consumer-source.md)               | Fonte de dados Consumer/Firebird              | Aceito |
+| [0008](decisions/0008-consent-and-suppression.md)       | Consentimento e supressão                     | Aceito |
+| [0009](decisions/0009-ai-provider-governance.md)        | Provedor de IA e fallback                     | Aceito |
+| [0010](decisions/0010-licensing-and-activation.md)      | Licenciamento e ativação                      | Aceito |
+| [0011](decisions/0011-data-governance-retention.md)     | Governança, retenção e exclusão               | Aceito |
+| [0012](decisions/0012-branding-and-white-label.md)      | Marca vHUB e personalização da loja           | Aceito |
+| [0013](decisions/0013-secrets-and-session-backup.md)    | Backup de segredos e sessão                   | Aceito |
+| [0014](decisions/0014-assisted-collections.md)          | Cobrança assistida com confirmação individual | Aceito |
+| [0015](decisions/0015-personalized-whatsapp-service.md) | Atendimento personalizado no WhatsApp         | Aceito |
 
 **Toda decisão estrutural gera ADR (§30).** Incluindo — especialmente — as rejeitadas (§72).
 

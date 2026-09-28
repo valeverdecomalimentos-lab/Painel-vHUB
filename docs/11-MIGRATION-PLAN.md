@@ -1,8 +1,8 @@
 # Plano de Migração por Ondas — Painel vHUB (rascunho)
 
-- **Status:** Rascunho não normativo
+- **Status:** Aceito para ensaios não produtivos
 - **Data:** 2026-09-25
-- **Pré-condição:** D-01, D-03, D-04, D-07, D-09 e D-10 aguardam confirmação
+- **Pré-condição:** critérios de corte e rollback precisam de ensaio em ambiente descartável
 - **Regra:** `Bot-cobrancas` externo permanece somente leitura; nenhuma onda é executada neste estágio
 
 ## Objetivo
@@ -18,7 +18,7 @@ entre regras antigas e novas.
 - separar configuração, dados operacionais, auditoria e segredos;
 - executar em ambiente descartável antes de qualquer instalação de cliente;
 - manter o legado externo sem escrita e sem alteração de configuração;
-- nenhuma campanha ou cobrança é ativada por uma importação;
+- nenhuma campanha é ativada por uma importação; cobrança assistida exige confirmação individual;
 - toda onda tem critério de entrada, saída, rollback e responsável.
 
 ## Ondas propostas
@@ -38,7 +38,8 @@ entre regras antigas e novas.
 
 - **Importáveis após validação:** contatos normalizados, preferências conhecidas, catálogo e
   referências operacionais autorizadas.
-- **Importáveis somente como evidência:** títulos de cobrança, mensagens e auditoria, até D-09 e D-07.
+- **Importáveis somente como evidência:** saldos, lançamentos, mensagens e auditoria, preservando
+  origem, retenção e fingerprint.
 - **Nunca copiar automaticamente:** chaves, tokens, sessão WhatsApp e segredos; seguir D-10.
 - **Desconhecidos:** ficam em quarentena/revisão, nunca entram em campanha por inferência.
 
@@ -51,7 +52,8 @@ registro de origem. Amostras são revisadas antes de fechar o snapshot.
 ## Cutover e coexistência
 
 - O modo sombra não envia mensagens nem altera cobrança.
-- O cutover ocorre por finalidade (atendimento, cardápio, cobrança, campanha), nunca por atalho global.
+- O cutover ocorre por finalidade (atendimento, cardápio e campanha), nunca por atalho global.
+- Cobrança assistida possui cutover próprio e só libera envio unitário depois de todos os controles.
 - Durante coexistência, uma única autoridade de envio é definida para evitar duplicidade.
 - Opt-out registrado em qualquer fluxo bloqueia todo envio correspondente.
 - O legado não recebe escrita automática; qualquer operação excepcional exigiria nova autorização.
@@ -73,7 +75,7 @@ data/timezone e resultado do gate. Exportações devem indicar categorias e camp
 - D-03 define fonte, frequência e autorização do snapshot Consumer.
 - D-04 define preservação, reentrada e supressão de contatos.
 - D-07 e D-10 definem retenção, exportação e segredos.
-- D-09 bloqueia migração normativa de regras financeiras.
+- D-09 permite saldo informativo; qualquer cálculo financeiro não caracterizado continua proibido.
 
 ## Próximo uso
 

@@ -1,8 +1,8 @@
 # ADR-0007 — Fonte de Dados do Consumer e Firebird
 
-- **Status:** Proposto
-- **Data:** 2026-09-25
-- **Decisores:** proprietário do projeto — confirmação pendente
+- **Status:** Aceito para o MVP
+- **Data:** 2026-09-28
+- **Decisores:** proprietário do projeto — direção confirmada, parâmetros pendentes
 - **Códice:** §30, §31, §47, §73, §98, §103
 
 ## Context
@@ -48,36 +48,30 @@ avaliada sem colocar o Consumer de produção em risco?
 
 ## Decision
 
-**Ainda não decidido.**
+Adotar **B — snapshot agendado autorizado** no MVP. Cada loja
+informa sua própria pasta do Google Drive; o sistema seleciona e importa o backup válido mais recente.
+O link fornecido pelo proprietário comprova o formato usado na operação, mas não será constante,
+fixture ou padrão do produto.
 
-### Proposta técnica para o MVP
+O Drive também será o fallback operacional quando uma futura leitura Firebird autorizada estiver
+indisponível ou desligada. A opção C permanece bloqueada até existirem usuário de menor privilégio,
+janela, driver, teste de concorrência, limites, observabilidade e rollback.
 
-Adotar **A — snapshot importado** como fonte autorizada inicial, com opção B somente quando a cópia
-agendada estiver documentada e autorizada pela loja. O pipeline deve preservar origem, data, hash,
-versão de schema, qualidade e resultado da importação.
-
-A opção C não deve ser implementada no MVP. Ela só poderá ser reaberta após ADR específico com
-permissão formal do proprietário, usuário Firebird de menor privilégio, teste de concorrência,
-limites de consulta, observabilidade, rollback e evidência de que o PDV não será afetado.
-
-A proposta não aceita leitura ao vivo nem autoriza abertura de qualquer base real. O proprietário
-deve responder D-03 com a fonte autorizada e a frequência máxima de atualização.
+O MVP usa pasta pública compartilhada por link e intervalo padrão de 30 minutos, ambos configuráveis
+por loja. As regras caracterizadas pertencem a
+[`docs/domains/fonte-consumer.md`](../domains/fonte-consumer.md). Autenticação do Drive, leitura ao
+vivo e gatilhos automáticos de retorno ao Firebird ficam como expansões futuras.
 
 ## Consequences
-
-Se A for aceita:
 
 - cardápio, clientes, cobrança e segmentação trabalham com uma versão conhecida dos dados;
 - o painel precisa exibir data e origem do snapshot para não sugerir frescor inexistente;
 - importação deve ser transacional e recusar snapshot vazio ou inconsistente;
-- atualização manual e restauração precisam de preview, validação e recuperação;
-- atendimento deve tratar dado ausente ou desatualizado como estado explícito.
-
-Se B for aceita:
-
-- a agenda, janela e origem da cópia tornam-se configuração auditável;
+- a agenda, janela, pasta e origem tornam-se configuração auditável por loja;
 - falha de captura não pode aposentar silenciosamente o snapshot anterior;
-- é necessário distinguir “última captura” de “última importação válida”.
+- é necessário distinguir “última verificação” de “última importação válida”;
+- o fallback registra qual fonte produziu cada snapshot;
+- atendimento deve tratar dado ausente ou desatualizado como estado explícito.
 
 Se C for aceita no futuro:
 
@@ -88,8 +82,8 @@ Se C for aceita no futuro:
 
 ## Rejected Alternatives
 
-Nenhuma opção foi rejeitada definitivamente; o status é **Proposto**. A leitura ao vivo é apenas
-adiada para proteger o MVP até existir evidência operacional suficiente.
+As opções A e D não são a fonte automática principal do MVP. A leitura ao vivo da opção C é adiada
+até existir evidência operacional suficiente para não colocar o PDV em risco.
 
 ## Migration Impact
 

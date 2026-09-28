@@ -84,3 +84,21 @@ test('§17 — o preload sandboxado carregou de fato', async () => {
   );
   expect(windowCount).toBe(1);
 });
+
+test('a navegação por teclado direciona o foco para o conteúdo selecionado', async () => {
+  const window = await app.firstWindow();
+  const botaoAtendimento = window.getByRole('button', { name: 'Atendimento' });
+
+  await botaoAtendimento.focus();
+  await botaoAtendimento.press('Enter');
+
+  await expect(window.getByRole('heading', { level: 1, name: 'Atendimento' })).toBeFocused();
+  await expect(botaoAtendimento).toHaveAttribute('aria-current', 'page');
+  const atalhoConteudo = window.getByRole('link', { name: 'Pular para o conteúdo principal' });
+
+  await expect(atalhoConteudo).toHaveAttribute('href', '#conteudo-principal');
+  await atalhoConteudo.focus();
+  await atalhoConteudo.press('Enter');
+
+  await expect(window.getByRole('main')).toBeFocused();
+});

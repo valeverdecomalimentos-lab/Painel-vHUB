@@ -11,25 +11,23 @@ segurança ou perda de dados exigem confirmação explícita.
 
 ## Respostas bloqueadoras
 
-| ID   | ADR                                                   | Resposta      | Observações do proprietário |
-| ---- | ----------------------------------------------------- | ------------- | --------------------------- |
-| D-01 | [0005](../decisions/0005-installation-scope.md)       | A / B / C     |                             |
-| D-02 | [0006](../decisions/0006-whatsapp-channel.md)         | A / B / C     |                             |
-| D-03 | [0007](../decisions/0007-consumer-source.md)          | A / B / C / D |                             |
-| D-04 | [0008](../decisions/0008-consent-and-suppression.md)  | A / B / C / D |                             |
-| D-05 | [0009](../decisions/0009-ai-provider-governance.md)   | A / B / C / D |                             |
-| D-06 | [0010](../decisions/0010-licensing-and-activation.md) | A / B / C / D |                             |
+| ID   | ADR                                                   | Resposta          | Observações do proprietário                                   |
+| ---- | ----------------------------------------------------- | ----------------- | ------------------------------------------------------------- |
+| D-01 | [0005](../decisions/0005-installation-scope.md)       | C                 | várias lojas configuradas; uma operação ativa                 |
+| D-02 | [0006](../decisions/0006-whatsapp-channel.md)         | C + B no MVP      | porta substituível; automação web ativa e contingência segura |
+| D-03 | [0007](../decisions/0007-consumer-source.md)          | B no MVP          | pasta pública por loja; padrão 30 min; fallback futuro        |
+| D-04 | [0008](../decisions/0008-consent-and-suppression.md)  | D                 | política por finalidade e pacote conservador aceitos          |
+| D-05 | [0009](../decisions/0009-ai-provider-governance.md)   | A + C             | BYOK local; IA não bloqueia automações                        |
+| D-06 | [0010](../decisions/0010-licensing-and-activation.md) | licença vitalícia | sem ativação em runtime                                       |
 
-## Decisões de governança ainda sem ADR
+## Decisões de governança
 
-Estas respostas orientam os ADRs seguintes e não autorizam implementação automática.
-
-| ID   | Tema                                                    | Resposta mínima necessária                                          |
-| ---- | ------------------------------------------------------- | ------------------------------------------------------------------- |
-| D-07 | [0011](../decisions/0011-data-governance-retention.md)  | prazos, exportação, exclusão, restauração e responsável pelos dados |
-| D-08 | [0012](../decisions/0012-branding-and-white-label.md)   | elementos obrigatórios da vHUB e elementos personalizáveis          |
-| D-09 | Regras financeiras                                      | fonte, tolerâncias, arredondamento, moeda e timezone                |
-| D-10 | [0013](../decisions/0013-secrets-and-session-backup.md) | o que pode ser restaurado e quais segredos devem ser redigitados    |
+| ID   | Tema                                                    | Resposta mínima necessária                              |
+| ---- | ------------------------------------------------------- | ------------------------------------------------------- |
+| D-07 | [0011](../decisions/0011-data-governance-retention.md)  | C: política local por categoria e prazos configuráveis  |
+| D-08 | [0012](../decisions/0012-branding-and-white-label.md)   | ícone e rodapé vHUB; restante configurável pela loja    |
+| D-09 | [0014](../decisions/0014-assisted-collections.md)       | informativo; envio cordial exige confirmação individual |
+| D-10 | [0013](../decisions/0013-secrets-and-session-backup.md) | D: backup híbrido e sessão não portátil                 |
 
 ## Após o preenchimento
 

@@ -1,50 +1,172 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  obterPaletaDestaque,
+  PrevisualizacaoIdentidade,
+  type PaletaDestaque,
+} from './previsualizacao-identidade';
+import { ResumoOperacional } from './resumo-operacional';
 
 const sections = [
-  { id: 'visao-geral', label: 'Visão geral' },
-  { id: 'atendimento', label: 'Atendimento' },
-  { id: 'campanhas', label: 'Campanhas' },
-  { id: 'cardapio', label: 'Cardápio' },
-  { id: 'cobrancas', label: 'Cobranças' },
-  { id: 'configuracoes', label: 'Configurações' },
+  {
+    id: 'visao-geral',
+    label: 'Visão geral',
+    description: 'Acompanhe a preparação da operação da loja em um único lugar.',
+    nextStep: 'A base visual, os testes e os quality gates já estão ativos.',
+  },
+  {
+    id: 'atendimento',
+    label: 'Atendimento',
+    description: 'Atendimento personalizado e respostas rápidas serão habilitados por etapas.',
+    nextStep: 'O fluxo só será conectado após a política de consentimento ser validada.',
+  },
+  {
+    id: 'campanhas',
+    label: 'Campanhas',
+    description: 'Campanhas serão organizadas por objetivo, com controle antes de cada envio.',
+    nextStep: 'Frequência, finalidades e comandos de saída ainda precisam de definição.',
+  },
+  {
+    id: 'cardapio',
+    label: 'Cardápio',
+    description: 'Produtos e cardápio serão consultados quando a fonte de dados estiver pronta.',
+    nextStep: 'A integração seguirá snapshots autorizados do Consumer.',
+  },
+  {
+    id: 'cobrancas',
+    label: 'Cobranças',
+    description: 'Informações de cobrança serão apresentadas para apoio à administração.',
+    nextStep: 'Regras financeiras e automação permanecem bloqueadas até caracterização.',
+  },
+  {
+    id: 'configuracoes',
+    label: 'Configurações',
+    description: 'A identidade visual e as preferências serão configuráveis pela loja.',
+    nextStep: 'Segredos e sessões só serão conectados após a política de backup ser fechada.',
+  },
 ] as const;
 
 type SectionId = (typeof sections)[number]['id'];
 type PainelShellProps = Readonly<{ version: string | null }>;
 type NavigationProps = Readonly<{
   activeSection: SectionId;
+  classeDestaque: string;
+  nomeLoja: string;
   onSelect: (section: SectionId) => void;
 }>;
 
 export function PainelShell({ version }: PainelShellProps): React.JSX.Element {
-  const [activeSection, setActiveSection] = useState<SectionId>('visao-geral');
-  const activeLabel =
-    sections.find((section) => section.id === activeSection)?.label ?? 'Visão geral';
+  const [nomeLoja, setNomeLoja] = useState('vHUB');
+  const [paletaDestaque, setPaletaDestaque] = useState<PaletaDestaque>('padrao');
+  const { activeSection, selecionarSecao, tituloSecao } = useSecaoAtiva();
+  const activeScreen = obterTelaAtiva(activeSection);
+  const { classeDestaque, nomeLojaExibido } = obterContextoVisual(nomeLoja, paletaDestaque);
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground">
+      <AtalhoConteudo />
       <div className="mx-auto grid min-h-screen max-w-7xl lg:grid-cols-[15rem_1fr]">
-        <Navigation activeSection={activeSection} onSelect={setActiveSection} />
-        <section className="flex min-w-0 flex-col">
-          <header className="flex items-center justify-between border-b border-border px-6 py-5">
+        <Navigation
+          activeSection={activeSection}
+          classeDestaque={classeDestaque}
+          nomeLoja={nomeLojaExibido}
+          onSelect={selecionarSecao}
+        />
+        <main className="flex min-w-0 flex-col" id="conteudo-principal" tabIndex={-1}>
+          <header
+            aria-label="Cabeçalho do painel"
+            className="flex items-center justify-between border-b border-border px-6 py-5"
+          >
             <div>
-              <p className="text-sm text-muted-foreground">vHUB</p>
-              <h1 className="text-2xl font-semibold tracking-tight">{activeLabel}</h1>
+              <p className="text-sm text-muted-foreground">{nomeLojaExibido}</p>
+              <h1 className="text-2xl font-semibold tracking-tight" ref={tituloSecao} tabIndex={-1}>
+                {activeScreen.label}
+              </h1>
             </div>
             <span className="text-xs text-muted-foreground">Versão {version ?? 'carregando'}</span>
           </header>
           <div className="flex flex-1 items-center justify-center p-6">
-            <PreparationCard />
+            {activeScreen.id === 'visao-geral' ? (
+              <ResumoOperacional
+                classeDestaque={classeDestaque}
+                nomeLoja={nomeLojaExibido}
+                version={version}
+              />
+            ) : activeScreen.id === 'configuracoes' ? (
+              <PrevisualizacaoIdentidade
+                nomeLoja={nomeLoja}
+                nomeLojaExibido={nomeLojaExibido}
+                paletaDestaque={paletaDestaque}
+                onChangeNomeLoja={setNomeLoja}
+                onChangePaletaDestaque={setPaletaDestaque}
+              />
+            ) : (
+              <PreparationCard classeDestaque={classeDestaque} screen={activeScreen} />
+            )}
           </div>
-        </section>
+          <footer className="border-t border-border px-6 py-3 text-xs text-muted-foreground">
+            vHUB · Plataforma operacional
+          </footer>
+        </main>
       </div>
-    </main>
+    </div>
   );
 }
 
-function Navigation({ activeSection, onSelect }: NavigationProps): React.JSX.Element {
+function useSecaoAtiva() {
+  const [activeSection, setActiveSection] = useState<SectionId>('visao-geral');
+  const deveFocarTitulo = useRef(false);
+  const tituloSecao = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!deveFocarTitulo.current) return;
+
+    tituloSecao.current?.focus();
+    deveFocarTitulo.current = false;
+  }, [activeSection]);
+
+  function selecionarSecao(section: SectionId): void {
+    if (section === activeSection) return;
+
+    deveFocarTitulo.current = true;
+    setActiveSection(section);
+  }
+
+  return { activeSection, selecionarSecao, tituloSecao };
+}
+
+function obterTelaAtiva(section: SectionId): (typeof sections)[number] {
+  return sections.find((item) => item.id === section) ?? sections[0];
+}
+
+function obterContextoVisual(nomeLoja: string, paletaDestaque: PaletaDestaque) {
+  return {
+    classeDestaque: obterPaletaDestaque(paletaDestaque).classeDestaque,
+    nomeLojaExibido: nomeLoja.trim() || 'vHUB',
+  };
+}
+
+function AtalhoConteudo(): React.JSX.Element {
   return (
-    <aside className="border-b border-border bg-card lg:border-r lg:border-b-0">
+    <a
+      className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg focus:outline-none"
+      href="#conteudo-principal"
+    >
+      Pular para o conteúdo principal
+    </a>
+  );
+}
+
+function Navigation({
+  activeSection,
+  classeDestaque,
+  nomeLoja,
+  onSelect,
+}: NavigationProps): React.JSX.Element {
+  return (
+    <aside
+      aria-label="Identidade da loja"
+      className="border-b border-border bg-card lg:border-r lg:border-b-0"
+    >
       <div className="flex items-center gap-3 px-5 py-5">
         <span
           aria-hidden="true"
@@ -53,8 +175,8 @@ function Navigation({ activeSection, onSelect }: NavigationProps): React.JSX.Ele
           v
         </span>
         <div>
-          <p className="font-semibold tracking-tight">vHUB</p>
-          <p className="text-xs text-muted-foreground">Painel operacional</p>
+          <p className="font-semibold tracking-tight">{nomeLoja}</p>
+          <p className="text-xs text-muted-foreground">Identidade configurável</p>
         </div>
       </div>
       <nav
@@ -64,6 +186,7 @@ function Navigation({ activeSection, onSelect }: NavigationProps): React.JSX.Ele
         {sections.map((section) => (
           <NavigationButton
             active={section.id === activeSection}
+            classeDestaque={classeDestaque}
             key={section.id}
             label={section.label}
             onSelect={() => {
@@ -76,15 +199,25 @@ function Navigation({ activeSection, onSelect }: NavigationProps): React.JSX.Ele
   );
 }
 
-type NavigationButtonProps = Readonly<{ active: boolean; label: string; onSelect: () => void }>;
+type NavigationButtonProps = Readonly<{
+  active: boolean;
+  classeDestaque: string;
+  label: string;
+  onSelect: () => void;
+}>;
 
-function NavigationButton({ active, label, onSelect }: NavigationButtonProps): React.JSX.Element {
+function NavigationButton({
+  active,
+  classeDestaque,
+  label,
+  onSelect,
+}: NavigationButtonProps): React.JSX.Element {
   return (
     <button
       aria-current={active ? 'page' : undefined}
       className={
         active
-          ? 'rounded-md bg-primary px-3 py-2 text-left text-sm font-medium text-primary-foreground'
+          ? `rounded-md px-3 py-2 text-left text-sm font-medium ${classeDestaque}`
           : 'rounded-md px-3 py-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground'
       }
       onClick={onSelect}
@@ -95,19 +228,26 @@ function NavigationButton({ active, label, onSelect }: NavigationButtonProps): R
   );
 }
 
-function PreparationCard(): React.JSX.Element {
+type PreparationCardProps = Readonly<{
+  classeDestaque: string;
+  screen: (typeof sections)[number];
+}>;
+
+function PreparationCard({ classeDestaque, screen }: PreparationCardProps): React.JSX.Element {
   return (
     <section
       aria-labelledby="estado-preparacao"
       className="w-full max-w-xl rounded-xl border border-border bg-card p-6 shadow-sm"
     >
-      <p className="text-sm font-medium text-primary">Em preparação</p>
+      <p className={`inline-flex w-fit rounded-md px-2 py-1 text-sm font-medium ${classeDestaque}`}>
+        Em preparação
+      </p>
       <h2 className="mt-2 text-xl font-semibold tracking-tight" id="estado-preparacao">
-        Esta área será habilitada por etapas
+        Conteúdo em preparação
       </h2>
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">
-        O painel já possui uma base segura. Dados, integrações e automações serão ativados somente
-        após a validação de cada regra operacional.
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{screen.description}</p>
+      <p className="mt-4 rounded-md bg-muted px-3 py-2 text-sm text-foreground">
+        {screen.nextStep}
       </p>
     </section>
   );

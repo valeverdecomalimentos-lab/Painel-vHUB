@@ -1,8 +1,8 @@
 # ADR-0010 — Licenciamento, Ativação e Funcionamento Offline
 
-- **Status:** Proposto
-- **Data:** 2026-09-25
-- **Decisores:** proprietário do projeto — confirmação pendente
+- **Status:** Aceito
+- **Data:** 2026-09-27
+- **Decisores:** proprietário do projeto
 - **Códice:** §14, §16, §30, §38, §73, §98, §103
 
 ## Context
@@ -46,20 +46,10 @@ legítimas durante uma indisponibilidade de rede?
 
 ## Decision
 
-**Ainda não decidido.**
-
-### Proposta técnica
-
-Adotar **C — entitlement assinado com tolerância offline**, combinado com D para suporte de
-recuperação. O entitlement deve conter somente o necessário: instalação, escopo de produto/loja,
-plano, limites, datas, versão mínima, grace period e identificador não reversível do dispositivo.
-
-O produto deve validar a assinatura localmente, separar estado de licença de dados do Consumer,
-permitir modo de diagnóstico e registrar transições sem bloquear descadastro, exportação ou
-recuperação de dados por uma indisponibilidade transitória.
-
-Essa é uma proposta técnica. O proprietário deve responder D-06 definindo plano, ativação, renovação,
-grace period, limites, offline, revogação, transferência e modo de emergência.
+Distribuir o produto como licença vitalícia para clientes pagantes, sem ativação em runtime,
+renovação, entitlement, grace period, consulta online, bloqueio remoto ou limitação técnica de uso.
+O controle comercial ocorre fora do aplicativo e não pode bloquear dados, exportação, recuperação ou
+operações locais.
 
 ## Consequences
 
@@ -78,16 +68,14 @@ for aceita como mecanismo principal, o custo operacional e o risco de erro human
 
 ## Rejected Alternatives
 
-Nenhuma opção foi rejeitada definitivamente; o status é **Proposto**. A licença não deve ser
-implementada como segredo fixo no código, como simples texto em configuração ou como bloqueio que
-apaga dados do cliente.
+As opções B, C e D são rejeitadas: não haverá assinatura, entitlement nem ativação manual. A licença
+não deve ser implementada como segredo fixo no código, texto em configuração ou bloqueio que apaga
+dados do cliente.
 
 ## Migration Impact
 
-O legado não tem entitlement para migrar. O MVP precisa de instalação identificável, estado local
-versionado, relógio de emissão/renovação, tela de status, exportação de diagnóstico sanitizada e
-runbook de transferência. A primeira versão comercial deve ter política de modo de emergência antes
-de ser distribuída.
+O legado não tem estado de licença para migrar. O MVP precisa somente de instalação identificável,
+estado local versionado, exportação de diagnóstico sanitizada e suporte de transferência operacional.
 
 ## Future Revisit Conditions
 

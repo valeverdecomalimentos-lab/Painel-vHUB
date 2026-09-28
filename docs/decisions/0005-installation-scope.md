@@ -1,20 +1,19 @@
 # ADR-0005 — Escopo de Loja por Instalação
 
-- **Status:** Proposto
-- **Data:** 2026-09-25
-- **Decisores:** proprietário do projeto — confirmação pendente
+- **Status:** Aceito
+- **Data:** 2026-09-27
+- **Decisores:** proprietário do projeto
 - **Códice:** §30, §73, §98, §103
 
 ## Context
 
 O legado opera como uma instalação de uma loja, mas o Painel vHUB será comercializado para várias
-empresas que usam o Consumer. A arquitetura ainda não sabe se cada instalação conterá uma loja ou
-várias lojas. Essa escolha afeta persistência, permissões, branding, sessão WhatsApp, backups,
-licenciamento, suporte e atualização.
+empresas que usam o Consumer. O produto precisa manter mais de uma loja configurada na mesma
+instalação sem permitir operações simultâneas. Essa escolha afeta persistência, permissões, branding,
+sessão WhatsApp, backups, licenciamento, suporte e atualização.
 
-O documento alvo criou uma costura de `ContextoOperacional` para evitar misturar dados enquanto a
-decisão não existe. Este ADR não transforma essa costura em multi-tenancy nem em single-tenancy:
-registra as opções reais para o proprietário escolher.
+O `ContextoOperacional` evita mistura de dados e identifica explicitamente a única loja ativa. Este
+ADR define o limite escolhido; ele não autoriza multi-tenancy simultânea.
 
 ## Problem
 
@@ -45,57 +44,35 @@ Qual escopo de lojas uma instalação comercial do Painel vHUB deve suportar no 
 
 ## Decision
 
-**Ainda não decidido.**
-
-### Proposta técnica para o MVP
-
-Usar a opção **A — uma loja por instalação**, mantendo `ContextoOperacional` como fronteira
-explícita para que a opção C ou B possa ser adicionada por migração documentada. Essa proposta reduz
-o raio de falha, simplifica a sessão WhatsApp e evita cobrar ou misturar dados de várias lojas antes
-de existirem permissões e auditoria maduras.
-
-A proposta não está aceita. O proprietário deve confirmar A, B, C ou apresentar uma quarta regra
-operacional antes de fechar `02-TARGET-ARCHITECTURE.md` e `05-DATA-ARCHITECTURE.md`.
+Adotar a opção **C — várias lojas configuradas, uma ativa**. Uma instalação pode manter várias
+configurações de loja, mas somente uma opera por vez. A troca exige validação e troca explícita de
+contexto; não existe operação, fila ou sessão simultânea entre lojas.
 
 ## Consequences
 
-Se A for aceita:
-
-- configuração, dados, credenciais, sessão, fila e identidade pertencem a uma loja;
-- o instalador e o suporte ficam mais simples;
-- multi-loja futuro exige migration e ADR, não pode ser improvisado;
-- o produto não deve criar tabelas de tenant sem necessidade do MVP;
-- uma empresa com várias lojas poderá precisar de instalações separadas.
-
-Se B for aceita:
-
-- cada caso de uso deve carregar contexto e autorização de loja;
-- filas, sessões, backups, auditoria e limites de IA precisam de partição obrigatória;
-- um bug de autorização pode cruzar lojas, portanto testes de isolamento são release-blocking;
-- licenciamento e suporte precisam operar em dois níveis.
-
-Se C for aceita:
-
+- configuração, dados, credenciais, sessão, fila e identidade pertencem ao contexto de uma loja;
 - troca de loja exige encerramento ou suspensão segura dos adapters ativos;
-- nenhum job pendente pode continuar com o contexto anterior sem confirmação;
-- o UX precisa tornar a loja ativa sempre visível.
+- nenhum job pendente pode continuar com o contexto anterior após a troca;
+- o UX precisa tornar a loja ativa sempre visível;
+- testes de isolamento entre lojas são bloqueadores de release;
+- as regras operacionais aceitas pertencem a
+  [`docs/domains/instalacao.md`](../domains/instalacao.md).
 
 ## Rejected Alternatives
 
-Nenhuma opção foi rejeitada; o status é **Proposto** e a escolha pertence ao proprietário.
+As opções A e B não atendem ao escopo comercial escolhido: A exige uma instalação por loja; B cria
+operação simultânea que não foi solicitada.
 
 ## Migration Impact
 
-Enquanto pendente, todos os contratos devem receber um `ContextoOperacional` abstrato sem assumir
-identificador de multi-tenancy. A persistência definitiva, o licenciamento e o modelo de permissões
-ficam bloqueados. Não há migração de dados autorizada.
+Todo contrato deve receber um `ContextoOperacional` explícito. Persistência, filas, sessões, backup,
+logs e diagnósticos devem ser particionados por loja, mesmo quando apenas uma estiver ativa.
 
 ## Future Revisit Conditions
 
-Reabrir após aceite se ocorrer qualquer uma destas condições:
+Reabrir se ocorrer qualquer uma destas condições:
 
-1. o plano comercial exigir várias lojas no mesmo dispositivo;
-2. custo de instalações separadas superar o limite operacional definido pela vHUB;
-3. sessões WhatsApp oficiais permitirem um modelo de conta diferente;
-4. auditoria e autorização por loja estiverem implementadas e cobertas por testes de isolamento;
-5. suporte ou licenciamento exigirem troca de contexto sem reinstalação.
+1. o plano comercial exigir operação simultânea de duas ou mais lojas;
+2. uma conta de WhatsApp precisar atender várias lojas ao mesmo tempo;
+3. a operação centralizada entre dispositivos exigir sincronização ou autorização remota;
+4. o isolamento atual não atender aos requisitos de auditoria, suporte ou recuperação.

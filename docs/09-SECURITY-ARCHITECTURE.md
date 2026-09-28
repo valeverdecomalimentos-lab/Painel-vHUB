@@ -1,8 +1,8 @@
 # Segurança e Privacidade — Painel vHUB (rascunho)
 
-- **Status:** Rascunho não normativo
+- **Status:** Baseline aceita para implementação incremental
 - **Data:** 2026-09-25
-- **Pré-condição:** D-01, D-04, D-07, D-09 e D-10 aguardam confirmação
+- **Pré-condição:** produzir runbooks e testes de restauração, handoff e incidente
 - **Regra:** este documento não constitui parecer jurídico nem autoriza coleta de dados reais
 
 ## Objetivo
@@ -16,7 +16,7 @@ Electron, integrações, IA, backup e suporte sem presumir multi-tenancy ou requ
 | ----------------- | ---------------------------------------------- | ----------------------------------------------------- |
 | Segredos e sessão | vazamento, replay, exportação indevida         | cofre, rotação, redaction, revogação                  |
 | PII e histórico   | acesso excessivo, backup indevido              | minimização, autorização, retenção e auditoria        |
-| Cobrança          | alteração ou comunicação incorreta             | fonte autorizada, somente leitura, aprovação e testes |
+| Cobrança          | alteração ou comunicação indevida              | lembrete interno, revisão humana e testes             |
 | Consentimento     | campanha após opt-out, alteração não rastreada | decisão determinística e append-only lógico           |
 | IPC Electron      | canal genérico, payload malformado             | allowlist, schema, preload mínimo e CSP               |
 | IA                | prompt injection, alucinação, exfiltração      | contexto mínimo, tools allowlist, validação e handoff |
@@ -91,15 +91,15 @@ recebe acesso implícito à instalação; qualquer sessão assistida deve ser te
 - restauração e rotação em ambiente descartável;
 - revisão manual de permissões do instalador e do update.
 
-## Pontos bloqueados
+## Decisões aplicadas
 
 - D-01 define escopo de isolamento entre lojas.
 - D-04 define consentimento e supressão.
 - D-07 define retenção, exclusão e atendimento ao titular.
-- D-09 define controles de cobrança sem inferência financeira.
+- D-09 veda automação e lote; qualquer envio cordial exige confirmação individual e política válida.
 - D-10 define recuperação e revogação de segredos/sessão.
 
 ## Próximo uso
 
-Após as decisões, transformar ameaças em requisitos testáveis, revisar configurações do Electron e
-produzir runbook de incidente. Até lá, este documento permanece orientação de revisão.
+Transformar ameaças em requisitos testáveis, revisar configurações do Electron e produzir runbook
+de incidente antes de conectar dados ou contas reais.

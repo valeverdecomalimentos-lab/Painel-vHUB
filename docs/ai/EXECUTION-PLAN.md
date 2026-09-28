@@ -5,13 +5,13 @@
 
 ## Checkpoint atual
 
-- Data: 2026-09-25
-- Fase: pós-Discovery, pré-arquitetura alvo
+- Data: 2026-09-28
+- Fase: decisões concluídas e arquitetura em revisão final
 - Último marco concluído: `docs/01-TECHNOLOGY-DECISION.md`
-- Último artefato produzido: `src/renderer/components/painel-shell.tsx`
-- Objetivo ativo: `O-02A — decisões bloqueadoras (aguardando proprietário)`
-- Próximo objetivo menor: `O-02B — aplicar respostas confirmadas de D-01 a D-10 e fechar arquitetura`
-- Código de domínio autorizado: não
+- Último artefato produzido: contrato v1 e recepção transacional do atendimento
+- Objetivo ativo: `O-13J — implementar persistência SQLite do atendimento`
+- Próximo objetivo menor: `O-13K — caracterizar e conectar entrada do WhatsApp Web`
+- Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
 
@@ -27,27 +27,39 @@
 
 ## Objetivos pequenos
 
-| ID    | Objetivo                        | Saída principal                            | Estado                                                                               |
-| ----- | ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| O-00  | Preparar contexto e ferramentas | contexto, Serena, RepoWise e MCP portáveis | concluído                                                                            |
-| O-01  | Consolidar Discovery            | `docs/00-DISCOVERY-REPORT.md`              | concluído                                                                            |
-| O-01A | Registrar tecnologia            | `docs/01-TECHNOLOGY-DECISION.md`           | concluído                                                                            |
-| O-02  | Definir arquitetura alvo        | `docs/02-TARGET-ARCHITECTURE.md`           | revisão                                                                              |
-| O-02A | Registrar decisões bloqueadoras | `docs/ai/DECISION-REGISTER.md`             | ADRs D-01 a D-08, D-10 e ficha de resposta preparados; D-09 aguarda fonte financeira |
-| O-03  | Definir domínios e linguagem    | `docs/03-DOMAIN-MODEL.md`                  | rascunho não normativo; revisão bloqueada por decisões                               |
-| O-04  | Fechar fronteiras de módulos    | `docs/04-MODULE-BOUNDARIES.md`             | rascunho não normativo; revisão bloqueada por decisões                               |
-| O-05  | Definir dados e migrations      | `docs/05-DATA-ARCHITECTURE.md`             | rascunho não normativo; revisão bloqueada por decisões                               |
-| O-06  | Definir integrações e adapters  | `docs/06-INTEGRATION-ARCHITECTURE.md`      | rascunho não normativo; revisão bloqueada por decisões                               |
-| O-07  | Definir IA e atendimento        | `docs/07-AI-ARCHITECTURE.md`               | rascunho não normativo; revisão bloqueada por decisões                               |
-| O-08  | Revisar ferramentas de contexto | `docs/mcp/08-MCP-ARCHITECTURE.md`          | concluído                                                                            |
-| O-09  | Fechar segurança e privacidade  | `docs/09-SECURITY-ARCHITECTURE.md`         | rascunho não normativo; revisão bloqueada por decisões                               |
-| O-10  | Definir update e distribuição   | `docs/10-UPDATE-ARCHITECTURE.md`           | rascunho não normativo; revisão bloqueada por decisões                               |
-| O-11  | Definir migração por ondas      | `docs/11-MIGRATION-PLAN.md`                | rascunho não normativo; revisão bloqueada por decisões                               |
-| O-12  | Registrar ADRs faltantes        | `docs/decisions/NNNN-*.md`                 | D-09 aguardando fonte financeira; demais ADRs estruturais preparados                 |
-| O-13  | Implementar fundação            | código modular + contratos + testes        | em progresso: kernel, IPC, shell visual acessível e testes; domínio ainda bloqueado  |
+| ID     | Objetivo                        | Saída principal                            | Estado                                                                                        |
+| ------ | ------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| O-00   | Preparar contexto e ferramentas | contexto, Serena, RepoWise e MCP portáveis | concluído                                                                                     |
+| O-01   | Consolidar Discovery            | `docs/00-DISCOVERY-REPORT.md`              | concluído                                                                                     |
+| O-01A  | Registrar tecnologia            | `docs/01-TECHNOLOGY-DECISION.md`           | concluído                                                                                     |
+| O-02   | Definir arquitetura alvo        | `docs/02-TARGET-ARCHITECTURE.md`           | concluído                                                                                     |
+| O-02A  | Registrar decisões bloqueadoras | `docs/ai/DECISION-REGISTER.md`             | concluído: respostas do proprietário registradas em 2026-09-27                                |
+| O-02B  | Consolidar decisões confirmadas | ADRs e grafo                               | concluído: D-01 a D-10 aceitas e ADR-0015 registra o atendimento                              |
+| O-02C1 | Caracterizar fonte Consumer     | regras de Drive e fallback Firebird        | concluído: baseline real documentado sem abrir backup ou fixar link de cliente                |
+| O-02C2 | Caracterizar retenção           | sinais, evidências e autoridade da IA      | concluído: oportunidades separadas de consentimento e envio                                   |
+| O-03   | Definir domínios e linguagem    | `docs/03-DOMAIN-MODEL.md`                  | concluído; autorizado para implementação incremental                                          |
+| O-04   | Fechar fronteiras de módulos    | `docs/04-MODULE-BOUNDARIES.md`             | concluído; portas serão versionadas por incremento                                            |
+| O-05   | Definir dados e migrations      | `docs/05-DATA-ARCHITECTURE.md`             | concluído para fundação; migrations destrutivas continuam bloqueadas                          |
+| O-06   | Definir integrações e adapters  | `docs/06-INTEGRATION-ARCHITECTURE.md`      | concluído para contratos e fakes                                                              |
+| O-07   | Definir IA e atendimento        | `docs/07-AI-ARCHITECTURE.md`               | concluído: menu, ferramentas, Gemini/OpenAI, fallback e handoff aceitos                       |
+| O-08   | Revisar ferramentas de contexto | `docs/mcp/08-MCP-ARCHITECTURE.md`          | concluído                                                                                     |
+| O-09   | Fechar segurança e privacidade  | `docs/09-SECURITY-ARCHITECTURE.md`         | concluído para fundação; runbooks permanecem requisito de produção                            |
+| O-10   | Definir update e distribuição   | `docs/10-UPDATE-ARCHITECTURE.md`           | concluído; publicação depende de certificado e endpoint                                       |
+| O-11   | Definir migração por ondas      | `docs/11-MIGRATION-PLAN.md`                | concluído para ensaios não produtivos                                                         |
+| O-12   | Registrar ADRs faltantes        | `docs/decisions/NNNN-*.md`                 | concluído: decisões D-01 a D-10 e atendimento personalizado registrados                       |
+| O-13   | Implementar fundação            | código modular + contratos + testes        | em progresso: kernel, IPC, shell e primeiro domínio puro implementados                        |
+| O-13A  | Otimizar qualidade de entrega   | CI Windows sem download redundante         | concluído: E2E lança Electron instalado por `npm ci`                                          |
+| O-13B  | Evoluir shell visual            | telas navegáveis sem dados operacionais    | concluído: conteúdo de preparação por área e rodapé vHUB                                      |
+| O-13C  | Pré-visualizar identidade       | nome da loja controlado localmente         | concluído: nome reflete no shell sem persistência, segredo ou configuração operacional        |
+| O-13D  | Pré-visualizar paleta           | paleta de destaque controlada localmente   | concluído: opções pré-validadas refletem no shell sem persistência ou alteração da marca vHUB |
+| O-13E  | Expor preparação operacional    | resumo somente leitura e regras D-01       | concluído: identidade local e limites operacionais visíveis, sem contexto ou troca real       |
+| O-13F  | Acessibilidade e E2E atuais     | atalho de conteúdo, foco e bundle fresco   | concluído: navegação por teclado sem dados ou IPC; E2E compila antes de executar              |
+| O-13G  | Iniciar atendimento no domínio  | menu, gate, conversa e política de estoque | concluído: opt-out/idempotência precedem menu; estoque exige evidência ativa e vigente        |
+| O-13H  | Contratar entrada e persistência | schemas e ports versionados                 | concluído: payload externo validado e nenhum fake integra o código de produção                |
+| O-13I  | Orquestrar recepção transacional | reserva, supressão, conversa e outbox       | concluído: fluxo testado com dados sintéticos restritos aos testes                            |
 
-`O-02` só passa de `revisão` para `concluído` após confirmação do proprietário sobre as decisões
-bloqueadoras listadas no documento. A implementação continua bloqueada.
+As decisões e documentos exigidos pelo §105 estão concluídos. Implementação segue em fatias verticais:
+domínio puro, contratos, fakes, aplicação, infraestrutura e interface, com validação em cada etapa.
 
 ## Critério de conclusão de cada objetivo
 
@@ -68,7 +80,7 @@ Parar e registrar `aguardando proprietário` em vez de inventar uma resposta qua
 - mudança de política financeira ou de envio;
 - escolha entre uma loja e várias lojas por instalação;
 - acesso ao Firebird de produção;
-- decisão sobre WhatsApp oficial ou automação web;
+- alteração do adapter de WhatsApp ou da contingência aceita;
 - armazenamento, exportação ou rotação de credenciais;
 - perda, migração destrutiva ou retenção de dados;
 - licenciamento, ativação, cobrança do produto ou funcionamento offline;

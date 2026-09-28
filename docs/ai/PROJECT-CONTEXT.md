@@ -1,19 +1,19 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-09-25. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-09-28. Não substitui o Códice, os ADRs nem os documentos proprietários.
 
 ## 1. Estado em uma frase
 
-O Painel vHUB está **pós-Discovery e pré-arquitetura alvo**: o legado foi mapeado, o runtime
-desktop foi confirmado, mas ainda é proibido escrever código de domínio até concluir os
-documentos `02` a `11` e os ADRs exigidos pelo §105 do Códice.
+O Painel vHUB está em **implementação incremental**: Discovery, arquitetura e decisões D-01 a D-10
+foram concluídos. Domínio puro, contratos e fakes estão autorizados; integrações reais exigem os
+testes e gates definidos nos documentos proprietários.
 
-Entregável ativo: `docs/02-TARGET-ARCHITECTURE.md`, em revisão arquitetural.
+Entregável ativo: persistência transacional do atendimento e adapters reais subsequentes.
 
 Checkpoint operacional: [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md).
-Decisões que exigem resposta humana: [`DECISION-REGISTER.md`](DECISION-REGISTER.md).
-Ficha curta para responder: [`OWNER-DECISION-SHEET.md`](OWNER-DECISION-SHEET.md).
+Decisões registradas: [`DECISION-REGISTER.md`](DECISION-REGISTER.md).
+Ficha consolidada: [`OWNER-DECISION-SHEET.md`](OWNER-DECISION-SHEET.md).
 Matriz de prontidão: [`READINESS-MATRIX.md`](READINESS-MATRIX.md).
 
 ## 2. Leitura obrigatória
@@ -131,23 +131,11 @@ identificação de cliente, autorização e supressão de campanha. Nenhum promp
 negócio. Dados pessoais e financeiros só entram no contexto quando o caso de uso, a finalidade e a
 minimização estiverem documentados.
 
-## 9. Decisões humanas ainda abertas
+## 9. Decisões humanas registradas
 
-Não inferir estas respostas durante implementação:
-
-1. uma loja por instalação ou várias lojas simultâneas;
-2. fronteira visual entre marca vHUB e identidade da loja;
-3. licenciamento, ativação, planos, entitlement e tolerância offline;
-4. adoção de canal oficial ou automação web do WhatsApp e seu risco comercial;
-5. política de consentimento, frequência, silêncio, opt-out e reentrada em campanhas;
-6. leitura ao vivo do Firebird versus snapshots isolados do Consumer;
-7. retenção, exportação, exclusão e responsabilidade pelos dados;
-8. inclusão de credenciais, sessão ou configuração em backup e restauração;
-9. responsabilidade por custo, limite e indisponibilidade do provedor de IA;
-10. regras financeiras que não estejam comprovadas no legado.
-
-Cada decisão estrutural aceita ou rejeitada exige ADR. Os gatilhos do §98 exigem parar e consultar
-o proprietário.
+D-01 a D-10 estão aceitas e ligadas aos respectivos ADRs. O atendimento personalizado está no
+ADR-0015. Novas regras de negócio, mudanças financeiras, envio automático, perda de dados, breaking
+changes ou armazenamento diferente de credenciais continuam acionando a parada do §98.
 
 ## 10. Fontes únicas de verdade
 
