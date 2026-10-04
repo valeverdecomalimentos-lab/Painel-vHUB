@@ -1,4 +1,8 @@
-import type { ConfiguracaoMenuAtendimento, ConversaAtendimento } from '@domains/index';
+import type {
+  ConfiguracaoMenuAtendimento,
+  ConversaAtendimento,
+  EscopoOptOut,
+} from '@domains/index';
 import type { Result } from '@shared/result';
 import type { EventoMensagemRecebida, MensagemSaidaAtendimento } from './canal-mensageria';
 
@@ -10,7 +14,8 @@ export type ConfiguracaoAtendimentoLoja = Readonly<{
 
 export type StatusReservaEvento = 'reservado' | 'duplicado';
 
-export type MotivoProcessamentoPendente = 'classificar_intencao' | 'aguardar_ferramenta';
+export type MotivoProcessamentoPendente =
+  'classificar_intencao' | 'aguardar_ferramenta' | 'consultar_saldo' | 'consultar_ultimas_compras';
 
 export type ProcessamentoPendenteAtendimento = Readonly<{
   lojaId: string;
@@ -22,6 +27,8 @@ export type ProcessamentoPendenteAtendimento = Readonly<{
 
 export type ResultadoProcessamentoEvento =
   | 'menu_enfileirado'
+  | 'menu_outros_enfileirado'
+  | 'handoff_enfileirado'
   | 'opt_out_registrado'
   | 'encaminhado_para_intencao'
   | 'aguardando_ferramenta'
@@ -32,14 +39,18 @@ export type ResultadoProcessamentoEvento =
 
 export interface TransacaoAtendimento {
   reservarEvento(evento: EventoMensagemRecebida): Promise<StatusReservaEvento>;
-  contatoEstaSuprimido(lojaId: string, contatoId: string): Promise<boolean>;
-  registrarOptOut(evento: EventoMensagemRecebida): Promise<void>;
+  atendimentoAutomaticoEstaBloqueado(lojaId: string, contatoId: string): Promise<boolean>;
+  registrarOptOut(evento: EventoMensagemRecebida, escopo: EscopoOptOut): Promise<void>;
   obterConversa(lojaId: string, contatoId: string): Promise<ConversaAtendimento | undefined>;
   obterConfiguracao(lojaId: string): Promise<ConfiguracaoAtendimentoLoja | undefined>;
   salvarConversa(lojaId: string, contatoId: string, conversa: ConversaAtendimento): Promise<void>;
   enfileirarMensagem(mensagem: MensagemSaidaAtendimento): Promise<void>;
   enfileirarProcessamento(item: ProcessamentoPendenteAtendimento): Promise<void>;
-  concluirEvento(correlacao: string, resultado: ResultadoProcessamentoEvento): Promise<void>;
+  concluirEvento(
+    lojaId: string,
+    correlacao: string,
+    resultado: ResultadoProcessamentoEvento,
+  ): Promise<void>;
 }
 
 export type FalhaPersistenciaAtendimento = Readonly<{
@@ -52,4 +63,17 @@ export interface PersistenciaAtendimento {
   executar<T>(
     operacao: (transacao: TransacaoAtendimento) => Promise<T>,
   ): Promise<Result<T, FalhaPersistenciaAtendimento>>;
+}
+
+export type ResultadoEnvioSaida = Readonly<{
+  estado: 'enviada' | 'falha_confirmada' | 'indeterminada';
+  identificadorExterno?: string;
+}>;
+
+export interface FilaSaidaAtendimento {
+  reservarMensagem(
+    lojaId: string,
+    correlacaoOrigem: string,
+  ): Promise<MensagemSaidaAtendimento | undefined>;
+  concluirMensagem(idempotencia: string, resultado: ResultadoEnvioSaida): Promise<void>;
 }

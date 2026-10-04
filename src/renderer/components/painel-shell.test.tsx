@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { PainelShell } from './painel-shell';
 
 function abrirConfiguracoes(): void {
@@ -8,7 +8,10 @@ function abrirConfiguracoes(): void {
 
 describe('PainelShell', () => {
   it.each([
-    ['Atendimento', 'Atendimento personalizado e respostas rápidas serão habilitados por etapas.'],
+    [
+      'Atendimento',
+      'Clique no botão abaixo. O QR Code será gerado nesta tela para leitura pelo celular.',
+    ],
     ['Campanhas', 'Campanhas serão organizadas por objetivo, com controle antes de cada envio.'],
     ['Cardápio', 'Produtos e cardápio serão consultados quando a fonte de dados estiver pronta.'],
     ['Cobranças', 'Informações de cobrança serão apresentadas para apoio à administração.'],
@@ -67,6 +70,21 @@ describe('PainelShell', () => {
 });
 
 describe('Identidade local do PainelShell', () => {
+  it('carrega a identidade operacional persistida ao iniciar', async () => {
+    vi.spyOn(window.painel.atendimento, 'configuracao').mockResolvedValueOnce({
+      ok: true,
+      valor: { configurada: true, nomeLoja: 'Loja Real' },
+    });
+
+    render(<PainelShell version="0.1.0" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('banner', { name: 'Cabeçalho do painel' })).toHaveTextContent(
+        'Loja Real',
+      );
+    });
+  });
+
   it('altera apenas a pré-visualização local da identidade da loja', () => {
     render(<PainelShell version="0.1.0" />);
 

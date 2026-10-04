@@ -3,7 +3,8 @@
 - **Status:** regra aceita para o escopo de D-01
 - **Dono:** domínio de instalação
 - **Decisão de origem:** [ADR-0005](../decisions/0005-installation-scope.md)
-- **Limite:** este documento não autoriza persistência, IPC, adapters ou troca real de loja
+- **Limite:** autoriza somente a identidade opaca persistida da loja ativa para isolar a sessão QR;
+  não autoriza cadastro, troca real de loja, filas, credenciais ou dados por loja
 
 ## Objetivo
 
@@ -55,9 +56,12 @@ Painel vHUB. As demais regras de configuração continuam condicionadas às deci
 ## Fora deste incremento
 
 - armazenamento das lojas configuradas;
-- contrato de `ContextoOperacional` em código;
-- credenciais, sessões e backups por loja;
+- cadastro e seleção explícita de várias lojas no painel;
+- credenciais, filas, backups e dados por loja;
 - troca real enquanto WhatsApp, Consumer ou campanhas estiverem ativos;
 - comportamento financeiro, política de envio e retenção de dados.
 
-Esses itens dependem da conclusão da revisão arquitetural e dos contratos versionados.
+`ContextoOperacionalLocal` persiste apenas o UUID opaco da loja ativa do piloto. O processo principal
+usa esse UUID para separar o `LocalAuth` da sessão WhatsApp sem receber texto do renderer. Uma futura
+troca real deverá serializar o encerramento dos adapters, persistir a nova loja ativa e só então
+liberar novos comandos, conforme `INST-004` a `INST-007`.

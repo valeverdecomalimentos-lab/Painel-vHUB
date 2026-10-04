@@ -6,42 +6,42 @@
 
 ## Mapa de propriedade (§78)
 
-| Verdade                                 | Dono único                                  | Estado                              |
-| --------------------------------------- | ------------------------------------------- | ----------------------------------- |
-| Arquitetura alvo                        | `02-TARGET-ARCHITECTURE.md`                 | 🟡 revisão final                    |
-| Vocabulário de domínio                  | `03-DOMAIN-MODEL.md`                        | 🟡 revisão final                    |
-| Fronteiras de módulos                   | `04-MODULE-BOUNDARIES.md`                   | 🟡 revisão final                    |
-| Arquitetura de dados                    | `05-DATA-ARCHITECTURE.md`                   | 🟡 revisão final                    |
-| Integrações e adapters                  | `06-INTEGRATION-ARCHITECTURE.md`            | 🟡 revisão final                    |
-| IA e atendimento                        | `07-AI-ARCHITECTURE.md`                     | ✅ aceito                           |
-| Segurança e privacidade                 | `09-SECURITY-ARCHITECTURE.md`               | 🟡 revisão final                    |
-| Update e distribuição                   | `10-UPDATE-ARCHITECTURE.md`                 | 🟡 rascunho                         |
-| Migração por ondas                      | `11-MIGRATION-PLAN.md`                      | 🟡 revisão final                    |
-| Decisões                                | `decisions/` (ADR)                          | ✅ 15 ADRs aceitos                  |
-| Relações entre decisões, riscos, dívida | `.knowledge/project-graph.jsonl`            | ✅ ativo                            |
-| Regras de negócio por domínio           | `domains/`                                  | 🟡 inclui atendimento personalizado |
-| Contratos (ports)                       | `contracts/` + o source em `src/contracts/` | 🚧 atendimento v1 implementado     |
-| Fluxos críticos (Mermaid, §71)          | `flows/`                                    | ⏳ pendente                         |
-| Banco, schema, migrations               | `database/`                                 | ⏳ pendente                         |
-| Integrações externas                    | `integrations/`                             | 🟡 baseline do WhatsApp web         |
-| Segurança e dados sensíveis             | `security/`                                 | ⏳ pendente                         |
-| Build, package, installer               | `deployment/`                               | ⏳ pendente                         |
-| Releases, SBOM, hashes                  | `releases/`                                 | ⏳ pendente                         |
-| Runbook operacional                     | `operations/`                               | ⏳ pendente                         |
-| Contexto universal para agentes         | `ai/PROJECT-CONTEXT.md`                     | ✅ ativo                            |
-| Plano de execução retomável             | `ai/EXECUTION-PLAN.md`                      | ✅ ativo                            |
-| Registro de decisões                    | `ai/DECISION-REGISTER.md`                   | ✅ concluído                        |
-| Ficha de respostas do proprietário      | `ai/OWNER-DECISION-SHEET.md`                | ✅ concluída                        |
-| Matriz de prontidão                     | `ai/READINESS-MATRIX.md`                    | ✅ ativo                            |
-| Arquitetura de IA                       | `07-AI-ARCHITECTURE.md`                     | ✅ aceita                           |
-| **Discovery do legado e do produto**    | `00-DISCOVERY-REPORT.md`                    | ✅ completo                         |
-| **Arquitetura de MCP**                  | `mcp/08-MCP-ARCHITECTURE.md`                | ✅ completo                         |
-| **GitHub MCP e commits**                | `development/github-mcp.md`                 | ✅ completo                         |
-| Estratégia de testes                    | `testing/`                                  | ⏳ pendente                         |
-| Plano de migração por ondas             | `migration/`                                | ⏳ pendente                         |
-| Troubleshooting                         | `troubleshooting/`                          | ⏳ pendente                         |
-| Setup de desenvolvimento                | `development/`                              | ⏳ pendente                         |
-| Fato derivável do código                | **RepoWise** — nunca escrito à mão          | —                                   |
+| Verdade                                 | Dono único                                                      | Estado                                                                    |
+| --------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Arquitetura alvo                        | `02-TARGET-ARCHITECTURE.md`                                     | 🟡 revisão final                                                          |
+| Vocabulário de domínio                  | `03-DOMAIN-MODEL.md`                                            | 🟡 revisão final                                                          |
+| Fronteiras de módulos                   | `04-MODULE-BOUNDARIES.md`                                       | 🟡 revisão final                                                          |
+| Arquitetura de dados                    | `05-DATA-ARCHITECTURE.md`                                       | 🟡 revisão final                                                          |
+| Integrações e adapters                  | `06-INTEGRATION-ARCHITECTURE.md`                                | 🟡 revisão final                                                          |
+| IA e atendimento                        | `07-AI-ARCHITECTURE.md`                                         | ✅ aceito                                                                 |
+| Segurança e privacidade                 | `09-SECURITY-ARCHITECTURE.md`                                   | 🟡 revisão final                                                          |
+| Update e distribuição                   | `10-UPDATE-ARCHITECTURE.md`                                     | 🟡 rascunho                                                               |
+| Migração por ondas                      | `11-MIGRATION-PLAN.md`                                          | 🟡 revisão final                                                          |
+| Decisões                                | `decisions/` (ADR)                                              | ✅ 15 ADRs aceitos                                                        |
+| Relações entre decisões, riscos, dívida | `.knowledge/project-graph.jsonl`                                | ✅ ativo                                                                  |
+| Regras de negócio por domínio           | `domains/`                                                      | 🟡 inclui atendimento, persistência, campanhas e compatibilidade Consumer |
+| Contratos (ports)                       | `contracts/` + o source em `src/contracts/`                     | 🚧 atendimento v1 implementado                                            |
+| Fluxos críticos (Mermaid, §71)          | `flows/`                                                        | ⏳ pendente                                                               |
+| Banco, schema, migrations               | `database/`                                                     | ⏳ pendente                                                               |
+| Integrações externas                    | `integrations/`                                                 | 🚧 validação real assistida                                               |
+| Segurança e dados sensíveis             | `security/`                                                     | ⏳ pendente                                                               |
+| Build, package, installer               | `deployment/`                                                   | ⏳ pendente                                                               |
+| Releases, SBOM, hashes                  | `releases/`                                                     | ⏳ pendente                                                               |
+| Runbook operacional                     | [Piloto WhatsApp](operations/piloto-whatsapp-dois-celulares.md) | 🚧 teste assistido com duas contas próprias                               |
+| Contexto universal para agentes         | `ai/PROJECT-CONTEXT.md`                                         | ✅ ativo                                                                  |
+| Plano de execução retomável             | `ai/EXECUTION-PLAN.md`                                          | ✅ ativo                                                                  |
+| Registro de decisões                    | `ai/DECISION-REGISTER.md`                                       | ✅ concluído                                                              |
+| Ficha de respostas do proprietário      | `ai/OWNER-DECISION-SHEET.md`                                    | ✅ concluída                                                              |
+| Matriz de prontidão                     | `ai/READINESS-MATRIX.md`                                        | ✅ ativo                                                                  |
+| Arquitetura de IA                       | `07-AI-ARCHITECTURE.md`                                         | ✅ aceita                                                                 |
+| **Discovery do legado e do produto**    | `00-DISCOVERY-REPORT.md`                                        | ✅ completo                                                               |
+| **Arquitetura de MCP**                  | `mcp/08-MCP-ARCHITECTURE.md`                                    | ✅ completo                                                               |
+| **GitHub MCP e commits**                | `development/github-mcp.md`                                     | ✅ completo                                                               |
+| Estratégia de testes                    | `testing/`                                                      | ⏳ pendente                                                               |
+| Plano de migração por ondas             | `migration/`                                                    | ⏳ pendente                                                               |
+| Troubleshooting                         | `troubleshooting/`                                              | ⏳ pendente                                                               |
+| Setup de desenvolvimento                | `development/`                                                  | ⏳ pendente                                                               |
+| Fato derivável do código                | **RepoWise** — nunca escrito à mão                              | —                                                                         |
 
 ## Entregáveis do Códice (§101–§104), em ordem
 

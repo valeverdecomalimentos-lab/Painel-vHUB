@@ -38,9 +38,12 @@
     "clsx": "^2.1.1",
     "electron-updater": "^6.6.2",
     "pino": "^9.6.0",
+    "puppeteer": "25.12.0",
+    "qrcode": "1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwind-merge": "^3.6.0",
+    "whatsapp-web.js": "1.34.7",
     "zod": "^4.0.5"
   },
   "devDependencies": {
@@ -54,6 +57,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^24.0.0",
+    "@types/qrcode": "1.5.6",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^5.0.0",
@@ -89,6 +93,12 @@
     "unrs-resolver@1.12.2": true,
     "@ast-grep/cli@0.39.9": true,
     "electron-winstaller@5.4.0": true,
-    "libxmljs2@0.37.0": true
+    "libxmljs2@0.37.0": true,
+    "puppeteer@25.12.0": true
+  },
+  "overrides": {
+    "whatsapp-web.js": {
+      "puppeteer": "$puppeteer"
+    }
   }
 }

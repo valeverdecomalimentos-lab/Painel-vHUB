@@ -77,6 +77,15 @@ fila sem dispará-la.
 - Cobrança cordial só pode produzir uma operação unitária após confirmação humana individual,
   conforme ADR-0014.
 
+### Compatibilidade e cadeia de dependências
+
+O adapter mantém `whatsapp-web.js` 1.34.7, compatível com o legado. O Puppeteer 24.38.0 observado no
+legado foi substituído por 25.12.0 mediante override explícito porque sua cadeia continha alertas
+altos de escrita arbitrária via `extract-zip`. A combinação fora da faixa declarada pelo adapter só
+pode ser promovida após smoke real de inicialização, QR, sessão persistida, envio, recebimento e
+encerramento. Falha nesse smoke bloqueia a release; não autoriza retorno silencioso à versão
+vulnerável.
+
 ## Alternativas rejeitadas no MVP
 
 **A como requisito inicial** foi rejeitada pelo proprietário por não reproduzir tão bem a operação

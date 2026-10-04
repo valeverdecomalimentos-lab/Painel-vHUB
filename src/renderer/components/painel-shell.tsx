@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  obterPaletaDestaque,
-  PrevisualizacaoIdentidade,
-  type PaletaDestaque,
-} from './previsualizacao-identidade';
+import { obterPaletaDestaque, type PaletaDestaque } from './previsualizacao-identidade';
 import { ResumoOperacional } from './resumo-operacional';
+import { PainelAtendimento } from './painel-atendimento';
+import { PainelConsumer } from './painel-consumer';
+import { PainelConfiguracoes } from './painel-configuracoes';
 
 const sections = [
   {
@@ -41,7 +40,7 @@ const sections = [
     id: 'configuracoes',
     label: 'Configurações',
     description: 'A identidade visual e as preferências serão configuráveis pela loja.',
-    nextStep: 'Segredos e sessões só serão conectados após a política de backup ser fechada.',
+    nextStep: 'As chaves Gemini e OpenAI são protegidas localmente pelo perfil do Windows.',
   },
 ] as const;
 
@@ -55,7 +54,7 @@ type NavigationProps = Readonly<{
 }>;
 
 export function PainelShell({ version }: PainelShellProps): React.JSX.Element {
-  const [nomeLoja, setNomeLoja] = useState('vHUB');
+  const { erroConfiguracaoAtendimento, nomeLoja, setNomeLoja } = useIdentidadeAtendimento();
   const [paletaDestaque, setPaletaDestaque] = useState<PaletaDestaque>('padrao');
   const { activeSection, selecionarSecao, tituloSecao } = useSecaoAtiva();
   const activeScreen = obterTelaAtiva(activeSection);
@@ -84,15 +83,20 @@ export function PainelShell({ version }: PainelShellProps): React.JSX.Element {
             </div>
             <span className="text-xs text-muted-foreground">Versão {version ?? 'carregando'}</span>
           </header>
-          <div className="flex flex-1 items-center justify-center p-6">
+          <div className="flex flex-1 items-start justify-center p-6">
             {activeScreen.id === 'visao-geral' ? (
               <ResumoOperacional
                 classeDestaque={classeDestaque}
                 nomeLoja={nomeLojaExibido}
                 version={version}
               />
+            ) : activeScreen.id === 'atendimento' ? (
+              <PainelAtendimento />
+            ) : activeScreen.id === 'cardapio' ? (
+              <PainelConsumer />
             ) : activeScreen.id === 'configuracoes' ? (
-              <PrevisualizacaoIdentidade
+              <PainelConfiguracoes
+                erroConfiguracaoAtendimento={erroConfiguracaoAtendimento}
                 nomeLoja={nomeLoja}
                 nomeLojaExibido={nomeLojaExibido}
                 paletaDestaque={paletaDestaque}
@@ -103,13 +107,43 @@ export function PainelShell({ version }: PainelShellProps): React.JSX.Element {
               <PreparationCard classeDestaque={classeDestaque} screen={activeScreen} />
             )}
           </div>
-          <footer className="border-t border-border px-6 py-3 text-xs text-muted-foreground">
-            vHUB · Plataforma operacional
-          </footer>
+          <Rodape />
         </main>
       </div>
     </div>
   );
+}
+
+function Rodape(): React.JSX.Element {
+  return (
+    <footer className="border-t border-border px-6 py-3 text-xs text-muted-foreground">
+      vHUB · Plataforma operacional
+    </footer>
+  );
+}
+
+function useIdentidadeAtendimento() {
+  const [nomeLoja, setNomeLoja] = useState('vHUB');
+  const [erroConfiguracaoAtendimento, setErroConfiguracaoAtendimento] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    void window.painel.atendimento
+      .configuracao()
+      .then((resultado) => {
+        if (resultado.ok && resultado.valor.nomeLoja !== null) {
+          setNomeLoja(resultado.valor.nomeLoja);
+        } else if (!resultado.ok) {
+          setErroConfiguracaoAtendimento(resultado.erro.mensagem);
+        }
+      })
+      .catch(() => {
+        setErroConfiguracaoAtendimento('Não foi possível consultar a configuração do atendimento.');
+      });
+  }, []);
+
+  return { erroConfiguracaoAtendimento, nomeLoja, setNomeLoja };
 }
 
 function useSecaoAtiva() {

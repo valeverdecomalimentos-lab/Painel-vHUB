@@ -1,4 +1,5 @@
 import { err, ok, type Result } from '@shared/result';
+import { resolverComandoOptOut, type EscopoOptOut } from './preferencias-mensagem';
 
 export const DURACAO_CONVERSA_PADRAO_MS = 12 * 60 * 60 * 1_000;
 
@@ -35,6 +36,7 @@ export type ErroMenuAtendimento = Readonly<{
 export type EstadoConversaAtendimento =
   | 'nova'
   | 'menu_apresentado'
+  | 'menu_outros'
   | 'automatica'
   | 'aguardando_ferramenta'
   | 'aguardando_humano'
@@ -66,9 +68,9 @@ export type EntradaPermitidaAtendimento = Readonly<
 
 export type DecisaoGateEntrada =
   | Readonly<{ acao: 'processar'; entrada: EntradaPermitidaAtendimento }>
+  | Readonly<{ acao: 'registrar_opt_out'; escopo: EscopoOptOut }>
   | Readonly<{
       acao:
-        | 'registrar_opt_out'
         | 'ignorar_duplicado'
         | 'ignorar_mensagem_propria'
         | 'ignorar_suprimido'
@@ -110,12 +112,19 @@ const OPCOES_PADRAO = Object.freeze([
 ] satisfies readonly OpcaoMenuAtendimento[]);
 
 const COMANDOS_MENU_PADRAO = new Set(['menu', 'inicio', 'oi', 'ola']);
-const COMANDOS_OPT_OUT = new Set(['parar', 'sair', 'cancelar', 'nao quero', 'pare']);
 
 const SINONIMOS_OPCAO: Readonly<Record<CodigoOpcaoMenu, readonly string[]>> = {
   cardapio: ['1', 'cardapio', 'menu do dia'],
   delivery: ['2', 'delivery', 'produto', 'produtos'],
-  duvidas_atendente: ['3', 'duvida', 'duvidas', 'atendente', 'humano'],
+  duvidas_atendente: [
+    '3',
+    'duvida',
+    'duvidas',
+    'atendente',
+    'humano',
+    'falar com atendente',
+    'falar com humano',
+  ],
   outros: ['4', 'outros', 'financeiro', 'financas', 'pix'],
 };
 
@@ -199,7 +208,7 @@ export function avaliarGateEntradaAtendimento(
   entrada: Readonly<{
     evento: EventoEntradaAtendimento;
     correlacaoJaProcessada: boolean;
-    contatoSuprimido: boolean;
+    atendimentoAutomaticoBloqueado: boolean;
   }>,
 ): DecisaoGateEntrada {
   const correlacao = entrada.evento.correlacao.trim();
@@ -209,9 +218,9 @@ export function avaliarGateEntradaAtendimento(
   if (entrada.evento.direcao === 'propria') return { acao: 'ignorar_mensagem_propria' };
   if (entrada.correlacaoJaProcessada) return { acao: 'ignorar_duplicado' };
 
-  const comando = normalizarComando(entrada.evento.mensagem);
-  if (COMANDOS_OPT_OUT.has(comando)) return { acao: 'registrar_opt_out' };
-  if (entrada.contatoSuprimido) return { acao: 'ignorar_suprimido' };
+  const escopoOptOut = resolverComandoOptOut(entrada.evento.mensagem);
+  if (escopoOptOut) return { acao: 'registrar_opt_out', escopo: escopoOptOut };
+  if (entrada.atendimentoAutomaticoBloqueado) return { acao: 'ignorar_suprimido' };
 
   return {
     acao: 'processar',
@@ -272,7 +281,7 @@ export function resolverOpcaoMenu(
   sinonimosPersonalizados: Readonly<Partial<Record<CodigoOpcaoMenu, readonly string[]>>> = {},
 ): CodigoOpcaoMenu | undefined {
   const normalizada = normalizarComando(mensagem);
-  if (COMANDOS_OPT_OUT.has(normalizada)) return undefined;
+  if (resolverComandoOptOut(normalizada)) return undefined;
   const correspondencias = (Object.keys(SINONIMOS_OPCAO) as CodigoOpcaoMenu[]).filter((codigo) => {
     const sinonimos = [...SINONIMOS_OPCAO[codigo], ...(sinonimosPersonalizados[codigo] ?? [])].map(
       normalizarComando,

@@ -8,14 +8,14 @@ import type {
   StatusReservaEvento,
   TransacaoAtendimento,
 } from '@contracts/index';
-import type { ConversaAtendimento } from '@domains/index';
+import type { ConversaAtendimento, EscopoOptOut } from '@domains/index';
 import { ok } from '@shared/result';
 import { describe, expect, it } from 'vitest';
 import { criarRecebedorMensagemAtendimento } from './index';
 
 class PersistenciaAtendimentoTeste implements PersistenciaAtendimento, TransacaoAtendimento {
   readonly correlacoes = new Set<string>();
-  readonly suprimidos = new Set<string>();
+  readonly optOuts: EscopoOptOut[] = [];
   readonly conversas = new Map<string, ConversaAtendimento>();
   readonly mensagens: MensagemSaidaAtendimento[] = [];
   readonly processamentos: ProcessamentoPendenteAtendimento[] = [];
@@ -34,12 +34,12 @@ class PersistenciaAtendimentoTeste implements PersistenciaAtendimento, Transacao
     return Promise.resolve('reservado');
   }
 
-  contatoEstaSuprimido(lojaId: string, contatoId: string): Promise<boolean> {
-    return Promise.resolve(this.suprimidos.has(`${lojaId}:${contatoId}`));
+  atendimentoAutomaticoEstaBloqueado(): Promise<boolean> {
+    return Promise.resolve(false);
   }
 
-  registrarOptOut(evento: EventoMensagemRecebida): Promise<void> {
-    this.suprimidos.add(`${evento.lojaId}:${evento.contatoId}`);
+  registrarOptOut(_evento: EventoMensagemRecebida, escopo: EscopoOptOut): Promise<void> {
+    this.optOuts.push(escopo);
     return Promise.resolve();
   }
 
@@ -68,7 +68,11 @@ class PersistenciaAtendimentoTeste implements PersistenciaAtendimento, Transacao
     return Promise.resolve();
   }
 
-  concluirEvento(correlacao: string, resultado: ResultadoProcessamentoEvento): Promise<void> {
+  concluirEvento(
+    _lojaId: string,
+    correlacao: string,
+    resultado: ResultadoProcessamentoEvento,
+  ): Promise<void> {
     this.conclusoes.set(correlacao, resultado);
     return Promise.resolve();
   }
@@ -113,7 +117,7 @@ describe('receber mensagem de atendimento', () => {
     expect(persistencia.mensagens).toHaveLength(1);
   });
 
-  it('registra opt-out sem criar mensagem de saída', async () => {
+  it('registra opt-out e cria somente a confirmação da preferência', async () => {
     const persistencia = new PersistenciaAtendimentoTeste();
     const recebedor = criarRecebedorMensagemAtendimento(persistencia);
 
@@ -122,8 +126,22 @@ describe('receber mensagem de atendimento', () => {
     );
 
     expect(resultado).toEqual({ ok: true, value: 'opt_out_registrado' });
-    expect(persistencia.suprimidos.has('loja-teste:contato-teste')).toBe(true);
-    expect(persistencia.mensagens).toHaveLength(0);
+    expect(persistencia.optOuts).toEqual(['todas_proativas']);
+    expect(persistencia.mensagens).toHaveLength(1);
+    expect(persistencia.mensagens[0]?.finalidade).toBe('confirmacao_preferencia');
+  });
+
+  it('preserva opt-out seletivo sem bloquear outras finalidades', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    const recebedor = criarRecebedorMensagemAtendimento(persistencia);
+
+    await recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: 'parar promoções' } }));
+
+    expect(persistencia.optOuts).toEqual(['divulgacao_promocional']);
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      tipo: 'texto',
+      texto: expect.stringContaining('promoções e divulgações'),
+    });
   });
 
   it('encaminha conversa ativa para classificação durável', async () => {
@@ -141,6 +159,105 @@ describe('receber mensagem de atendimento', () => {
     expect(resultado).toEqual({ ok: true, value: 'encaminhado_para_intencao' });
     expect(persistencia.processamentos[0]?.motivo).toBe('classificar_intencao');
     expect(persistencia.mensagens).toHaveLength(0);
+  });
+
+  it('encaminha pedido por atendente e suspende a automação', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:contato-teste', {
+      estado: 'automatica',
+      ultimaInteracaoEmMs: 1_000,
+    });
+    const recebedor = criarRecebedorMensagemAtendimento(persistencia);
+
+    await expect(
+      recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: '3' } })),
+    ).resolves.toEqual({ ok: true, value: 'handoff_enfileirado' });
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      tipo: 'texto',
+      texto: expect.stringContaining('atendente'),
+    });
+    expect(persistencia.conversas.get('loja-teste:contato-teste')?.estado).toBe(
+      'aguardando_humano',
+    );
+  });
+
+  it('prioriza pedido explícito por atendente já na primeira mensagem', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    const recebedor = criarRecebedorMensagemAtendimento(persistencia);
+
+    await expect(
+      recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: 'falar com atendente' } })),
+    ).resolves.toEqual({ ok: true, value: 'handoff_enfileirado' });
+    expect(persistencia.conversas.get('loja-teste:contato-teste')?.estado).toBe(
+      'aguardando_humano',
+    );
+  });
+
+  it('abre o submenu financeiro sem consultar nem expor dado financeiro', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:contato-teste', {
+      estado: 'automatica',
+      ultimaInteracaoEmMs: 1_000,
+    });
+    const recebedor = criarRecebedorMensagemAtendimento(persistencia);
+
+    await expect(
+      recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: '4' } })),
+    ).resolves.toEqual({ ok: true, value: 'menu_outros_enfileirado' });
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      tipo: 'texto',
+      texto: expect.stringContaining('Últimas 10 compras'),
+    });
+  });
+
+  it('mantém o contexto de Outros e enfileira a ferramenta financeira solicitada', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:contato-teste', {
+      estado: 'menu_outros',
+      ultimaInteracaoEmMs: 1_000,
+    });
+    const recebedor = criarRecebedorMensagemAtendimento(persistencia);
+
+    await expect(
+      recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: '2' } })),
+    ).resolves.toEqual({ ok: true, value: 'aguardando_ferramenta' });
+    expect(persistencia.processamentos[0]).toMatchObject({ motivo: 'consultar_ultimas_compras' });
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      texto: expect.stringContaining('ainda não está disponível'),
+    });
+    expect(persistencia.conversas.get('loja-teste:contato-teste')?.estado).toBe(
+      'aguardando_humano',
+    );
+  });
+
+  it('usa a opção cinco de Outros para abrir handoff', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:contato-teste', {
+      estado: 'menu_outros',
+      ultimaInteracaoEmMs: 1_000,
+    });
+    const recebedor = criarRecebedorMensagemAtendimento(persistencia);
+
+    await expect(
+      recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: '5' } })),
+    ).resolves.toEqual({ ok: true, value: 'handoff_enfileirado' });
+  });
+
+  it('mantém a opção três de Outros para preferências, sem abrir handoff', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:contato-teste', {
+      estado: 'menu_outros',
+      ultimaInteracaoEmMs: 1_000,
+    });
+    const recebedor = criarRecebedorMensagemAtendimento(persistencia);
+
+    await expect(
+      recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: '3' } })),
+    ).resolves.toEqual({ ok: true, value: 'menu_outros_enfileirado' });
+    expect(persistencia.conversas.get('loja-teste:contato-teste')?.estado).toBe('automatica');
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      texto: expect.stringContaining('PREFERÊNCIAS'),
+    });
   });
 
   it('serializa entrada recebida enquanto ferramenta está pendente', async () => {

@@ -23,7 +23,7 @@ function liberarEntrada(
       ...entrada,
     },
     correlacaoJaProcessada: false,
-    contatoSuprimido: false,
+    atendimentoAutomaticoBloqueado: false,
   });
   if (resultado.acao !== 'processar') throw new Error('Entrada de teste não foi liberada.');
   return resultado.entrada;
@@ -121,18 +121,28 @@ describe('gate de entrada', () => {
         avaliarGateEntradaAtendimento({
           evento: { ...evento, mensagem },
           correlacaoJaProcessada: false,
-          contatoSuprimido: false,
+          atendimentoAutomaticoBloqueado: false,
         }),
-      ).toEqual({ acao: 'registrar_opt_out' });
+      ).toEqual({ acao: 'registrar_opt_out', escopo: 'todas_proativas' });
     },
   );
+
+  it('preserva o escopo de um opt-out seletivo', () => {
+    expect(
+      avaliarGateEntradaAtendimento({
+        evento: { ...evento, mensagem: 'parar promoções' },
+        correlacaoJaProcessada: false,
+        atendimentoAutomaticoBloqueado: false,
+      }),
+    ).toEqual({ acao: 'registrar_opt_out', escopo: 'divulgacao_promocional' });
+  });
 
   it('descarta correlação repetida antes do atendimento', () => {
     expect(
       avaliarGateEntradaAtendimento({
         evento,
         correlacaoJaProcessada: true,
-        contatoSuprimido: false,
+        atendimentoAutomaticoBloqueado: false,
       }),
     ).toEqual({ acao: 'ignorar_duplicado' });
   });
@@ -142,7 +152,7 @@ describe('gate de entrada', () => {
       avaliarGateEntradaAtendimento({
         evento: { ...evento, direcao: 'propria' },
         correlacaoJaProcessada: false,
-        contatoSuprimido: false,
+        atendimentoAutomaticoBloqueado: false,
       }),
     ).toEqual({ acao: 'ignorar_mensagem_propria' });
   });
@@ -152,7 +162,7 @@ describe('gate de entrada', () => {
       avaliarGateEntradaAtendimento({
         evento,
         correlacaoJaProcessada: false,
-        contatoSuprimido: true,
+        atendimentoAutomaticoBloqueado: true,
       }),
     ).toEqual({ acao: 'ignorar_suprimido' });
   });
@@ -161,7 +171,7 @@ describe('gate de entrada', () => {
     const resultado = avaliarGateEntradaAtendimento({
       evento,
       correlacaoJaProcessada: false,
-      contatoSuprimido: false,
+      atendimentoAutomaticoBloqueado: false,
     });
 
     expect(resultado.acao).toBe('processar');

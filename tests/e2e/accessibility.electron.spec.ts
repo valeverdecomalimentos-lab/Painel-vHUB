@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import type { AxeResults } from 'axe-core';
-import { launchApp } from './launch-app';
+import { encerrarApp, launchApp } from './launch-app';
 
 /**
  * §51 UI + §91 requisitos não funcionais.
@@ -27,7 +27,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await app.close();
+  await encerrarApp(app);
 });
 
 test('a janela principal não tem violação de acessibilidade séria ou crítica', async () => {

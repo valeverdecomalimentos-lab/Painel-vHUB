@@ -1,8 +1,36 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
-import { APPLICATION_INFO_CHANNEL, type ApplicationInfo } from '@contracts/index';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { APPLICATION_INFO_CHANNEL, type ApplicationInfo } from '@contracts/application-info';
+import { encerrarIntegracoes, registrarIntegracoes } from './registrar-integracoes';
+import { registrarConfiguracaoIa } from './registrar-configuracao-ia';
 
 const isDev = !app.isPackaged;
+let encerramentoIniciado = false;
+let integracoesEncerradas = false;
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const janela = BrowserWindow.getAllWindows()[0];
+    if (janela?.isMinimized()) janela.restore();
+    janela?.focus();
+  });
+
+  void app.whenReady().then(() => {
+    ipcMain.handle(APPLICATION_INFO_CHANNEL, (): ApplicationInfo => ({
+      version: app.getVersion(),
+    }));
+    const diretorioUsuario = app.getPath('userData');
+    registrarConfiguracaoIa(diretorioUsuario);
+    registrarIntegracoes(diretorioUsuario);
+    createMainWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+    });
+  });
+}
 
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -44,17 +72,28 @@ function createMainWindow(): BrowserWindow {
   return window;
 }
 
-void app.whenReady().then(() => {
-  ipcMain.handle(APPLICATION_INFO_CHANNEL, (): ApplicationInfo => ({ version: app.getVersion() }));
-  createMainWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
-  });
-});
-
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', (evento) => {
+  if (integracoesEncerradas) return;
+  evento.preventDefault();
+  if (encerramentoIniciado) return;
+  encerramentoIniciado = true;
+  void encerrarIntegracoes().then(
+    () => {
+      integracoesEncerradas = true;
+      app.quit();
+    },
+    () => {
+      dialog.showErrorBox(
+        'Falha ao encerrar o WhatsApp',
+        'O navegador não confirmou o encerramento. Confira os dispositivos conectados no celular antes de reconectar.',
+      );
+      app.exit(1);
+    },
+  );
 });
 
 // §17: bloqueia navegação e criação de webview a partir de qualquer conteúdo carregado.

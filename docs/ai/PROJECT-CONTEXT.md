@@ -1,7 +1,7 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-09-28. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-10-04. Não substitui o Códice, os ADRs nem os documentos proprietários.
 
 ## 1. Estado em uma frase
 
@@ -9,7 +9,10 @@ O Painel vHUB está em **implementação incremental**: Discovery, arquitetura e
 foram concluídos. Domínio puro, contratos e fakes estão autorizados; integrações reais exigem os
 testes e gates definidos nos documentos proprietários.
 
-Entregável ativo: persistência transacional do atendimento e adapters reais subsequentes.
+Entregável ativo: [piloto com duas contas próprias](../operations/piloto-whatsapp-dois-celulares.md)
+no aplicativo empacotado. QR e envio manual foram observados; entrada transacional e menu textual
+estão implementados e aguardam observação real. Importação Firebird, IA, campanhas e substituição
+integral do legado ainda não estão prontas.
 
 Checkpoint operacional: [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md).
 Decisões registradas: [`DECISION-REGISTER.md`](DECISION-REGISTER.md).
@@ -50,7 +53,7 @@ Modelo de identidade a preservar:
 **Vale Verde é exemplo real do legado, não a marca do produto.** Nome da loja, logotipo,
 cores, imagens, textos e preferências operacionais devem ser configuração, nunca fork de código.
 O limite entre presença obrigatória da marca vHUB e personalização da loja ainda exige decisão
-comercial. O ícone oficial `Void-Cla` será fornecido pelo proprietário; não o gerar nem substituir.
+comercial. O proprietário confirmou o ícone Void em `build/`; detalhes do ativo estão no ADR-0012.
 
 ## 4. Resultado de produto esperado
 
@@ -159,11 +162,19 @@ versionado. RepoWise mantém fatos regeneráveis do código em `.repowise/`, que
 
 - `docs/00-DISCOVERY-REPORT.md`: concluído;
 - `docs/01-TECHNOLOGY-DECISION.md`: concluído;
-- ADRs 0001 a 0004: aceitos;
+- arquitetura alvo, dados, integrações, IA, segurança, update e migração: documentados;
+- ADRs 0001 a 0015: aceitos;
+- shell Electron, domínio de atendimento, contratos e recepção transacional: implementados e
+  testados;
+- preferência e opt-out por finalidade: implementados no domínio;
+- conexão real assistida do WhatsApp e diagnóstico/download temporário Consumer: disponíveis para
+  piloto; entrega e restauração de sessão aguardam observação nos celulares;
+- cofre local e interface para chaves Gemini/OpenAI: implementados; teste de provedor e geração de
+  resposta ainda não conectados;
 - Serena 1.7.0: health check semântico concluído;
 - RepoWise 0.43.0: índice estrutural inicial gerado localmente, sem modelo e sem custo;
 - Memory MCP: grafo versionado e portátil por caminho relativo;
-- código de domínio: ainda não autorizado.
+- automação de saída, importação de backup e acesso ao Firebird de produção: não habilitados.
 
 Comandos essenciais:
 
@@ -191,18 +202,12 @@ separe a causa e não formate, apague ou reverta alterações de outra pessoa.
 
 ## 12. Próxima sequência
 
-1. `02-TARGET-ARCHITECTURE.md`;
-2. `03-DOMAIN-MODEL.md`;
-3. `04-MODULE-BOUNDARIES.md`;
-4. `05-DATA-ARCHITECTURE.md`;
-5. `06-INTEGRATION-ARCHITECTURE.md`;
-6. `07-AI-ARCHITECTURE.md`;
-7. revisar `08-MCP-ARCHITECTURE.md` apenas se a arquitetura mudar;
-8. `09-SECURITY-ARCHITECTURE.md`;
-9. `10-UPDATE-ARCHITECTURE.md`;
-10. `11-MIGRATION-PLAN.md`;
-11. `ai/READINESS-MATRIX.md`;
-12. ADRs faltantes e só então implementação por ondas.
+1. validar o menu textual real e a restauração da sessão no piloto de duas contas;
+2. extrair de forma tipada os grupos Consumer necessários a cliente, estoque e financeiro;
+3. projetar snapshot local reconciliado sem expor dados de outro telefone;
+4. implementar memória limitada e orçamento antes dos adapters Gemini/OpenAI;
+5. conectar cardápio e catálogo por ferramentas determinísticas;
+6. implementar campanhas separadamente com seleção, teste, confirmação e recuperação.
 
 ## 13. Manutenção deste arquivo
 

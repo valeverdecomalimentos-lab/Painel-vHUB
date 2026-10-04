@@ -1,0 +1,201 @@
+import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import * as puppeteer from 'puppeteer';
+import QRCode from 'qrcode';
+import whatsappWeb from 'whatsapp-web.js';
+import type { ClienteWhatsappWeb } from './cliente-whatsapp-controlado';
+
+const { Client, LocalAuth } = whatsappWeb;
+const LIMITE_ENCERRAMENTO_MS = 10_000;
+
+function candidatosNavegador(): readonly (string | undefined)[] {
+  if (process.platform !== 'win32') return [];
+  const programFiles = process.env['PROGRAMFILES'];
+  const programFilesX86 = process.env['PROGRAMFILES(X86)'];
+  const localAppData = process.env['LOCALAPPDATA'];
+  return [
+    process.env['WHATSAPP_CHROME_PATH'],
+    process.env['PUPPETEER_EXECUTABLE_PATH'],
+    programFiles && resolve(programFiles, 'Google/Chrome/Application/chrome.exe'),
+    programFilesX86 && resolve(programFilesX86, 'Google/Chrome/Application/chrome.exe'),
+    localAppData && resolve(localAppData, 'Google/Chrome/Application/chrome.exe'),
+    programFiles && resolve(programFiles, 'Microsoft/Edge/Application/msedge.exe'),
+    programFilesX86 && resolve(programFilesX86, 'Microsoft/Edge/Application/msedge.exe'),
+    localAppData && resolve(localAppData, 'Microsoft/Edge/Application/msedge.exe'),
+  ];
+}
+
+export async function resolverExecutavelNavegadorReal(): Promise<string> {
+  for (const candidato of candidatosNavegador()) {
+    if (candidato && existsSync(candidato)) return resolve(candidato);
+  }
+  const empacotado = await puppeteer.executablePath();
+  if (empacotado && existsSync(empacotado)) return resolve(empacotado);
+  throw new Error('Chrome ou Edge não foi encontrado para iniciar o WhatsApp.');
+}
+
+export function criarClienteReal(entrada: {
+  clientId: string;
+  diretorioSessoes: string;
+  executavelNavegador: string;
+}): ClienteWhatsappWeb {
+  const encerramento = new AbortController();
+  const cliente = new Client({
+    authStrategy: new LocalAuth({
+      clientId: entrada.clientId,
+      dataPath: entrada.diretorioSessoes,
+    }),
+    puppeteer: { executablePath: entrada.executavelNavegador, signal: encerramento.signal },
+  });
+  return criarClienteControlado(cliente, encerramento);
+}
+
+type ClienteNativoWhatsapp = Readonly<{
+  destroy(): Promise<void>;
+  getNumberId(identificador: string): Promise<Readonly<{ _serialized: string }> | null>;
+  info: Readonly<{ wid: Readonly<{ user: string }> }>;
+  initialize(): Promise<void>;
+  on(evento: string, observador: (...argumentos: never[]) => void): void;
+  removeAllListeners(): void;
+  sendMessage(
+    identificador: string,
+    mensagem: string,
+    opcoes: Readonly<Record<string, unknown>>,
+  ): Promise<Readonly<{ id: Readonly<{ id: string }> }>>;
+}>;
+
+function criarClienteControlado(
+  cliente: ClienteNativoWhatsapp,
+  encerramento: AbortController,
+): ClienteWhatsappWeb {
+  let removerMonitorRejeicao: (() => void) | null = null;
+  let observadorFalhaInterna: (() => void) | null = null;
+  return {
+    aoQr: (observador) => {
+      cliente.on('qr', observador);
+    },
+    aoPronto: (observador) => {
+      cliente.on('ready', observador);
+    },
+    aoFalharAutenticacao: (observador) => {
+      cliente.on('auth_failure', observador);
+    },
+    aoDesconectar: (observador) => {
+      cliente.on('disconnected', observador);
+    },
+    aoFalhaInterna: (observador) => {
+      observadorFalhaInterna = observador;
+    },
+    aoReceberMensagem: (observador) => {
+      observarMensagensRecebidas(cliente, observador);
+    },
+    inicializar: () => {
+      removerMonitorRejeicao ??= monitorarRejeicaoInternaWhatsapp(() => {
+        observadorFalhaInterna?.();
+      });
+      return cliente.initialize();
+    },
+    obterNumeroConectado: () => {
+      const numero = cliente.info.wid.user;
+      return numero ? `+${numero}` : null;
+    },
+    resolverNumeroRegistrado: async (identificador) => {
+      const numero = await cliente.getNumberId(identificador);
+      return numero?._serialized ?? null;
+    },
+    enviarTexto: async (identificador, mensagem, opcoes) => {
+      const enviada = await cliente.sendMessage(identificador, mensagem, opcoes);
+      return enviada.id.id || undefined;
+    },
+    removerOuvintes: () => {
+      cliente.removeAllListeners();
+    },
+    encerrar: async () => {
+      try {
+        await encerrarClienteReal(cliente, encerramento);
+      } finally {
+        removerMonitorRejeicao?.();
+        removerMonitorRejeicao = null;
+      }
+    },
+  };
+}
+
+function observarMensagensRecebidas(
+  cliente: ClienteNativoWhatsapp,
+  observador: (mensagem: {
+    corpo: string;
+    correlacao: string;
+    possuiMidia: boolean;
+    recebidaEmSegundos: number;
+    remetente: string;
+    tipo: string;
+  }) => void,
+): void {
+  cliente.on('message', (mensagem) => {
+    const recebida = mensagem as unknown as Readonly<{
+      body: string;
+      from: string;
+      fromMe: boolean;
+      hasMedia: boolean;
+      id: Readonly<{ _serialized: string }>;
+      timestamp: number;
+      type: string;
+    }>;
+    if (recebida.fromMe) return;
+    observador({
+      corpo: recebida.body,
+      correlacao: recebida.id._serialized,
+      possuiMidia: recebida.hasMedia,
+      recebidaEmSegundos: recebida.timestamp,
+      remetente: recebida.from,
+      tipo: recebida.type,
+    });
+  });
+}
+
+export function monitorarRejeicaoInternaWhatsapp(observador: () => void): () => void {
+  const tratar = (motivo: unknown): void => {
+    if (ehRejeicaoInternaWhatsapp(motivo)) {
+      observador();
+      return;
+    }
+    process.emitWarning('Rejeição não tratada fora do adapter do WhatsApp.', {
+      code: 'REJEICAO_NAO_TRATADA',
+    });
+  };
+  process.on('unhandledRejection', tratar);
+  return () => process.off('unhandledRejection', tratar);
+}
+
+function ehRejeicaoInternaWhatsapp(motivo: unknown): boolean {
+  return motivo instanceof Error && /(?:^|[\\/])whatsapp-web\.js[\\/]/.test(motivo.stack ?? '');
+}
+
+async function encerrarClienteReal(
+  cliente: { destroy(): Promise<void> },
+  encerramento: AbortController,
+): Promise<void> {
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_resolve, reject) => {
+    temporizador = setTimeout(() => {
+      reject(new Error('O navegador do WhatsApp excedeu o tempo limite de encerramento.'));
+    }, LIMITE_ENCERRAMENTO_MS);
+    temporizador.unref();
+  });
+  try {
+    await Promise.race([cliente.destroy(), limite]);
+  } finally {
+    clearTimeout(temporizador);
+    encerramento.abort();
+  }
+}
+
+export function gerarQrDataUrlReal(qr: string): Promise<string> {
+  return QRCode.toDataURL(qr, { width: 280, margin: 1 });
+}
+
+export async function prepararDiretorioReal(diretorio: string): Promise<void> {
+  await mkdir(diretorio, { recursive: true });
+}

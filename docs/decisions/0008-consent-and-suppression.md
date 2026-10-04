@@ -1,7 +1,7 @@
 # ADR-0008 — Consentimento, Supressão e Política de Envio
 
 - **Status:** Aceito para o MVP
-- **Data:** 2026-09-28
+- **Data:** 2026-09-28; preferência granular ampliada em 2026-09-29
 - **Decisor:** proprietário do projeto
 - **Códice:** §30, §39, §68, §73, §98, §103
 
@@ -55,7 +55,7 @@ Adotar **D — política híbrida por finalidade**, combinada com o nível de se
 
 - marketing e promoções exigem autorização registrada para a finalidade;
 - ausência de autorização nunca vira elegibilidade automática de marketing;
-- pedido de opt-out grava supressão determinística, imediata e prioritária;
+- pedido de opt-out grava preferência determinística, imediata, prioritária e separada por finalidade;
 - atendimento iniciado pelo cliente pode responder conforme política, sem inscrever o contato em
   campanha;
 - cobrança transacional só será separada de marketing após o proprietário confirmar sua definição,
@@ -77,8 +77,15 @@ Adotar **D — política híbrida por finalidade**, combinada com o nível de se
 - no máximo um contato proativo de retenção por cliente a cada 14 dias;
 - janela de contato das 09:00 às 18:00, no horário local da loja;
 - oportunidade expira em 48 horas e deve ser recalculada após novo snapshot;
-- `PARAR`, `SAIR`, `CANCELAR`, `NÃO QUERO` e `PARE`, sem distinção de maiúsculas ou acentos, causam
-  supressão imediata;
+- `PARAR`, `SAIR`, `CANCELAR`, `NÃO QUERO` e `PARE`, sem distinção de maiúsculas ou acentos, bloqueiam
+  imediatamente todas as mensagens proativas;
+- `PARAR PROMOÇÕES`, `PARAR LEMBRETES` e `PARAR COBRANÇAS` bloqueiam somente a finalidade indicada;
+- `PARAR MENSAGENS AUTOMÁTICAS` bloqueia divulgação e retenção personalizada;
+- o menu `PREFERÊNCIAS` permite escolher divulgação, retenção, cobrança cordial ou todas as
+  mensagens proativas;
+- opt-out proativo não bloqueia cardápio, produto, PIX, saldo ou handoff quando o próprio cliente
+  inicia novo atendimento;
+- cada alteração recebe confirmação determinística única, sem IA e sem conteúdo promocional;
 - reentrada somente após manifestação explícita do cliente;
 - ausência de preço ou disponibilidade confirmada impede citar oferta, preço ou estoque.
 
@@ -97,6 +104,8 @@ Para a finalidade `cobranca_assistida`, a proposta acrescenta:
 - opt-out funciona com palavras e comandos determinísticos antes de qualquer chamada à IA;
 - preferências desconhecidas, autorizadas, recusadas e suprimidas são estados distintos;
 - campanha, atendimento e cobrança não compartilham um booleano genérico de “pode enviar”;
+- preferência é armazenada por finalidade; “parar tudo” significa todas as finalidades proativas,
+  não silêncio diante de uma nova solicitação do próprio cliente;
 - reentrada exige ação válida e trilha de auditoria;
 - oportunidade inelegível pode permanecer na análise agregada, mas não entra na fila de envio;
 - relatórios precisam separar tentativa bloqueada, envio aceito, falha e resposta do cliente.

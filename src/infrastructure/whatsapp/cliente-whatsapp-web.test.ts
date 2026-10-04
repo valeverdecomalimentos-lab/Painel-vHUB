@@ -1,0 +1,168 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { criarClienteReal, monitorarRejeicaoInternaWhatsapp } from './cliente-whatsapp-web';
+
+const cenario = vi.hoisted(() => ({
+  criar: vi.fn<(opcoes: { puppeteer: { signal: AbortSignal } }) => void>(),
+  inicializar: vi.fn<() => Promise<void>>(),
+  encerrar: vi.fn<() => Promise<void>>(),
+  eventos: new Map<string, (...argumentos: unknown[]) => void>(),
+}));
+
+vi.mock('whatsapp-web.js', () => ({
+  default: {
+    Client: class {
+      constructor(opcoes: { puppeteer: { signal: AbortSignal } }) {
+        cenario.criar(opcoes);
+      }
+
+      initialize(): Promise<void> {
+        return cenario.inicializar();
+      }
+
+      destroy(): Promise<void> {
+        return cenario.encerrar();
+      }
+
+      on(evento: string, observador: (...argumentos: unknown[]) => void): void {
+        cenario.eventos.set(evento, observador);
+      }
+
+      removeAllListeners(): void {
+        cenario.eventos.clear();
+      }
+    },
+    LocalAuth: class {
+      constructor(readonly opcoes: { clientId: string; dataPath: string }) {}
+    },
+  },
+}));
+
+const CONFIGURACAO = {
+  clientId: 'vhub-teste',
+  diretorioSessoes: 'C:/Dados/vhub/whatsapp',
+  executavelNavegador: 'C:/Chrome/chrome.exe',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  cenario.inicializar.mockResolvedValue();
+  cenario.encerrar.mockResolvedValue();
+  cenario.eventos.clear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('ciclo de vida do cliente WhatsApp real', () => {
+  it('captura somente rejeição interna da biblioteca e permite remover o monitor', () => {
+    const observador = vi.fn();
+    const quantidadeAntes = process.listenerCount('unhandledRejection');
+    const remover = monitorarRejeicaoInternaWhatsapp(observador);
+    const interna = new Error('Falha durante a injeção');
+    interna.stack =
+      'Error: Falha\n    at C:\\app\\node_modules\\whatsapp-web.js\\src\\Client.js:498:17';
+
+    process.emit('unhandledRejection', interna, Promise.resolve());
+
+    expect(observador).toHaveBeenCalledOnce();
+    remover();
+    expect(process.listenerCount('unhandledRejection')).toBe(quantidadeAntes);
+  });
+
+  it('converte o evento recebido para o contrato mínimo do adapter', () => {
+    const cliente = criarClienteReal(CONFIGURACAO);
+    const recebidas: unknown[] = [];
+    cliente.aoReceberMensagem((mensagem) => recebidas.push(mensagem));
+
+    cenario.eventos.get('message')?.({
+      body: 'Olá',
+      from: '5531999999999@c.us',
+      fromMe: false,
+      hasMedia: false,
+      id: { _serialized: 'evento-1' },
+      timestamp: 1_700_000_000,
+      type: 'chat',
+    });
+
+    expect(recebidas).toEqual([
+      {
+        corpo: 'Olá',
+        correlacao: 'evento-1',
+        possuiMidia: false,
+        recebidaEmSegundos: 1_700_000_000,
+        remetente: '5531999999999@c.us',
+        tipo: 'chat',
+      },
+    ]);
+  });
+
+  it('cancela o lançamento pendente quando destroy termina antes de initialize', async () => {
+    let concluirInicializacao: (() => void) | undefined;
+    const inicializacao = new Promise<void>((resolve) => {
+      concluirInicializacao = resolve;
+    });
+    cenario.inicializar.mockReturnValue(inicializacao);
+    const cliente = criarClienteReal(CONFIGURACAO);
+    const sinal = cenario.criar.mock.calls[0]?.[0].puppeteer.signal;
+    const inicio = cliente.inicializar();
+
+    expect(sinal?.aborted).toBe(false);
+    await cliente.encerrar();
+
+    expect(cenario.encerrar).toHaveBeenCalledOnce();
+    expect(sinal?.aborted).toBe(true);
+    concluirInicializacao?.();
+    await inicio;
+  });
+
+  it('preserva o encerramento gracioso e isola o cancelamento por cliente', async () => {
+    let concluirEncerramento: (() => void) | undefined;
+    const encerramento = new Promise<void>((resolve) => {
+      concluirEncerramento = resolve;
+    });
+    cenario.encerrar.mockReturnValueOnce(encerramento);
+    const primeiro = criarClienteReal(CONFIGURACAO);
+    criarClienteReal({ ...CONFIGURACAO, clientId: 'vhub-outra-loja' });
+    const sinalPrimeiro = cenario.criar.mock.calls[0]?.[0].puppeteer.signal;
+    const sinalSegundo = cenario.criar.mock.calls[1]?.[0].puppeteer.signal;
+
+    const fim = primeiro.encerrar();
+    expect(sinalPrimeiro?.aborted).toBe(false);
+    concluirEncerramento?.();
+    await fim;
+
+    expect(sinalPrimeiro?.aborted).toBe(true);
+    expect(sinalSegundo?.aborted).toBe(false);
+  });
+
+  it('cancela o lançamento e propaga a falha de destroy', async () => {
+    const falha = new Error('Falha ao encerrar o navegador');
+    cenario.encerrar.mockRejectedValue(falha);
+    const cliente = criarClienteReal(CONFIGURACAO);
+    const sinal = cenario.criar.mock.calls[0]?.[0].puppeteer.signal;
+
+    await expect(cliente.encerrar()).rejects.toBe(falha);
+
+    expect(sinal?.aborted).toBe(true);
+  });
+
+  it('limita destroy pendente e cancela o navegador sem repetir o encerramento', async () => {
+    vi.useFakeTimers();
+    cenario.encerrar.mockReturnValue(new Promise<void>(() => undefined));
+    const cliente = criarClienteReal(CONFIGURACAO);
+    const sinal = cenario.criar.mock.calls[0]?.[0].puppeteer.signal;
+    const rejeicao = expect(cliente.encerrar()).rejects.toThrow(
+      'O navegador do WhatsApp excedeu o tempo limite de encerramento.',
+    );
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(sinal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await rejeicao;
+
+    expect(sinal?.aborted).toBe(true);
+    expect(cenario.encerrar).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

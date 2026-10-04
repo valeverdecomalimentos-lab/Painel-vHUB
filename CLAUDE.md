@@ -28,8 +28,8 @@ Extraia dele.
 - O **Painel vHUB** deve atender várias lojas que utilizam o **Consumer** como PDV principal.
 - Nome, logotipo, ícone e características visuais precisam ser configuráveis por loja/instalação.
 - Uma instalação mantém várias lojas configuradas, com somente uma operação ativa por vez.
-- O ícone oficial será fornecido pelo usuário como **`Void-Cla` (vHUB)**. Os ativos atuais são
-  provisórios do legado e não devem ser substituídos ou recriados até o recebimento do arquivo.
+- O proprietário confirmou o ativo oficial **`Void-Cla` (vHUB)** em `build/` em 2026-09-30.
+  Preservar o desenho; especificação e fonte de empacotamento estão no ADR-0012.
 
 ### Entregáveis pendentes, em ordem (§101–§105)
 

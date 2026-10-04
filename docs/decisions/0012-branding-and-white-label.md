@@ -9,7 +9,9 @@
 
 O vHUB é o produto comercial; Vale Verde é somente a referência do legado. Cada instalação precisa
 permitir nome operacional, logotipo, cores, textos e cardápio configuráveis, sem fork do código.
-O ícone oficial `Void-Cla` ainda será fornecido pelo proprietário.
+Em 2026-09-30, o proprietário confirmou `build/icon.ico` como o ícone oficial Void e autorizou seu
+uso. Como o contêiner ICO tem 32×32, o empacotador usa a fonte `build/icon.png` (377×377) do mesmo
+ativo, preservando o desenho e gerando o ícone Windows compatível.
 
 ## Problem
 

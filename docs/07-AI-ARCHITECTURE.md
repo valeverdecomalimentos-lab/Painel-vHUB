@@ -47,8 +47,13 @@ exclusão, autorização financeira ou efeito externo.
 ## Provedores
 
 Gemini e OpenAI são os primeiros adapters da porta `ProvedorIa`. Cada loja configura provider,
-modelo, chave BYOK, orçamento e timeout. A chave é resolvida pelo cofre local somente no processo de
-infraestrutura e nunca atravessa preload, renderer, prompt, log ou diagnóstico.
+modelo, chave BYOK, orçamento e timeout. Depois de salva, a chave é resolvida pelo cofre somente na
+infraestrutura e nunca retorna ao preload/renderer nem entra em prompt, log ou diagnóstico.
+
+O primeiro incremento de configuração aceita a chave no renderer, transporta-a uma única vez pelo
+preload até o cofre e nunca devolve seu valor. `safeStorage` protege o conteúdo no perfil Windows;
+a interface recebe somente estado e data. Resolução para uso futuro permanece restrita à
+infraestrutura. Modelo, orçamento, teste do provider e chamadas reais continuam pendentes.
 
 Troca ou fallback entre modelos não repete mensagem. Se nenhum provider estiver disponível, menu,
 respostas rápidas, ferramentas determinísticas, opt-out e handoff continuam funcionando.

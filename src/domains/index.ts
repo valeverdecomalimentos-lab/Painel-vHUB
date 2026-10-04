@@ -21,3 +21,35 @@ export type {
   MenuAtendimento,
   OpcaoMenuAtendimento,
 } from './atendimento/menu-atendimento';
+export {
+  aplicarOptOut,
+  aplicarReentradaExplicita,
+  criarConfirmacaoOptOut,
+  criarMenuPreferenciasMensagem,
+  criarPreferenciasDesconhecidas,
+  podeReceberMensagemProativa,
+  resolverComandoOptOut,
+} from './atendimento/preferencias-mensagem';
+export {
+  cancelarCampanha,
+  criarCampanhaOperacional,
+  iniciarCampanha,
+  pausarCampanha,
+  registrarTesteCampanha,
+  retomarCampanha,
+  selecionarDestinatarios,
+} from './campanhas/campanha-operacional';
+export type {
+  AutorizacaoTesteCampanha,
+  CampanhaOperacional,
+  DestinatarioCampanha,
+  EstadoCampanha,
+  ResultadoCampanha,
+} from './campanhas/campanha-operacional';
+export type {
+  EscopoOptOut,
+  EstadoPreferencia,
+  FinalidadeProativa,
+  MenuPreferenciasMensagem,
+  PreferenciasMensagem,
+} from './atendimento/preferencias-mensagem';

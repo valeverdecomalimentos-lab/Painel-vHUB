@@ -65,15 +65,21 @@ Abre submenu configurável:
 
 ```text
 1 - Consultar saldo em aberto
-2 - PIX da loja
-3 - Voltar ao menu principal
-4 - Falar com atendente
+2 - Consultar as últimas 10 compras
+3 - Preferências de mensagens
+4 - Voltar ao menu principal
+5 - Falar com atendente
 ```
 
 Consulta financeira exige que o telefone do WhatsApp esteja ligado de forma única a um cliente ativo
 da loja e que `permitirConsultaSaldoCliente` esteja habilitado. O valor vem da evidência Consumer
 vigente e é apresentado como informação importada, com data de atualização. Não calcula juros,
 vencimento, desconto ou acordo. Identidade ambígua, dado vencido ou contestação abre handoff.
+
+A confirmação do proprietário em 2026-10-03 limita ainda mais a consulta: a busca usa exclusivamente
+o número normalizado da conversa atual; nunca procura outro cliente por nome, texto ou número
+informado na mensagem. As últimas dez compras podem mostrar somente produto, quantidade e valor, após
+o mesmo vínculo único e com dados importados vigentes.
 
 PIX usa somente configuração publicada da loja. Chave ausente ou inválida bloqueia a resposta e
 encaminha para uma pessoa.

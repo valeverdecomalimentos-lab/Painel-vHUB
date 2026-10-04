@@ -1,10 +1,10 @@
 # Fonte Consumer e sincronização de backup
 
-- **Status:** regras aceitas para o MVP de D-03
+- **Status:** consulta, staging e restauração isolada implementados; extração e importação pendentes
 - **Dono:** domínio Consumer
 - **Decisão de origem:** [ADR-0007](../decisions/0007-consumer-source.md)
 - **Evidência:** fluxo em produção do legado, analisado somente para leitura
-- **Limite:** nenhum backup real foi aberto, copiado ou enviado para ferramentas externas
+- **Limite:** nenhum backup real foi incluído no Git ou enviado para ferramentas externas
 
 ## Objetivo
 
@@ -43,16 +43,57 @@ existir, o Drive funciona como fallback se essa fonte estiver indisponível ou d
 
 O baseline é evidência para migração, não autorização para copiar a implementação antiga sem revisão.
 
+## Incremento executável atual
+
+O fluxo atual valida a fonte e permite preparar a cópia bruta, sem abrir nem modificar o Consumer:
+
+- a pasta pública é informada pelo operador e permanece configuração da loja, sem URL embutida;
+- a consulta lê metadados, filtra somente extensões suportadas e identifica o candidato mais recente;
+- a validação explícita baixa em streaming para arquivo temporário, calcula bytes e SHA-256 e o remove;
+- a ação explícita de preparar snapshot baixa o arquivo confirmado para staging isolado da loja;
+- o staging usa diretório derivado do identificador opaco da loja, nomeia o arquivo pelo SHA-256 e mantém a cópia bruta mais recente e, por até sete dias, a anterior;
+- repetição do mesmo SHA-256 é idempotente e não cria outra cópia no manifesto local;
+- exclusões bloqueadas ficam registradas no manifesto e são retomadas na próxima inicialização;
+- o aplicativo cancela e aguarda o download em andamento ao fechar; a recuperação remove arquivos
+  parciais deixados por encerramento forçado;
+- a restauração explicitamente solicitada usa `gbak` local em modo somente leitura, timeout e
+  cancelamento; seu banco temporário é removido ao concluir;
+- o parser tipado da saída `SET LIST` do `isql` já converte números, datas, booleanos e nulos para a
+  próxima etapa, mas ainda não é conectado a uma extração de tabela;
+- o contrato de schema compara metadados da cópia isolada com os doze grupos caracterizados no legado,
+  antes de qualquer consulta de cliente, compra, produto ou saldo;
+- nenhuma tabela é extraída ou importada nesta etapa;
+- o diagnóstico local procura as ferramentas `gbak` e `isql` compatíveis no Windows;
+- a descoberta de ferramentas não solicita credencial, não inicia subprocesso e não se conecta ao
+  Firebird;
+- falhas são apresentadas como diagnóstico e não alteram o último snapshot confirmado.
+
+Essa superfície comprova acesso à pasta, integridade de transporte, staging local e restauração
+efêmera. Ela não comprova compatibilidade do schema, extração nem importação Consumer. O agendamento de
+30 minutos só será ativado quando a substituição transacional e a recuperação estiverem completos.
+
+Em 2026-09-29, a consulta real da pasta autorizada selecionou corretamente o backup mais recente por
+metadados, sem download, e o diagnóstico local encontrou um par `gbak`/`isql` do Firebird 4.
+
+Em 2026-09-30, a validação explícita de download em streaming também foi concluída contra a mesma
+fonte: tamanho e SHA-256 são calculados, e o arquivo temporário é removido antes de devolver o
+resultado. A ação posterior de preparar snapshot preserva a cópia bruta validada localmente; ela não
+restaura backup nem lê tabelas Consumer.
+
+A validação manual baixa o arquivo identificado nos metadados exibidos, não seleciona novamente
+a pasta no clique de download. Alterar o link invalida a seleção e o hash anteriores; o campo fica
+bloqueado enquanto a operação está em andamento. Falhas da ponte IPC liberam a tela com erro legível.
+
 ## Fluxo operacional alvo
 
 1. a loja informa e valida sua fonte de backup;
 2. o sistema consulta os metadados disponíveis sem importar conteúdo ainda;
 3. o backup válido mais recente é selecionado de forma determinística;
-4. o arquivo é baixado para uma área temporária isolada;
+4. o arquivo é baixado para staging isolado; falhas e recuperação limpam arquivos parciais;
 5. tamanho, extensão, data e hash são validados;
-6. o backup é extraído e normalizado em staging;
-7. somente um snapshot consistente substitui a projeção local anterior;
-8. o arquivo temporário é removido e o resultado fica auditável;
+6. a cópia bruta validada e o manifesto local respeitam a retenção de último e anterior;
+7. o backup é restaurado em modo somente leitura e normalizado em área separada de extração;
+8. somente um snapshot consistente substitui a projeção local anterior;
 9. em qualquer falha, o snapshot anterior continua disponível com aviso de desatualização.
 
 ## Uso como fallback
@@ -65,6 +106,7 @@ snapshot confirmado.
 ## Expansões futuras
 
 - integração autenticada com Google Drive;
+- extração isolada e importação transacional do snapshot Consumer;
 - tempo máximo em que um snapshot pode permanecer desatualizado;
 - erros de Firebird que ativam fallback automaticamente;
 - momento e confirmação necessários para retornar do Drive ao Firebird;

@@ -6,6 +6,11 @@ automação de WhatsApp.
 > **Fase atual: implementação incremental.** Domínio puro, contratos e fakes estão autorizados;
 > integrações reais permanecem atrás de testes e gates operacionais.
 
+Para testar o aplicativo empacotado com duas contas próprias, siga o
+[roteiro do piloto WhatsApp](docs/operations/piloto-whatsapp-dois-celulares.md).
+O piloto permite conexão e envio manual; atendimento automático e importação Consumer ainda estão
+em implementação. Consulte a [prontidão real](docs/ai/READINESS-MATRIX.md) antes de substituir o legado.
+
 ## Governança
 
 | Documento                                                            | Papel                                         |

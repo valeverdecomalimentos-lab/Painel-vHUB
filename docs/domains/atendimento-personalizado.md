@@ -26,6 +26,9 @@
 | `ATE-016` | Mensagem própria, evento repetido ou correlação já processada não gera nova resposta.      |
 | `ATE-017` | Atendimento iniciado pelo cliente não concede consentimento para campanha proativa.        |
 | `ATE-018` | Produto só é anunciado disponível com item ativo, estoque controlado e evidência vigente.  |
+| `ATE-019` | Preferências permitem opt-out por finalidade sem bloquear atendimento solicitado.          |
+| `ATE-020` | Financeiro usa somente o telefone da conversa ligado de forma única ao cliente.            |
+| `ATE-021` | Últimas compras limita a dez e exibe somente produto, quantidade e valor.                  |
 
 ## Estados da conversa
 
@@ -49,6 +52,8 @@ consultar_produtos(termos, loja, snapshot, incluir_sem_estoque)
 consultar_saldo_proprio(cliente_verificado, loja, snapshot)
 consultar_pix_publicado(loja)
 consultar_resposta_rapida(intencao, loja)
+consultar_preferencias(contato, loja)
+alterar_preferencia(contato, loja, finalidade, estado)
 abrir_atendimento_humano(conversa, motivo)
 ```
 
@@ -72,9 +77,9 @@ evento do adapter
 ```
 
 O domínio só decide menu ou continuidade a partir de uma `EntradaPermitidaAtendimento` opaca, criada
-depois do gate de opt-out, direção e correlação. `PARAR`, `SAIR`, `CANCELAR`, `NÃO QUERO` e `PARE`
-produzem ordem de supressão, nunca uma resposta de menu. A persistência e a outbox deverão tornar
-essa ordem atômica no caso de uso antes de conectar o adapter real.
+depois do gate de opt-out, direção e correlação. Comandos genéricos bloqueiam todas as mensagens
+proativas; comandos específicos bloqueiam divulgação, retenção ou cobrança cordial. A confirmação
+e a alteração de preferência compartilham a mesma transação antes de conectar o adapter real.
 
 ## Configuração por loja
 
@@ -86,6 +91,7 @@ essa ordem atômica no caso de uso antes de conectar o adapter real.
 - duração da conversa, limites e horário de atendimento humano;
 - provedor, modelo, orçamento e chave BYOK de IA;
 - comandos de menu, voltar, sair e falar com atendente.
+- textos e comandos do menu de preferências por finalidade.
 
 ## Critérios de teste
 
@@ -100,10 +106,17 @@ essa ordem atômica no caso de uso antes de conectar o adapter real.
 - Gemini/OpenAI indisponível, chave inválida, timeout e orçamento excedido;
 - handoff bloqueia IA e retorna somente após ação auditada;
 - evento duplicado, mensagem própria e restart não geram resposta dupla.
+- opt-out geral, seletivo, confirmação única e atendimento posterior iniciado pelo cliente.
 
 ## Incremento implementado
 
 `src/domains/atendimento/menu-atendimento.ts` contém o menu padrão configurável, o gate de entrada,
-os estados de conversa e a classificação de estoque por evidência. O incremento é puro e não envia
-mensagem, consulta banco ou acessa provedor de IA; contratos, persistência e outbox são o próximo
-corte obrigatório.
+os estados de conversa e a classificação de estoque por evidência. O módulo
+`preferencias-mensagem.ts` acrescenta escolhas por finalidade e confirmação determinística. A
+entrada individual do WhatsApp já atravessa o caso de uso e a persistência SQLite antes da resposta
+textual. Nome da loja é configuração persistida por loja ativa.
+
+Saldo e últimas dez compras já possuem opções e motivos operacionais distintos, mas retornam handoff
+honesto enquanto não houver projeção Consumer atualizada e vínculo único com o telefone da conversa.
+Nenhum valor fictício ou dado de outro contato é exibido. Cardápio com imagem, catálogo, memória de
+IA e adapters Gemini/OpenAI permanecem incrementos separados.

@@ -27,6 +27,8 @@ asar: true
 asarUnpack: []
 
 win:
+  # Fonte oficial Void-Cla em alta resolução; electron-builder cria o ICO do executável.
+  icon: build/icon.png
   target:
     - target: nsis
       arch: [x64]

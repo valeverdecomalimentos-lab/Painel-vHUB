@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication } from '@playwright/test';
-import { launchApp } from './launch-app';
+import { encerrarApp, launchApp } from './launch-app';
 
 /**
  * §43 SMOKE — o app sobe, a janela renderiza e a fronteira do §58 está de pé.
@@ -16,7 +16,16 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await app.close();
+  await encerrarApp(app);
+});
+
+test('executa o artefato solicitado com perfil de teste isolado', async () => {
+  const estado = await app.evaluate(({ app }) => ({
+    empacotado: app.isPackaged,
+    perfil: app.getPath('userData'),
+  }));
+  expect(estado.empacotado).toBe(process.env['VHUB_E2E_EXECUTAVEL'] !== undefined);
+  expect(estado.perfil).toContain('vhub-e2e-');
 });
 
 test('a janela principal abre e renderiza o app', async () => {
@@ -54,7 +63,13 @@ test('§59 — a ponte do preload expõe apenas a API contratada', async () => {
 
   expect(bridge.exists).toBe(true);
   // Se esta lista crescer, é porque alguém expôs algo sem contrato (§59).
-  expect(bridge.keys).toEqual(['applicationInfo']);
+  expect(bridge.keys).toEqual([
+    'applicationInfo',
+    'atendimento',
+    'configuracaoIa',
+    'consumer',
+    'whatsapp',
+  ]);
 });
 
 test('§17 — o preload sandboxado carregou de fato', async () => {
@@ -101,4 +116,39 @@ test('a navegação por teclado direciona o foco para o conteúdo selecionado', 
   await atalhoConteudo.press('Enter');
 
   await expect(window.getByRole('main')).toBeFocused();
+});
+
+test('expõe os testes operacionais sem iniciar envio ou download automaticamente', async () => {
+  const window = await app.firstWindow();
+
+  await window.getByRole('button', { name: 'Atendimento' }).click();
+  await expect(window.getByText('WhatsApp Web', { exact: true })).toHaveCount(1);
+  await expect(window.getByRole('button', { name: 'Gerar QR Code e conectar' })).toBeVisible();
+  await expect(window.getByLabel('Identificador técnico da loja')).toHaveCount(0);
+  await expect(window.getByLabel('Área do QR Code')).toContainText('O QR Code aparecerá aqui');
+  await expect(window.getByRole('button', { name: 'Enviar teste agora' })).toBeDisabled();
+
+  await window.getByRole('button', { name: 'Cardápio' }).click();
+  await expect(
+    window.getByRole('textbox', { name: 'Link compartilhado do backup no Google Drive' }),
+  ).toBeVisible();
+  await expect(window.getByRole('button', { name: 'Testar fonte real' })).toBeDisabled();
+});
+
+test('protege e remove uma chave de IA no perfil temporário sem reexibir o valor', async () => {
+  const window = await app.firstWindow();
+  await window.getByRole('button', { name: 'Configurações' }).click();
+  const entrada = window.getByLabel('API key Gemini');
+  await expect(entrada).toBeEnabled();
+
+  await entrada.fill('chave-e2e-descartavel');
+  await window.getByRole('button', { name: 'Salvar chave Gemini' }).click();
+
+  await expect(window.getByText('Chave Gemini protegida neste computador.')).toBeVisible();
+  await expect(entrada).toHaveValue('');
+  await expect(window.getByText('Configurada', { exact: true })).toBeVisible();
+  await expect(window.getByText('chave-e2e-descartavel')).toHaveCount(0);
+
+  await window.getByRole('button', { name: 'Remover chave Gemini' }).click();
+  await expect(window.getByText('Chave Gemini removida deste computador.')).toBeVisible();
 });

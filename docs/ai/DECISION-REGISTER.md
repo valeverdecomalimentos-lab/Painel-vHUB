@@ -85,7 +85,9 @@ consideram clientes elegíveis pelo telefone.
 
 **Decisão aceita:** política separada por finalidade, opt-out imediato, reentrada explícita, janela
 09:00–18:00, retenção proativa no máximo a cada 14 dias e aprovação humana. Atendimento iniciado
-pelo cliente não concede autorização para campanha. Cobrança nunca é automática.
+pelo cliente não concede autorização para campanha. O cliente escolhe bloquear divulgação,
+lembretes, cobrança cordial ou todas as mensagens proativas; o atendimento solicitado continua
+disponível. Cobrança nunca é automática.
 
 ADR aceito: `docs/decisions/0008-consent-and-suppression.md`.
 
@@ -211,6 +213,10 @@ dias sem compra é configurável e só tem valor quando comparado ao comportamen
 IA pode explicar a oportunidade e redigir uma mensagem, mas a elegibilidade permanece determinística
 e subordinada a consentimento, supressão, frequência, disponibilidade do produto e frescor do dado.
 Essas regras autorizam somente os fluxos limitados e auditáveis definidos no ADR-0008.
+
+Complemento de 2026-09-29: `PARAR` bloqueia todas as finalidades proativas imediatamente, enquanto
+comandos e menu de preferências permitem recusa granular de divulgação, retenção e cobrança cordial.
+Cada alteração recebe confirmação determinística e só pode ser revertida por manifestação explícita.
 
 ### D-05 — IA, custos e fallback
 

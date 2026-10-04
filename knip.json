@@ -21,9 +21,7 @@
     "@ast-grep/cli",
     "@cyclonedx/cyclonedx-npm",
     "conventional-changelog-cli",
-    "pino",
     "pino-pretty",
-    "zod",
     "tailwindcss"
   ],
   "ignore": ["botcobrança/**", "src/preload/window.d.ts", "src/renderer/components/ui/**"]
