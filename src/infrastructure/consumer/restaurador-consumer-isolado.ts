@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import type { CredencialFirebird } from '@contracts/configuracao-consumer';
 import type { BackupConsumerLocal } from './snapshot-drive-local';
 import { encontrarFerramentasFirebird, type FerramentasFirebird } from './diagnostico-firebird';
 
@@ -26,6 +27,7 @@ type RestauracaoConsumerValidada = Readonly<{
 
 type BancoConsumerIsolado = Readonly<{
   caminhoArquivo: string;
+  credencial: CredencialFirebird | undefined;
   destino: string;
   formato: RestauracaoConsumerValidada['formato'];
   ferramentas: FerramentasFirebird;
@@ -34,7 +36,7 @@ type BancoConsumerIsolado = Readonly<{
 type ExecutarProcessoFirebird = (
   comando: string,
   argumentos: readonly string[],
-  opcoes: Readonly<{ sinal: AbortSignal; tempoLimiteMs: number }>,
+  opcoes: Readonly<{ ambiente?: NodeJS.ProcessEnv; sinal: AbortSignal; tempoLimiteMs: number }>,
 ) => Promise<void>;
 
 type EntradaRestauracao = Readonly<{
@@ -42,6 +44,7 @@ type EntradaRestauracao = Readonly<{
   alvo: string;
   ferramentas: FerramentasFirebird;
   sinal: AbortSignal;
+  credenciais: readonly CredencialFirebird[];
 }>;
 
 export class RestauradorConsumerIsolado {
@@ -56,12 +59,17 @@ export class RestauradorConsumerIsolado {
   async validar(
     backup: BackupConsumerLocal,
     sinal: AbortSignal,
+    credenciais: readonly CredencialFirebird[] = [],
   ): Promise<RestauracaoConsumerValidada> {
-    return this.comBancoRestaurado(backup, sinal, (banco) =>
-      Promise.resolve({
-        formato: banco.formato,
-        restauradoEm: this.agora().toISOString(),
-      }),
+    return this.comBancoRestaurado(
+      backup,
+      sinal,
+      (banco) =>
+        Promise.resolve({
+          formato: banco.formato,
+          restauradoEm: this.agora().toISOString(),
+        }),
+      credenciais,
     );
   }
 
@@ -69,6 +77,7 @@ export class RestauradorConsumerIsolado {
     backup: BackupConsumerLocal,
     sinal: AbortSignal,
     usar: (banco: BancoConsumerIsolado) => Promise<T>,
+    credenciais: readonly CredencialFirebird[] = [],
   ): Promise<T> {
     validarBackup(backup);
     if (sinal.aborted) throw cancelado();
@@ -83,8 +92,14 @@ export class RestauradorConsumerIsolado {
     const banco = join(diretorio, 'consumer-somente-leitura.fdb');
     const alvo = `localhost:${banco}`;
     try {
-      const formato = await this.restaurar({ backup, ferramentas, alvo, sinal });
-      return await usar({ caminhoArquivo: banco, destino: alvo, formato, ferramentas });
+      const restauracao = await this.restaurar({ backup, credenciais, ferramentas, alvo, sinal });
+      return await usar({
+        caminhoArquivo: banco,
+        credencial: restauracao.credencial,
+        destino: alvo,
+        formato: restauracao.formato,
+        ferramentas,
+      });
     } finally {
       await rm(diretorio, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
     }
@@ -92,16 +107,43 @@ export class RestauradorConsumerIsolado {
 
   private async restaurar({
     backup,
+    credenciais,
     ferramentas,
     alvo,
     sinal,
-  }: EntradaRestauracao): Promise<RestauracaoConsumerValidada['formato']> {
-    await this.executar(
-      ferramentas.gbak,
-      ['-create_database', '-mode', 'read_only', backup.caminhoArquivo, alvo],
-      { sinal, tempoLimiteMs: TEMPO_RESTAURACAO_MS },
-    );
-    return 'backup-firebird';
+  }: EntradaRestauracao): Promise<
+    Readonly<{
+      credencial: CredencialFirebird | undefined;
+      formato: RestauracaoConsumerValidada['formato'];
+    }>
+  > {
+    const tentativas = credenciais.length === 0 ? [undefined] : credenciais;
+    let ultimaFalha: unknown;
+    for (const credencial of tentativas) {
+      try {
+        await this.executar(
+          ferramentas.gbak,
+          ['-create_database', '-mode', 'read_only', backup.caminhoArquivo, alvo],
+          {
+            ...(credencial === undefined
+              ? {}
+              : {
+                  ambiente: {
+                    ...process.env,
+                    ISC_PASSWORD: credencial.senha,
+                    ISC_USER: credencial.usuario,
+                  },
+                }),
+            sinal,
+            tempoLimiteMs: TEMPO_RESTAURACAO_MS,
+          },
+        );
+        return { credencial, formato: 'backup-firebird' };
+      } catch (erro) {
+        ultimaFalha = erro;
+      }
+    }
+    throw ultimaFalha;
   }
 }
 
@@ -123,7 +165,7 @@ function cancelado(): FalhaRestauracaoConsumer {
 function executarProcessoFirebird(
   comando: string,
   argumentos: readonly string[],
-  opcoes: Readonly<{ sinal: AbortSignal; tempoLimiteMs: number }>,
+  opcoes: Readonly<{ ambiente?: NodeJS.ProcessEnv; sinal: AbortSignal; tempoLimiteMs: number }>,
 ): Promise<void> {
   return new Promise((resolver, rejeitar) => {
     if (opcoes.sinal.aborted) {
@@ -134,6 +176,7 @@ function executarProcessoFirebird(
     let finalizado = false;
     let motivo: Error | null = null;
     const filho = spawn(comando, argumentos, {
+      env: opcoes.ambiente,
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,

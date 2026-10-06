@@ -58,6 +58,12 @@ O cofre local deve usar o mecanismo protegido do sistema operacional através do
 Electron. Se a proteção não estiver disponível, o produto não persiste nova credencial em claro e
 solicita reautenticação.
 
+Em 2026-10-05, o proprietário autorizou credencial Firebird principal com fallback por loja enquanto
+uma credencial específica não for fornecida. O vHUB não incorpora o valor padrão no executável: o
+operador o registra explicitamente no cofre local protegido. Em cada operação isolada, a principal é
+tentada antes da fallback; ambos os valores existem somente no ambiente do subprocesso e não entram em
+logs, IPC de leitura, diagnóstico ou exportação.
+
 ### Conteúdo por artefato
 
 | Artefato                   | Permitido                                         | Proibido                                  |

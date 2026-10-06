@@ -8,13 +8,7 @@ import {
   type EstadoConfiguracaoAtendimento,
 } from '@contracts/configuracao-atendimento';
 import {
-  CONSUMER_CONSULTAR_DRIVE_CHANNEL,
-  CONSUMER_DIAGNOSTICAR_CHANNEL,
-  CONSUMER_SINCRONIZAR_DRIVE_CHANNEL,
-  CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,
-  CONSUMER_VALIDAR_DOWNLOAD_CHANNEL,
   validarEnvioTesteWhatsapp,
-  validarLinkDrive,
   WHATSAPP_DESCONECTAR_CHANNEL,
   WHATSAPP_ENVIAR_TESTE_CHANNEL,
   WHATSAPP_INICIAR_CHANNEL,
@@ -22,26 +16,19 @@ import {
 } from '@contracts/operacoes-integracoes';
 import type {
   ComprovanteEnvioTeste,
-  RestauracaoConsumer,
   ResultadoOperacao,
   StatusWhatsapp,
 } from '@contracts/operacoes-integracoes';
-import {
-  diagnosticarFirebird,
-  consultarBackupDrivePublico,
-  FalhaDrivePublico,
-  FalhaRestauracaoConsumer,
-  RestauradorConsumerIsolado,
-  SnapshotDriveLocal,
-  validarDownloadBackupDrivePublico,
-} from '@infrastructure/consumer';
+import { FalhaDrivePublico, FalhaRestauracaoConsumer } from '@infrastructure/consumer';
 import { AdapterWhatsappWeb, FalhaWhatsappWeb } from '@infrastructure/whatsapp';
 import {
   ContextoOperacionalLocal,
+  FalhaCofreCredenciaisConsumer,
   type FonteContextoOperacional,
 } from '@infrastructure/configuracao';
 import { PersistenciaAtendimentoSqlite } from '@infrastructure/persistencia';
 import { AtendimentoWhatsapp } from './atendimento-whatsapp';
+import { IntegracoesConsumer } from './integracoes-consumer';
 import { converterStatusWhatsapp, criarStatusWhatsappDesconectado } from './status-whatsapp';
 
 let whatsapp: AdapterWhatsappWeb | null = null;
@@ -52,11 +39,7 @@ let diretorioDados = '';
 let operacaoWhatsapp: Promise<unknown> | null = null;
 let encerramentoIntegracoes: Promise<void> | null = null;
 let contextoOperacional: FonteContextoOperacional | null = null;
-let snapshotsConsumer: SnapshotDriveLocal | null = null;
-let recuperacaoConsumer: Promise<void> | null = null;
-let cancelamentoRestauracaoConsumer: AbortController | null = null;
-let restauradorConsumer: RestauradorConsumerIsolado | null = null;
-let operacaoRestauracaoConsumer: Promise<unknown> | null = null;
+let integracoesConsumer: IntegracoesConsumer | null = null;
 let persistenciaAtendimento: PersistenciaAtendimentoSqlite | null = null;
 let atendimentoWhatsapp: AtendimentoWhatsapp | null = null;
 const logAtendimento = pino({ name: 'atendimento-whatsapp' });
@@ -70,8 +53,12 @@ export function registrarIntegracoes(
 ): void {
   diretorioDados = diretorioUsuario;
   contextoOperacional = contexto;
-  snapshotsConsumer = new SnapshotDriveLocal(join(diretorioUsuario, 'snapshots-consumer'));
-  restauradorConsumer = new RestauradorConsumerIsolado();
+  integracoesConsumer = new IntegracoesConsumer(diretorioUsuario, {
+    falha,
+    lojaAtiva: obterLojaAtiva,
+    sucesso,
+    validarAtivo: validarAplicativoAtivo,
+  });
   persistenciaAtendimento = new PersistenciaAtendimentoSqlite(
     join(diretorioUsuario, 'atendimento.sqlite'),
   );
@@ -80,12 +67,10 @@ export function registrarIntegracoes(
       logAtendimento.error({ codigo }, 'Falha sanitizada no atendimento pelo WhatsApp.');
     },
   });
-  recuperacaoConsumer = snapshotsConsumer.recuperar();
-  void recuperacaoConsumer.catch(() => undefined);
 
   registrarConfiguracaoAtendimento();
   registrarWhatsapp();
-  registrarConsumer();
+  integracoesConsumer.registrar();
 }
 
 function registrarWhatsapp(): void {
@@ -182,88 +167,6 @@ async function salvarConfiguracaoAtendimento(
   }
 }
 
-function registrarConsumer(): void {
-  ipcMain.handle(CONSUMER_DIAGNOSTICAR_CHANNEL, () => diagnosticarFirebird());
-  ipcMain.handle(CONSUMER_CONSULTAR_DRIVE_CHANNEL, async (_evento, valor: unknown) => {
-    try {
-      return sucesso(await consultarBackupDrivePublico(validarLinkDrive(valor)));
-    } catch (erro) {
-      return falha(erro, 'FALHA_DRIVE', 'Não foi possível consultar o Google Drive.');
-    }
-  });
-  ipcMain.handle(CONSUMER_VALIDAR_DOWNLOAD_CHANNEL, async (_evento, valor: unknown) => {
-    try {
-      return sucesso(
-        await validarDownloadBackupDrivePublico(
-          validarLinkDrive(valor),
-          join(diretorioDados, 'staging-consumer'),
-        ),
-      );
-    } catch (erro) {
-      return falha(erro, 'FALHA_DOWNLOAD_DRIVE', 'Não foi possível validar o download do backup.');
-    }
-  });
-  ipcMain.handle(CONSUMER_SINCRONIZAR_DRIVE_CHANNEL, async (_evento, valor: unknown) => {
-    try {
-      if (snapshotsConsumer === null) throw new Error('Staging Consumer indisponível.');
-      validarAplicativoAtivo();
-      try {
-        await recuperacaoConsumer;
-      } catch {
-        await snapshotsConsumer.recuperar();
-      }
-      validarAplicativoAtivo();
-      return sucesso(
-        await snapshotsConsumer.sincronizar(await obterLojaAtiva(), validarLinkDrive(valor)),
-      );
-    } catch (erro) {
-      return falha(
-        erro,
-        'FALHA_SNAPSHOT_DRIVE',
-        'Não foi possível preparar o snapshot do Consumer.',
-      );
-    }
-  });
-  ipcMain.handle(CONSUMER_VALIDAR_RESTAURACAO_CHANNEL, async () => {
-    if (operacaoRestauracaoConsumer !== null) {
-      return falha(
-        new Error('A restauração isolada do Consumer já está em andamento.'),
-        'FALHA_RESTAURACAO_CONSUMER',
-        'Não foi possível validar a restauração isolada do Consumer.',
-      );
-    }
-    const operacao = validarRestauracaoConsumer();
-    operacaoRestauracaoConsumer = operacao;
-    try {
-      return await operacao;
-    } finally {
-      operacaoRestauracaoConsumer = null;
-    }
-  });
-}
-
-async function validarRestauracaoConsumer(): Promise<ResultadoOperacao<RestauracaoConsumer>> {
-  try {
-    if (snapshotsConsumer === null || restauradorConsumer === null) {
-      throw new Error('Fonte Consumer indisponível.');
-    }
-    validarAplicativoAtivo();
-    const cancelamento = new AbortController();
-    cancelamentoRestauracaoConsumer = cancelamento;
-    const lojaId = await obterLojaAtiva();
-    const backup = await snapshotsConsumer.obterMaisRecente(lojaId);
-    return sucesso(await restauradorConsumer.validar(backup, cancelamento.signal));
-  } catch (erro) {
-    return falha(
-      erro,
-      'FALHA_RESTAURACAO_CONSUMER',
-      'Não foi possível validar a restauração isolada do Consumer.',
-    );
-  } finally {
-    cancelamentoRestauracaoConsumer = null;
-  }
-}
-
 function validarAplicativoAtivo(): void {
   if (encerramentoIntegracoes !== null) throw new Error('O aplicativo está encerrando.');
 }
@@ -273,15 +176,11 @@ export function encerrarIntegracoes(): Promise<void> {
   encerramentoIntegracoes = Promise.resolve().then(async () => {
     pararMensagens?.();
     pararMensagens = null;
-    cancelamentoRestauracaoConsumer?.abort();
-    await Promise.all([
-      operacaoWhatsapp,
-      operacaoRestauracaoConsumer,
-      snapshotsConsumer?.encerrar(),
-    ]);
+    await Promise.all([operacaoWhatsapp, integracoesConsumer?.encerrar()]);
     await drenarAtendimentoAntesDeEncerrarCanal();
     persistenciaAtendimento?.fechar();
     persistenciaAtendimento = null;
+    integracoesConsumer = null;
     atendimentoWhatsapp = null;
   });
   return encerramentoIntegracoes;
@@ -405,7 +304,8 @@ function falha<T>(
   if (
     erro instanceof FalhaWhatsappWeb ||
     erro instanceof FalhaDrivePublico ||
-    erro instanceof FalhaRestauracaoConsumer
+    erro instanceof FalhaRestauracaoConsumer ||
+    erro instanceof FalhaCofreCredenciaisConsumer
   ) {
     return { ok: false, erro: { codigo: erro.codigo, mensagem: erro.message } };
   }

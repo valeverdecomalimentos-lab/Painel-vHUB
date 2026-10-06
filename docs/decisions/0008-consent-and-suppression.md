@@ -60,7 +60,7 @@ Adotar **D — política híbrida por finalidade**, combinada com o nível de se
   campanha;
 - cobrança transacional só será separada de marketing após o proprietário confirmar sua definição,
   texto, janela e base legal/operacional;
-- contatos migrados do legado entram como `preferência_desconhecida`, não como autorizados;
+- contatos importados entram autorizados para as finalidades proativas até que registrem opt-out;
 - oportunidades de retenção são calculadas por regras determinísticas, versionadas e auditáveis;
 - a IA pode redigir e explicar uma sugestão, mas não escolhe destinatários, remove supressões ou
   altera limites de frequência;
@@ -88,6 +88,27 @@ Adotar **D — política híbrida por finalidade**, combinada com o nível de se
 - cada alteração recebe confirmação determinística única, sem IA e sem conteúdo promocional;
 - reentrada somente após manifestação explícita do cliente;
 - ausência de preço ou disponibilidade confirmada impede citar oferta, preço ou estoque.
+
+Em 2026-10-05, o proprietário substituiu a regra de ausência de autorização: contatos importados
+iniciam elegíveis para as finalidades proativas. Opt-out por finalidade permanece imediato, auditável
+e prioritário; a ausência de histórico de preferência não pode desbloquear novamente um contato que
+já recusou comunicações.
+
+### Retenção autônoma — revisão de 2026-10-05
+
+O proprietário autorizou a execução autônoma exclusivamente para `retencao_personalizada`, desde que
+o contato tenha consentimento explícito registrado. A decisão substitui, para essa finalidade, a
+aprovação humana obrigatória pelos seguintes gates cumulativos:
+
+- no máximo uma mensagem proativa por contato a cada 24 horas;
+- envio somente entre 07:00 e 12:00 no horário local configurado da loja;
+- snapshot atual, produto ativo e disponibilidade confirmada imediatamente antes da fila;
+- sugestão derivada somente de relação explícita no catálogo, nunca inferida pela IA;
+- opt-out, preferência desconhecida, conversa em handoff ou identidade ambígua bloqueiam o envio;
+- cada tentativa continua auditada, idempotente e revalidada imediatamente antes do adapter.
+
+Consulta financeira permanece restrita ao número WhatsApp vinculado de forma única ao cliente. Nome
+informado na conversa não amplia identidade nem autoriza revelar histórico ou saldo.
 
 Para a finalidade `cobranca_assistida`, a proposta acrescenta:
 

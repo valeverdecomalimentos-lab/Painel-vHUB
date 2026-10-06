@@ -7,6 +7,10 @@ import {
   ATENDIMENTO_CONFIGURACAO_SALVAR_CHANNEL,
 } from '@contracts/configuracao-atendimento';
 import {
+  CONSUMER_CREDENCIAL_OBTER_CHANNEL,
+  CONSUMER_CREDENCIAL_SALVAR_CHANNEL,
+} from '@contracts/configuracao-consumer';
+import {
   CONSUMER_SINCRONIZAR_DRIVE_CHANNEL,
   CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,
   WHATSAPP_DESCONECTAR_CHANNEL,
@@ -42,6 +46,11 @@ const cenario = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [] },
+  safeStorage: {
+    decryptString: (valor: Buffer) => valor.toString('utf8'),
+    encryptString: (valor: string) => Buffer.from(valor, 'utf8'),
+    isEncryptionAvailable: () => true,
+  },
   ipcMain: {
     handle: (canal: string, handler: (evento: unknown, valor?: unknown) => unknown) => {
       cenario.handlers.set(canal, handler);
@@ -130,6 +139,24 @@ async function invocar(canal: string, valor?: unknown): Promise<unknown> {
 }
 
 describe('exclusão de comandos WhatsApp no processo principal', () => {
+  it('guarda a credencial Consumer apenas no cofre da loja ativa', async () => {
+    await preparar();
+
+    expect(await invocar(CONSUMER_CREDENCIAL_OBTER_CHANNEL)).toMatchObject({
+      ok: true,
+      valor: { principalConfigurada: false },
+    });
+    expect(
+      await invocar(CONSUMER_CREDENCIAL_SALVAR_CHANNEL, {
+        fallback: { senha: 'senha-fallback', usuario: 'SYSDBA' },
+        principal: { senha: 'senha-principal', usuario: 'SYSDBA' },
+      }),
+    ).toMatchObject({
+      ok: true,
+      valor: { fallbackConfigurado: true, principalConfigurada: true },
+    });
+  });
+
   it('persiste a configuração do menu somente para a loja ativa', async () => {
     await preparar();
 

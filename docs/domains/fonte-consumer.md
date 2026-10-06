@@ -1,6 +1,6 @@
 # Fonte Consumer e sincronização de backup
 
-- **Status:** consulta, staging e restauração isolada implementados; extração e importação pendentes
+- **Status:** consulta, staging, restauração, extração, projeção SQLite e consulta visual local implementados
 - **Dono:** domínio Consumer
 - **Decisão de origem:** [ADR-0007](../decisions/0007-consumer-source.md)
 - **Evidência:** fluxo em produção do legado, analisado somente para leitura
@@ -58,11 +58,23 @@ O fluxo atual valida a fonte e permite preparar a cópia bruta, sem abrir nem mo
   parciais deixados por encerramento forçado;
 - a restauração explicitamente solicitada usa `gbak` local em modo somente leitura, timeout e
   cancelamento; seu banco temporário é removido ao concluir;
-- o parser tipado da saída `SET LIST` do `isql` já converte números, datas, booleanos e nulos para a
-  próxima etapa, mas ainda não é conectado a uma extração de tabela;
+- o executor `isql` consulta grupos somente depois de aprovar o inventário de schema; o parser tipado
+  da saída `SET LIST` converte números, datas, booleanos e nulos;
 - o contrato de schema compara metadados da cópia isolada com os doze grupos caracterizados no legado,
   antes de qualquer consulta de cliente, compra, produto ou saldo;
-- nenhuma tabela é extraída ou importada nesta etapa;
+- a projeção SQLite exige os doze grupos completos, revalida o schema, recusa chaves duplicadas e
+  grava todos os registros em uma única transação;
+- cada snapshot guarda checksum, origem, momento de extração, schema e contagens; somente passa a
+  `fechado` depois que as contagens persistidas reconciliam com a extração;
+- a mesma loja e checksum são idempotentes; qualquer erro faz rollback sem alterar o último snapshot fechado;
+- a projeção persiste em banco separado do estado operacional e ainda não habilita campanhas nem envio;
+- Clientes e Produtos consultam somente o último snapshot fechado: exibem data, checksum abreviado e
+  estado vazio explícito quando a loja ainda não importou dados;
+- o perfil do cliente reúne contato, as últimas dez compras com itens e as últimas dez movimentações
+  de conta-corrente; catálogo expõe nome, categoria, preço, estoque e situação;
+- a credencial Firebird é configurada por loja no cofre protegido do Windows; a instalação pode manter
+  uma credencial principal e uma de fallback, ambas entregues somente aos subprocessos temporários;
+- nenhuma senha Consumer é incluída no código, em backup portátil, diagnóstico ou log;
 - o diagnóstico local procura as ferramentas `gbak` e `isql` compatíveis no Windows;
 - a descoberta de ferramentas não solicita credencial, não inicia subprocesso e não se conecta ao
   Firebird;
@@ -106,7 +118,7 @@ snapshot confirmado.
 ## Expansões futuras
 
 - integração autenticada com Google Drive;
-- extração isolada e importação transacional do snapshot Consumer;
+- acionamento autenticado da importação transacional pela interface, sem credencial Firebird embutida;
 - tempo máximo em que um snapshot pode permanecer desatualizado;
 - erros de Firebird que ativam fallback automaticamente;
 - momento e confirmação necessários para retornar do Drive ao Firebird;

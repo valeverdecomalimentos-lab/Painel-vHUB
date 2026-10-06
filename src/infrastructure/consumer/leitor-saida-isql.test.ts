@@ -30,6 +30,15 @@ describe('leitor de saída isql', () => {
     ]);
   });
 
+  it('ignora o cabeçalho normal de conexão do isql', () => {
+    expect(
+      lerSaidaIsql(
+        'Database: localhost:C:\\temporario.fdb, User: SYSDBA\nF001  7\n',
+        consulta.campos,
+      ),
+    ).toEqual([{ id: 7 }]);
+  });
+
   it('recusa erro do isql em vez de incorporá-lo ao último campo textual', () => {
     expect(() =>
       lerSaidaIsql('F001  7\nF002  Maria\nStatement failed, SQLSTATE = 42000\n', consulta.campos),

@@ -5,13 +5,22 @@ import type {
   EstadoConfiguracaoAtendimento,
 } from './configuracao-atendimento';
 import type {
+  EntradaCredenciaisConsumer,
+  EstadoConfiguracaoConsumer,
+} from './configuracao-consumer';
+import type {
   BackupDrive,
+  ClienteConsumer,
   ComprovanteEnvioTeste,
   DiagnosticoFirebird,
   EnvioTesteWhatsapp,
   ResultadoOperacao,
   RestauracaoConsumer,
+  ListaProjetadaConsumer,
+  PerfilClienteConsumer,
+  ProdutoConsumer,
   SnapshotConsumerDrive,
+  SnapshotConsumerImportado,
   StatusWhatsapp,
   ValidacaoDownloadDrive,
 } from './operacoes-integracoes';
@@ -37,10 +46,18 @@ export type PainelApi = Readonly<{
     aoMudarStatus: (ouvinte: (status: StatusWhatsapp) => void) => () => void;
   }>;
   consumer: Readonly<{
+    credencial: () => Promise<ResultadoOperacao<EstadoConfiguracaoConsumer>>;
     diagnosticar: () => Promise<DiagnosticoFirebird>;
+    importarSnapshot: () => Promise<ResultadoOperacao<SnapshotConsumerImportado>>;
+    listarClientes: () => Promise<ResultadoOperacao<ListaProjetadaConsumer<ClienteConsumer>>>;
+    listarProdutos: () => Promise<ResultadoOperacao<ListaProjetadaConsumer<ProdutoConsumer>>>;
+    obterPerfilCliente: (id: number) => Promise<ResultadoOperacao<PerfilClienteConsumer>>;
     consultarDrive: (link: string) => Promise<ResultadoOperacao<BackupDrive>>;
     validarDownload: (link: string) => Promise<ResultadoOperacao<ValidacaoDownloadDrive>>;
     sincronizarDrive: (link: string) => Promise<ResultadoOperacao<SnapshotConsumerDrive>>;
+    salvarCredencial: (
+      entrada: EntradaCredenciaisConsumer,
+    ) => Promise<ResultadoOperacao<EstadoConfiguracaoConsumer>>;
     validarRestauracao: () => Promise<ResultadoOperacao<RestauracaoConsumer>>;
   }>;
 }>;

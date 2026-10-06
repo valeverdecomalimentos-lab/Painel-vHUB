@@ -61,12 +61,33 @@ const apiTeste: PainelApi = {
     aoMudarStatus: () => () => undefined,
   },
   consumer: {
+    credencial: () =>
+      Promise.resolve({
+        ok: true,
+        valor: {
+          fallbackConfigurado: false,
+          principalConfigurada: false,
+          protecaoDisponivel: true,
+        },
+      }),
     diagnosticar: () =>
       Promise.resolve({
         disponivel: false,
         versaoPrincipal: null,
         diretorioBinarios: null,
         detalhe: 'Firebird não disponível no ambiente de teste.',
+      }),
+    importarSnapshot: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Importação indisponível no teste de renderer.' },
+      }),
+    listarClientes: () => Promise.resolve({ ok: true, valor: { registros: [], snapshot: null } }),
+    listarProdutos: () => Promise.resolve({ ok: true, valor: { registros: [], snapshot: null } }),
+    obterPerfilCliente: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Perfil indisponível no teste de renderer.' },
       }),
     consultarDrive: () =>
       Promise.resolve({
@@ -82,6 +103,11 @@ const apiTeste: PainelApi = {
       Promise.resolve({
         ok: false,
         erro: { codigo: 'TESTE', mensagem: 'Rede real indisponível no teste de renderer.' },
+      }),
+    salvarCredencial: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Cofre indisponível no teste de renderer.' },
       }),
     validarRestauracao: () =>
       Promise.resolve({

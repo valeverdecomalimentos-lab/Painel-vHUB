@@ -69,6 +69,14 @@ export function criarPreferenciasDesconhecidas(): PreferenciasMensagem {
   });
 }
 
+export function criarPreferenciasIniciaisAutorizadas(): PreferenciasMensagem {
+  return Object.freeze({
+    divulgacao_promocional: 'autorizada',
+    retencao_personalizada: 'autorizada',
+    cobranca_assistida: 'autorizada',
+  });
+}
+
 export function resolverComandoOptOut(mensagem: string): EscopoOptOut | undefined {
   const comando = normalizarComando(mensagem);
   return (Object.keys(COMANDOS_POR_ESCOPO) as EscopoOptOut[]).find((escopo) =>

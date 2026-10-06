@@ -97,6 +97,34 @@ describe('RestauradorConsumerIsolado', () => {
     });
   });
 
+  it('tenta a credencial de fallback somente após a principal falhar', async () => {
+    await comDiretorio(async (diretorio) => {
+      const backup = await criarBackup(diretorio);
+      const executar = vi
+        .fn()
+        .mockRejectedValueOnce(new FalhaRestauracaoConsumer('RESTAURACAO_FALHOU', 'falha'))
+        .mockResolvedValueOnce(undefined);
+      const restaurador = new RestauradorConsumerIsolado(executar, diretorio, undefined, () => ({
+        gbak: 'C:/Firebird/gbak.exe',
+        isql: 'C:/Firebird/isql.exe',
+      }));
+
+      await expect(
+        restaurador.validar(backup, new AbortController().signal, [
+          { senha: 'principal', usuario: 'SYSDBA' },
+          { senha: 'fallback', usuario: 'SYSDBA' },
+        ]),
+      ).resolves.toMatchObject({ formato: 'backup-firebird' });
+      expect(executar).toHaveBeenCalledTimes(2);
+      expect(executar.mock.calls[0]?.[2]).toMatchObject({
+        ambiente: { ISC_PASSWORD: 'principal', ISC_USER: 'SYSDBA' },
+      });
+      expect(executar.mock.calls[1]?.[2]).toMatchObject({
+        ambiente: { ISC_PASSWORD: 'fallback', ISC_USER: 'SYSDBA' },
+      });
+    });
+  });
+
   it('não inicia processo sem ferramentas locais ou se o sinal já foi cancelado', async () => {
     await comDiretorio(async (diretorio) => {
       const backup = await criarBackup(diretorio);

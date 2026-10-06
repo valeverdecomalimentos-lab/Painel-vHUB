@@ -7,6 +7,10 @@ export const CONSUMER_CONSULTAR_DRIVE_CHANNEL = 'integracoes:consumer:consultar-
 export const CONSUMER_VALIDAR_DOWNLOAD_CHANNEL = 'integracoes:consumer:validar-download';
 export const CONSUMER_SINCRONIZAR_DRIVE_CHANNEL = 'integracoes:consumer:sincronizar-drive';
 export const CONSUMER_VALIDAR_RESTAURACAO_CHANNEL = 'integracoes:consumer:validar-restauracao';
+export const CONSUMER_IMPORTAR_SNAPSHOT_CHANNEL = 'integracoes:consumer:importar-snapshot';
+export const CONSUMER_LISTAR_CLIENTES_CHANNEL = 'integracoes:consumer:listar-clientes';
+export const CONSUMER_LISTAR_PRODUTOS_CHANNEL = 'integracoes:consumer:listar-produtos';
+export const CONSUMER_OBTER_PERFIL_CLIENTE_CHANNEL = 'integracoes:consumer:obter-perfil-cliente';
 
 export type EstadoWhatsapp = 'desconectado' | 'iniciando' | 'aguardando_qr' | 'pronto' | 'falhou';
 
@@ -66,6 +70,72 @@ export type RestauracaoConsumer = Readonly<{
   restauradoEm: string;
 }>;
 
+export type SnapshotConsumerImportado = Readonly<{
+  checksum: string;
+  idempotente: boolean;
+  importadoEm: string;
+  snapshotId: number;
+}>;
+
+export type ReferenciaSnapshotConsumer = Readonly<{
+  checksumAbreviado: string;
+  extraidoEm: string;
+  id: number;
+  importadoEm: string;
+}>;
+
+export type ClienteConsumer = Readonly<{
+  ativo: boolean;
+  celular: string | null;
+  id: number;
+  nome: string;
+  saldoAtualContaCorrente: number | null;
+  whatsappId: string | null;
+}>;
+
+export type ProdutoConsumer = Readonly<{
+  ativo: boolean;
+  categoria: string | null;
+  categoriaId: number | null;
+  estoqueAtual: number | null;
+  id: number;
+  nome: string;
+  precoVenda: number | null;
+}>;
+
+export type ItemCompraClienteConsumer = Readonly<{
+  nomeProduto: string | null;
+  produtoId: number | null;
+  quantidade: number | null;
+}>;
+
+export type CompraClienteConsumer = Readonly<{
+  fechadoEm: string | null;
+  id: number;
+  itens: readonly ItemCompraClienteConsumer[];
+  valorTotal: number | null;
+}>;
+
+export type MovimentacaoContaClienteConsumer = Readonly<{
+  credito: number | null;
+  debito: number | null;
+  ocorridoEm: string | null;
+  pedidoId: number | null;
+  saldoFinal: number | null;
+}>;
+
+export type ListaProjetadaConsumer<T> = Readonly<{
+  registros: readonly T[];
+  snapshot: ReferenciaSnapshotConsumer | null;
+}>;
+
+export type PerfilClienteConsumer = Readonly<{
+  cliente: ClienteConsumer;
+  compras: readonly CompraClienteConsumer[];
+  movimentacoesConta: readonly MovimentacaoContaClienteConsumer[];
+  snapshot: ReferenciaSnapshotConsumer;
+}>;
+
 export type FalhaOperacao = Readonly<{
   codigo: string;
   mensagem: string;
@@ -90,6 +160,12 @@ export function validarLinkDrive(valor: unknown): string {
   const link = textoLimitado(valor, 2_048);
   if (link === null) throw new Error('Informe o link compartilhado do Google Drive.');
   return link;
+}
+
+export function validarIdRegistroConsumer(valor: unknown): number {
+  if (typeof valor !== 'number' || !Number.isSafeInteger(valor) || valor <= 0)
+    throw new Error('Identificador de registro Consumer inv\u00e1lido.');
+  return valor;
 }
 
 function textoLimitado(valor: unknown, limite: number): string | null {

@@ -26,6 +26,7 @@ export {
   aplicarReentradaExplicita,
   criarConfirmacaoOptOut,
   criarMenuPreferenciasMensagem,
+  criarPreferenciasIniciaisAutorizadas,
   criarPreferenciasDesconhecidas,
   podeReceberMensagemProativa,
   resolverComandoOptOut,
@@ -39,6 +40,14 @@ export {
   retomarCampanha,
   selecionarDestinatarios,
 } from './campanhas/campanha-operacional';
+export { avaliarOportunidadeRetencao } from './retencao/avaliar-oportunidade-retencao';
+export type {
+  CompraRetencao,
+  EntradaRetencao,
+  OportunidadeRetencao,
+  ProdutoSugerivel,
+  ResultadoRetencao,
+} from './retencao/avaliar-oportunidade-retencao';
 export type {
   AutorizacaoTesteCampanha,
   CampanhaOperacional,

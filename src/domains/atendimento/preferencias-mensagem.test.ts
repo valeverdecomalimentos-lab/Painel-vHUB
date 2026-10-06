@@ -4,6 +4,7 @@ import {
   aplicarReentradaExplicita,
   criarConfirmacaoOptOut,
   criarMenuPreferenciasMensagem,
+  criarPreferenciasIniciaisAutorizadas,
   criarPreferenciasDesconhecidas,
   podeReceberMensagemProativa,
   resolverComandoOptOut,
@@ -49,6 +50,15 @@ describe('preferências de mensagem', () => {
 
     expect(podeReceberMensagemProativa(desconhecidas, 'retencao_personalizada')).toBe(false);
     expect(podeReceberMensagemProativa(autorizadas, 'retencao_personalizada')).toBe(true);
+  });
+
+  it('inicializa a loja com as finalidades autorizadas pela política operacional', () => {
+    const preferencias = criarPreferenciasIniciaisAutorizadas();
+
+    expect(podeReceberMensagemProativa(preferencias, 'retencao_personalizada')).toBe(true);
+    expect(aplicarOptOut(preferencias, 'retencao_personalizada').retencao_personalizada).toBe(
+      'recusada',
+    );
   });
 
   it('gera menu de escolha e confirmação determinística', () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CONSULTAS_GRUPOS_CONSUMER } from './consultas-consumer';
 import { ExtratorConsumerIsolado } from './extrator-consumer-isolado';
 
-const schemaCompativel = [
+const schemaCompativelLegado = [
   ['CONTATOS', 'CODIGO', 'NOME', 'FONECELULAR'],
   ['ETIQUETAS', 'CODIGO', 'DESCRICAO'],
   ['PRODUTOS', 'CODIGO', 'NOME', 'PRECOVENDA', 'ESTOQUEATUAL'],
@@ -22,11 +23,16 @@ const schemaCompativel = [
   })
   .join('\n');
 
+const schemaCompativel = CONSULTAS_GRUPOS_CONSUMER.flatMap(({ consulta }) =>
+  consulta.campos.flatMap((campo) => [`TABELA ${consulta.tabela}`, `COLUNA ${campo.coluna}`]),
+).join('\n');
+
 describe('ExtratorConsumerIsolado', () => {
   it('confere metadados antes de consultar os doze grupos', async () => {
+    expect(schemaCompativelLegado).toContain('TABELA CONTATOS');
     const executar = vi.fn(({ consulta }: { consulta: string }) =>
       Promise.resolve(
-        consulta.includes('RDB$RELATION_FIELDS') ? schemaCompativel : 'F001  1\nF002  Exemplo\n',
+        consulta.includes('RDB$RELATION_FIELDS') ? schemaCompativel : 'F001  1\nF005  Exemplo\n',
       ),
     );
     const extrator = new ExtratorConsumerIsolado(executar);

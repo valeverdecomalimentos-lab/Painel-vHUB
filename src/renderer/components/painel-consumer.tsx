@@ -6,8 +6,10 @@ import type {
   RestauracaoConsumer,
   ResultadoOperacao,
   SnapshotConsumerDrive,
+  SnapshotConsumerImportado,
   ValidacaoDownloadDrive,
 } from '@contracts/operacoes-integracoes';
+import { ConfiguracaoCredencialConsumer } from './configuracao-credencial-consumer';
 
 export function PainelConsumer(): React.JSX.Element {
   const operacao = useFonteConsumer();
@@ -51,6 +53,7 @@ export function PainelConsumer(): React.JSX.Element {
         </p>
       )}
       <ResultadoBackup backup={operacao.backup} />
+      <ConfiguracaoCredencialConsumer />
       <ValidacaoDownload operacao={operacao} />
       <SnapshotPreparado operacao={operacao} />
       <RestauracaoIsolada operacao={operacao} />
@@ -80,6 +83,20 @@ function RestauracaoIsolada({
       {operacao.restauracao === null ? null : (
         <p className="mt-3 text-sm text-muted-foreground">
           Restauração isolada validada em {formatarData(operacao.restauracao.restauradoEm)}.
+        </p>
+      )}
+      <button
+        className="mt-3 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
+        disabled={operacao.consultando}
+        onClick={operacao.importarSnapshot}
+        type="button"
+      >
+        {operacao.consultando ? 'Importando...' : 'Importar snapshot no vHUB'}
+      </button>
+      {operacao.importacao === null ? null : (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {operacao.importacao.idempotente ? 'Snapshot já projetado' : 'Snapshot importado'} em{' '}
+          {formatarData(operacao.importacao.importadoEm)}.
         </p>
       )}
     </div>
@@ -147,6 +164,7 @@ function useFonteConsumer() {
   const [validacao, setValidacao] = useState<ValidacaoDownloadDrive | null>(null);
   const [snapshot, setSnapshot] = useState<SnapshotConsumerDrive | null>(null);
   const [restauracao, setRestauracao] = useState<RestauracaoConsumer | null>(null);
+  const [importacao, setImportacao] = useState<SnapshotConsumerImportado | null>(null);
   const [consultando, setConsultando] = useState(false);
 
   function consultar(evento: React.SyntheticEvent<HTMLFormElement>): void {
@@ -170,6 +188,7 @@ function useFonteConsumer() {
     setMensagem(null);
     setSnapshot(null);
     setRestauracao(null);
+    setImportacao(null);
   }
 
   function validarDownload(): void {
@@ -188,6 +207,7 @@ function useFonteConsumer() {
   function sincronizarSnapshot(): void {
     if (backup === null) return;
     setRestauracao(null);
+    setImportacao(null);
     void executarOperacao({
       executar: () => window.painel.consumer.sincronizarDrive(backup.urlArquivo),
       receber: setSnapshot,
@@ -210,11 +230,24 @@ function useFonteConsumer() {
       },
     });
   }
+  function importarSnapshot(): void {
+    void executarOperacao({
+      executar: () => window.painel.consumer.importarSnapshot(),
+      receber: setImportacao,
+      controles: {
+        definirConsultando: setConsultando,
+        definirMensagem: setMensagem,
+        limparValidacao: setValidacao,
+      },
+    });
+  }
   return {
     backup,
     consultando,
     consultar,
     diagnostico,
+    importacao,
+    importarSnapshot,
     link,
     mensagem,
     restauracao,

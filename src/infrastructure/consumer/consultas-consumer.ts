@@ -3,7 +3,7 @@ import {
   type ConsultaConsumer,
   type CampoConsultaConsumer,
 } from './leitor-saida-isql';
-import type { GrupoConsumer } from './contrato-schema-consumer';
+import type { GrupoConsumer } from './grupo-consumer';
 
 export type ConsultaGrupoConsumer = Readonly<{
   grupo: GrupoConsumer;
@@ -28,8 +28,12 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
       chave: 'id',
       campos: campos(
         ['CODIGO', 'id', 'inteiro'],
+        ['DATADELETE', 'excluidoEm', 'data'],
+        ['DATADELETE', 'ativo', 'booleano'],
+        ['SALDOATUALCONTACORRENTE', 'saldoAtualContaCorrente', 'numero'],
         ['NOME', 'nome', 'texto'],
         ['FONECELULAR', 'celular', 'texto'],
+        ['WHATSAPPID', 'whatsappId', 'texto'],
       ),
     },
   },
@@ -38,7 +42,11 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
     consulta: {
       tabela: 'ETIQUETAS',
       chave: 'id',
-      campos: campos(['CODIGO', 'id', 'inteiro'], ['DESCRICAO', 'descricao', 'texto']),
+      campos: campos(
+        ['CODIGO', 'id', 'inteiro'],
+        ['DATADELETE', 'excluidoEm', 'data'],
+        ['DESCRICAO', 'descricao', 'texto'],
+      ),
     },
   },
   {
@@ -48,6 +56,8 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
       chave: 'id',
       campos: campos(
         ['CODIGO', 'id', 'inteiro'],
+        ['DESCONTINUADO', 'descontinuado', 'booleano'],
+        ['CODIGOETIQUETA', 'categoriaId', 'inteiro'],
         ['NOME', 'nome', 'texto'],
         ['PRECOVENDA', 'precoVenda', 'numero'],
         ['ESTOQUEATUAL', 'estoqueAtual', 'numero'],
@@ -59,7 +69,11 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
     consulta: {
       tabela: 'PRODUTODETALHE',
       chave: 'id',
-      campos: campos(['CODIGO', 'id', 'inteiro'], ['CODIGOPRODUTO', 'produtoId', 'inteiro']),
+      campos: campos(
+        ['CODIGO', 'id', 'inteiro'],
+        ['CODIGOPRODUTO', 'produtoId', 'inteiro'],
+        ['DATADELETE', 'excluidoEm', 'data'],
+      ),
     },
   },
   {
@@ -67,7 +81,11 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
     consulta: {
       tabela: 'PEDIDOORIGEM',
       chave: 'id',
-      campos: campos(['CODIGO', 'id', 'inteiro'], ['DESCRICAO', 'descricao', 'texto']),
+      campos: campos(
+        ['CODIGO', 'id', 'inteiro'],
+        ['DATADELETE', 'excluidoEm', 'data'],
+        ['DESCRICAO', 'descricao', 'texto'],
+      ),
     },
   },
   {
@@ -77,8 +95,11 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
       chave: 'id',
       campos: campos(
         ['CODIGO', 'id', 'inteiro'],
+        ['CODIGOCONTATOCLIENTE', 'clienteId', 'inteiro'],
+        ['CODIGOCONTATOFIADO', 'contatoFiadoId', 'inteiro'],
         ['DATAFECHAMENTO', 'fechadoEm', 'data'],
         ['VALORTOTAL', 'valorTotal', 'numero'],
+        ['DATADELETE', 'excluidoEm', 'data'],
       ),
     },
   },
@@ -90,7 +111,10 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
       campos: campos(
         ['CODIGO', 'id', 'inteiro'],
         ['CODIGOPEDIDO', 'pedidoId', 'inteiro'],
+        ['CODIGOPRODUTO', 'produtoId', 'inteiro'],
+        ['CODIGOPRODUTODETALHE', 'produtoDetalheId', 'inteiro'],
         ['QUANTIDADE', 'quantidade', 'numero'],
+        ['DATADELETE', 'excluidoEm', 'data'],
       ),
     },
   },
@@ -102,7 +126,10 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
       campos: campos(
         ['CODIGO', 'id', 'inteiro'],
         ['CODIGOPEDIDO', 'pedidoId', 'inteiro'],
+        ['CODIGOCONTATO', 'contatoId', 'inteiro'],
+        ['CODIGOFORMAPAGAMENTO', 'formaPagamentoId', 'inteiro'],
         ['VALOR', 'valor', 'numero'],
+        ['DATADELETE', 'excluidoEm', 'data'],
       ),
     },
   },
@@ -111,7 +138,12 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
     consulta: {
       tabela: 'FORMASPAGAMENTO',
       chave: 'id',
-      campos: campos(['CODIGO', 'id', 'inteiro'], ['DESCRICAO', 'descricao', 'texto']),
+      campos: campos(
+        ['CODIGO', 'id', 'inteiro'],
+        ['ATIVO', 'ativo', 'booleano'],
+        ['DATADELETE', 'excluidoEm', 'data'],
+        ['DESCRICAO', 'descricao', 'texto'],
+      ),
     },
   },
   {
@@ -119,7 +151,15 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
     consulta: {
       tabela: 'CONTACORRENTE',
       chave: 'id',
-      campos: campos(['CODIGO', 'id', 'inteiro'], ['CODIGOCLIENTE', 'clienteId', 'inteiro']),
+      campos: campos(
+        ['CODIGO', 'id', 'inteiro'],
+        ['CODIGOCLIENTE', 'clienteId', 'inteiro'],
+        ['CODIGOPEDIDO', 'pedidoId', 'inteiro'],
+        ['DATAHORA', 'ocorridoEm', 'data'],
+        ['CREDITO', 'credito', 'numero'],
+        ['DEBITO', 'debito', 'numero'],
+        ['SALDOFINAL', 'saldoFinal', 'numero'],
+      ),
     },
   },
   {
@@ -127,7 +167,12 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
     consulta: {
       tabela: 'DELIVERY',
       chave: 'pedidoId',
-      campos: campos(['CODIGOPEDIDO', 'pedidoId', 'inteiro']),
+      campos: campos(
+        ['CODIGOPEDIDO', 'pedidoId', 'inteiro'],
+        ['CODIGOCONTATO', 'contatoId', 'inteiro'],
+        ['CODIGOTIPOENTREGA', 'tipoEntregaId', 'inteiro'],
+        ['STATUS', 'status', 'texto'],
+      ),
     },
   },
   {
@@ -135,7 +180,11 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
     consulta: {
       tabela: 'TIPOENTREGA',
       chave: 'id',
-      campos: campos(['CODIGO', 'id', 'inteiro'], ['DESCRICAO', 'descricao', 'texto']),
+      campos: campos(
+        ['CODIGO', 'id', 'inteiro'],
+        ['DATADELETE', 'excluidoEm', 'data'],
+        ['DESCRICAO', 'descricao', 'texto'],
+      ),
     },
   },
 ];

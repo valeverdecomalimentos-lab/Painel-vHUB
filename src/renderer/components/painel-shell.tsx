@@ -3,7 +3,9 @@ import { obterPaletaDestaque, type PaletaDestaque } from './previsualizacao-iden
 import { ResumoOperacional } from './resumo-operacional';
 import { PainelAtendimento } from './painel-atendimento';
 import { PainelConsumer } from './painel-consumer';
+import { PainelClientesConsumer } from './painel-clientes-consumer';
 import { PainelConfiguracoes } from './painel-configuracoes';
+import { PainelProdutosConsumer } from './painel-produtos-consumer';
 
 const sections = [
   {
@@ -23,6 +25,18 @@ const sections = [
     label: 'Campanhas',
     description: 'Campanhas serão organizadas por objetivo, com controle antes de cada envio.',
     nextStep: 'Frequência, finalidades e comandos de saída ainda precisam de definição.',
+  },
+  {
+    id: 'clientes',
+    label: 'Clientes',
+    description: 'Clientes e histórico do snapshot Consumer conciliado.',
+    nextStep: 'Abra um perfil para conferir compras, itens e conta-corrente projetados.',
+  },
+  {
+    id: 'produtos',
+    label: 'Produtos',
+    description: 'Catálogo, preço e estoque do snapshot Consumer conciliado.',
+    nextStep: 'Os produtos projetados alimentarão atendimento, cardápio e campanhas.',
   },
   {
     id: 'cardapio',
@@ -83,35 +97,72 @@ export function PainelShell({ version }: PainelShellProps): React.JSX.Element {
             </div>
             <span className="text-xs text-muted-foreground">Versão {version ?? 'carregando'}</span>
           </header>
-          <div className="flex flex-1 items-start justify-center p-6">
-            {activeScreen.id === 'visao-geral' ? (
-              <ResumoOperacional
-                classeDestaque={classeDestaque}
-                nomeLoja={nomeLojaExibido}
-                version={version}
-              />
-            ) : activeScreen.id === 'atendimento' ? (
-              <PainelAtendimento />
-            ) : activeScreen.id === 'cardapio' ? (
-              <PainelConsumer />
-            ) : activeScreen.id === 'configuracoes' ? (
-              <PainelConfiguracoes
-                erroConfiguracaoAtendimento={erroConfiguracaoAtendimento}
-                nomeLoja={nomeLoja}
-                nomeLojaExibido={nomeLojaExibido}
-                paletaDestaque={paletaDestaque}
-                onChangeNomeLoja={setNomeLoja}
-                onChangePaletaDestaque={setPaletaDestaque}
-              />
-            ) : (
-              <PreparationCard classeDestaque={classeDestaque} screen={activeScreen} />
-            )}
-          </div>
+          <ConteudoSecao
+            activeScreen={activeScreen}
+            classeDestaque={classeDestaque}
+            erroConfiguracaoAtendimento={erroConfiguracaoAtendimento}
+            nomeLoja={nomeLoja}
+            nomeLojaExibido={nomeLojaExibido}
+            paletaDestaque={paletaDestaque}
+            setNomeLoja={setNomeLoja}
+            setPaletaDestaque={setPaletaDestaque}
+            version={version}
+          />
           <Rodape />
         </main>
       </div>
     </div>
   );
+}
+
+type ConteudoSecaoProps = Readonly<{
+  activeScreen: (typeof sections)[number];
+  classeDestaque: string;
+  erroConfiguracaoAtendimento: string | null;
+  nomeLoja: string;
+  nomeLojaExibido: string;
+  paletaDestaque: PaletaDestaque;
+  setNomeLoja: (nome: string) => void;
+  setPaletaDestaque: (paleta: PaletaDestaque) => void;
+  version: string | null;
+}>;
+
+function ConteudoSecao(props: ConteudoSecaoProps): React.JSX.Element {
+  return (
+    <div className="flex flex-1 items-start justify-center p-6">
+      {renderizarSecao(props.activeScreen, props)}
+    </div>
+  );
+}
+
+function renderizarSecao(
+  screen: (typeof sections)[number],
+  props: ConteudoSecaoProps,
+): React.JSX.Element {
+  if (screen.id === 'visao-geral')
+    return (
+      <ResumoOperacional
+        classeDestaque={props.classeDestaque}
+        nomeLoja={props.nomeLojaExibido}
+        version={props.version}
+      />
+    );
+  if (screen.id === 'atendimento') return <PainelAtendimento />;
+  if (screen.id === 'clientes') return <PainelClientesConsumer />;
+  if (screen.id === 'produtos') return <PainelProdutosConsumer />;
+  if (screen.id === 'cardapio') return <PainelConsumer />;
+  if (screen.id === 'configuracoes')
+    return (
+      <PainelConfiguracoes
+        erroConfiguracaoAtendimento={props.erroConfiguracaoAtendimento}
+        nomeLoja={props.nomeLoja}
+        nomeLojaExibido={props.nomeLojaExibido}
+        paletaDestaque={props.paletaDestaque}
+        onChangeNomeLoja={props.setNomeLoja}
+        onChangePaletaDestaque={props.setPaletaDestaque}
+      />
+    );
+  return <PreparationCard classeDestaque={props.classeDestaque} screen={screen} />;
 }
 
 function Rodape(): React.JSX.Element {

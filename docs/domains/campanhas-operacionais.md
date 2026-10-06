@@ -47,7 +47,9 @@ lote.
 
 1. snapshot Consumer importado e verificável, com clientes e telefones normalizados;
 2. persistência de preferências por finalidade e histórico de supressão;
-3. SQLite, migrations, outbox, idempotência, pausa, cancelamento e recuperação;
+3. SQLite, migrations, outbox, idempotência, pausa, cancelamento e recuperação. A outbox de retenção
+   já é separada da de atendimento, persiste checksum do snapshot, impõe 24 horas por contato e marca
+   envio interrompido como indeterminado; ainda falta conectá-la ao orquestrador de campanhas;
 4. prévia segura de placeholders, mídia e configuração PIX publicada;
 5. teste manual vinculado ao hash do conteúdo e confirmação final auditável;
 6. executor que revalida preferência, frescor do snapshot e estado do WhatsApp imediatamente antes de cada item.

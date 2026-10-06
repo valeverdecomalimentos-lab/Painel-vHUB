@@ -15,13 +15,24 @@ import {
   validarProvedorIa,
 } from '@contracts/configuracao-ia';
 import type { EstadoConfiguracaoIa } from '@contracts/configuracao-ia';
+import type { EstadoConfiguracaoConsumer } from '@contracts/configuracao-consumer';
+import {
+  CONSUMER_CREDENCIAL_OBTER_CHANNEL,
+  CONSUMER_CREDENCIAL_SALVAR_CHANNEL,
+  validarEntradaCredenciaisConsumer,
+} from '@contracts/configuracao-consumer';
 import {
   CONSUMER_CONSULTAR_DRIVE_CHANNEL,
   CONSUMER_DIAGNOSTICAR_CHANNEL,
+  CONSUMER_IMPORTAR_SNAPSHOT_CHANNEL,
+  CONSUMER_LISTAR_CLIENTES_CHANNEL,
+  CONSUMER_LISTAR_PRODUTOS_CHANNEL,
+  CONSUMER_OBTER_PERFIL_CLIENTE_CHANNEL,
   CONSUMER_SINCRONIZAR_DRIVE_CHANNEL,
   CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,
   CONSUMER_VALIDAR_DOWNLOAD_CHANNEL,
   validarEnvioTesteWhatsapp,
+  validarIdRegistroConsumer,
   validarLinkDrive,
   WHATSAPP_DESCONECTAR_CHANNEL,
   WHATSAPP_ENVIAR_TESTE_CHANNEL,
@@ -30,10 +41,15 @@ import {
 } from '@contracts/operacoes-integracoes';
 import type {
   BackupDrive,
+  ClienteConsumer,
   ComprovanteEnvioTeste,
   DiagnosticoFirebird,
   ResultadoOperacao,
   RestauracaoConsumer,
+  ListaProjetadaConsumer,
+  PerfilClienteConsumer,
+  ProdutoConsumer,
+  SnapshotConsumerImportado,
   SnapshotConsumerDrive,
   StatusWhatsapp,
   ValidacaoDownloadDrive,
@@ -98,8 +114,29 @@ const api: PainelApi = {
     },
   },
   consumer: {
+    credencial: async () =>
+      ipcRenderer.invoke(CONSUMER_CREDENCIAL_OBTER_CHANNEL) as Promise<
+        ResultadoOperacao<EstadoConfiguracaoConsumer>
+      >,
     diagnosticar: async () =>
       ipcRenderer.invoke(CONSUMER_DIAGNOSTICAR_CHANNEL) as Promise<DiagnosticoFirebird>,
+    importarSnapshot: async () =>
+      ipcRenderer.invoke(CONSUMER_IMPORTAR_SNAPSHOT_CHANNEL) as Promise<
+        ResultadoOperacao<SnapshotConsumerImportado>
+      >,
+    listarClientes: async () =>
+      ipcRenderer.invoke(CONSUMER_LISTAR_CLIENTES_CHANNEL) as Promise<
+        ResultadoOperacao<ListaProjetadaConsumer<ClienteConsumer>>
+      >,
+    listarProdutos: async () =>
+      ipcRenderer.invoke(CONSUMER_LISTAR_PRODUTOS_CHANNEL) as Promise<
+        ResultadoOperacao<ListaProjetadaConsumer<ProdutoConsumer>>
+      >,
+    obterPerfilCliente: async (id) =>
+      ipcRenderer.invoke(
+        CONSUMER_OBTER_PERFIL_CLIENTE_CHANNEL,
+        validarIdRegistroConsumer(id),
+      ) as Promise<ResultadoOperacao<PerfilClienteConsumer>>,
     consultarDrive: async (link) =>
       ipcRenderer.invoke(CONSUMER_CONSULTAR_DRIVE_CHANNEL, validarLinkDrive(link)) as Promise<
         ResultadoOperacao<BackupDrive>
@@ -112,6 +149,11 @@ const api: PainelApi = {
       ipcRenderer.invoke(CONSUMER_SINCRONIZAR_DRIVE_CHANNEL, validarLinkDrive(link)) as Promise<
         ResultadoOperacao<SnapshotConsumerDrive>
       >,
+    salvarCredencial: async (entrada) =>
+      ipcRenderer.invoke(
+        CONSUMER_CREDENCIAL_SALVAR_CHANNEL,
+        validarEntradaCredenciaisConsumer(entrada),
+      ) as Promise<ResultadoOperacao<EstadoConfiguracaoConsumer>>,
     validarRestauracao: async () =>
       ipcRenderer.invoke(CONSUMER_VALIDAR_RESTAURACAO_CHANNEL) as Promise<
         ResultadoOperacao<RestauracaoConsumer>

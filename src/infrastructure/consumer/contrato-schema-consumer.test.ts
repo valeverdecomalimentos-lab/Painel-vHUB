@@ -4,6 +4,7 @@ import {
   lerInventarioSchemaConsumer,
   validarCompatibilidadeSchemaConsumer,
 } from './contrato-schema-consumer';
+import { CONSULTAS_GRUPOS_CONSUMER } from './consultas-consumer';
 
 describe('contrato de schema Consumer', () => {
   it('gera inventário somente de metadados Firebird', () => {
@@ -15,66 +16,9 @@ describe('contrato de schema Consumer', () => {
 
   it('normaliza metadados e aprova os doze grupos do legado', () => {
     const tabelas = lerInventarioSchemaConsumer(
-      [
-        'TABELA CONTATOS',
-        'COLUNA CODIGO',
-        'TABELA CONTATOS',
-        'COLUNA NOME',
-        'TABELA CONTATOS',
-        'COLUNA FONECELULAR',
-        'TABELA ETIQUETAS',
-        'COLUNA CODIGO',
-        'TABELA ETIQUETAS',
-        'COLUNA DESCRICAO',
-        'TABELA PRODUTOS',
-        'COLUNA CODIGO',
-        'TABELA PRODUTOS',
-        'COLUNA NOME',
-        'TABELA PRODUTOS',
-        'COLUNA PRECOVENDA',
-        'TABELA PRODUTOS',
-        'COLUNA ESTOQUEATUAL',
-        'TABELA PRODUTODETALHE',
-        'COLUNA CODIGO',
-        'TABELA PRODUTODETALHE',
-        'COLUNA CODIGOPRODUTO',
-        'TABELA PEDIDOORIGEM',
-        'COLUNA CODIGO',
-        'TABELA PEDIDOORIGEM',
-        'COLUNA DESCRICAO',
-        'TABELA PEDIDOS',
-        'COLUNA CODIGO',
-        'TABELA PEDIDOS',
-        'COLUNA DATAFECHAMENTO',
-        'TABELA PEDIDOS',
-        'COLUNA VALORTOTAL',
-        'TABELA ITENSPEDIDO',
-        'COLUNA CODIGO',
-        'TABELA ITENSPEDIDO',
-        'COLUNA CODIGOPEDIDO',
-        'TABELA ITENSPEDIDO',
-        'COLUNA QUANTIDADE',
-        'TABELA PAGAMENTOS',
-        'COLUNA CODIGO',
-        'TABELA PAGAMENTOS',
-        'COLUNA CODIGOPEDIDO',
-        'TABELA PAGAMENTOS',
-        'COLUNA VALOR',
-        'TABELA FORMASPAGAMENTO',
-        'COLUNA CODIGO',
-        'TABELA FORMASPAGAMENTO',
-        'COLUNA DESCRICAO',
-        'TABELA CONTACORRENTE',
-        'COLUNA CODIGO',
-        'TABELA CONTACORRENTE',
-        'COLUNA CODIGOCLIENTE',
-        'TABELA DELIVERY',
-        'COLUNA CODIGOPEDIDO',
-        'TABELA TIPOENTREGA',
-        'COLUNA CODIGO',
-        'TABELA TIPOENTREGA',
-        'COLUNA DESCRICAO',
-      ].join('\n'),
+      CONSULTAS_GRUPOS_CONSUMER.flatMap(({ consulta }) =>
+        consulta.campos.flatMap((campo) => [`TABELA ${consulta.tabela}`, `COLUNA ${campo.coluna}`]),
+      ).join('\n'),
     );
 
     expect(validarCompatibilidadeSchemaConsumer(tabelas)).toEqual({ compativel: true, faltas: [] });
@@ -87,5 +31,17 @@ describe('contrato de schema Consumer', () => {
       compativel: false,
       faltas: expect.arrayContaining(['contatos:NOME', 'produtos:tabela']),
     });
+  });
+
+  it('exige os vínculos que permitem reconciliar cliente, pedido e produto', () => {
+    const requisitosSemVinculo = CONSULTAS_GRUPOS_CONSUMER.flatMap(({ consulta }) =>
+      consulta.campos
+        .filter((campo) => campo.coluna !== 'CODIGOCONTATOCLIENTE')
+        .flatMap((campo) => [`TABELA ${consulta.tabela}`, `COLUNA ${campo.coluna}`]),
+    ).join('\n');
+
+    expect(
+      validarCompatibilidadeSchemaConsumer(lerInventarioSchemaConsumer(requisitosSemVinculo)),
+    ).toMatchObject({ faltas: expect.arrayContaining(['pedidos:CODIGOCONTATOCLIENTE']) });
   });
 });

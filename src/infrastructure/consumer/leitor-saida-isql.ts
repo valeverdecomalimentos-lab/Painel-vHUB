@@ -97,7 +97,7 @@ function interpretarLinha({ campos, estado, linha, primeiroAlias, porAlias }: Li
 }
 
 function ehErroIsql(linha: string): boolean {
-  return /^(?:Database:|Statement failed|Dynamic SQL Error|-SQL error)/i.test(linha.trim());
+  return /^(?:Statement failed|Dynamic SQL Error|-SQL error)/i.test(linha.trim());
 }
 
 function encontrarCampo(

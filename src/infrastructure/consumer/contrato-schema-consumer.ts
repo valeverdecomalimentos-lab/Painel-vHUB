@@ -1,18 +1,7 @@
 import { lerSaidaIsql, type CampoConsultaConsumer } from './leitor-saida-isql';
-
-export type GrupoConsumer =
-  | 'categorias'
-  | 'contaCorrente'
-  | 'contatos'
-  | 'entregas'
-  | 'formasPagamento'
-  | 'itensPedido'
-  | 'origensPedido'
-  | 'pagamentos'
-  | 'pedidos'
-  | 'produtoDetalhes'
-  | 'produtos'
-  | 'tiposEntrega';
+import { CONSULTAS_GRUPOS_CONSUMER } from './consultas-consumer';
+export type { GrupoConsumer } from './grupo-consumer';
+import type { GrupoConsumer } from './grupo-consumer';
 
 type RequisitoSchema = Readonly<{
   colunas: readonly string[];
@@ -35,28 +24,13 @@ const CAMPOS_INVENTARIO: readonly CampoConsultaConsumer[] = [
   { alias: 'COLUNA', coluna: 'RDB$FIELD_NAME', nome: 'coluna', tipo: 'texto' },
 ];
 
-const REQUISITOS_SCHEMA: readonly RequisitoSchema[] = [
-  { grupo: 'contatos', tabela: 'CONTATOS', colunas: ['CODIGO', 'NOME', 'FONECELULAR'] },
-  { grupo: 'categorias', tabela: 'ETIQUETAS', colunas: ['CODIGO', 'DESCRICAO'] },
-  {
-    grupo: 'produtos',
-    tabela: 'PRODUTOS',
-    colunas: ['CODIGO', 'NOME', 'PRECOVENDA', 'ESTOQUEATUAL'],
-  },
-  { grupo: 'produtoDetalhes', tabela: 'PRODUTODETALHE', colunas: ['CODIGO', 'CODIGOPRODUTO'] },
-  { grupo: 'origensPedido', tabela: 'PEDIDOORIGEM', colunas: ['CODIGO', 'DESCRICAO'] },
-  { grupo: 'pedidos', tabela: 'PEDIDOS', colunas: ['CODIGO', 'DATAFECHAMENTO', 'VALORTOTAL'] },
-  {
-    grupo: 'itensPedido',
-    tabela: 'ITENSPEDIDO',
-    colunas: ['CODIGO', 'CODIGOPEDIDO', 'QUANTIDADE'],
-  },
-  { grupo: 'pagamentos', tabela: 'PAGAMENTOS', colunas: ['CODIGO', 'CODIGOPEDIDO', 'VALOR'] },
-  { grupo: 'formasPagamento', tabela: 'FORMASPAGAMENTO', colunas: ['CODIGO', 'DESCRICAO'] },
-  { grupo: 'contaCorrente', tabela: 'CONTACORRENTE', colunas: ['CODIGO', 'CODIGOCLIENTE'] },
-  { grupo: 'entregas', tabela: 'DELIVERY', colunas: ['CODIGOPEDIDO'] },
-  { grupo: 'tiposEntrega', tabela: 'TIPOENTREGA', colunas: ['CODIGO', 'DESCRICAO'] },
-];
+const REQUISITOS_SCHEMA: readonly RequisitoSchema[] = CONSULTAS_GRUPOS_CONSUMER.map(
+  ({ grupo, consulta }) => ({
+    grupo,
+    tabela: consulta.tabela,
+    colunas: consulta.campos.map((campo) => campo.coluna),
+  }),
+);
 
 export function criarConsultaInventarioSchemaConsumer(): string {
   return [

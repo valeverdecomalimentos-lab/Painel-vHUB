@@ -18,6 +18,16 @@ export {
   validarEntradaCredencialIa,
   validarProvedorIa,
 } from './configuracao-ia';
+export {
+  CONSUMER_CREDENCIAL_OBTER_CHANNEL,
+  CONSUMER_CREDENCIAL_SALVAR_CHANNEL,
+  validarEntradaCredenciaisConsumer,
+} from './configuracao-consumer';
+export type {
+  CredencialFirebird,
+  EntradaCredenciaisConsumer,
+  EstadoConfiguracaoConsumer,
+} from './configuracao-consumer';
 export type {
   EntradaCredencialIa,
   EstadoConfiguracaoIa,
@@ -45,7 +55,12 @@ export {
   CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,
   CONSUMER_VALIDAR_DOWNLOAD_CHANNEL,
   CONSUMER_DIAGNOSTICAR_CHANNEL,
+  CONSUMER_IMPORTAR_SNAPSHOT_CHANNEL,
+  CONSUMER_LISTAR_CLIENTES_CHANNEL,
+  CONSUMER_LISTAR_PRODUTOS_CHANNEL,
+  CONSUMER_OBTER_PERFIL_CLIENTE_CHANNEL,
   validarEnvioTesteWhatsapp,
+  validarIdRegistroConsumer,
   validarLinkDrive,
   WHATSAPP_DESCONECTAR_CHANNEL,
   WHATSAPP_ENVIAR_TESTE_CHANNEL,
@@ -54,14 +69,23 @@ export {
 } from './operacoes-integracoes';
 export type {
   BackupDrive,
+  ClienteConsumer,
+  CompraClienteConsumer,
   ComprovanteEnvioTeste,
   DiagnosticoFirebird,
   EnvioTesteWhatsapp,
   EstadoWhatsapp,
   FalhaOperacao,
+  ItemCompraClienteConsumer,
+  ListaProjetadaConsumer,
+  MovimentacaoContaClienteConsumer,
+  PerfilClienteConsumer,
+  ProdutoConsumer,
+  ReferenciaSnapshotConsumer,
   ResultadoOperacao,
   RestauracaoConsumer,
   SnapshotConsumerDrive,
+  SnapshotConsumerImportado,
   StatusWhatsapp,
   ValidacaoDownloadDrive,
 } from './operacoes-integracoes';

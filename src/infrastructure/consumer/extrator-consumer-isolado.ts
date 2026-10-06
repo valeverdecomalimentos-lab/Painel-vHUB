@@ -21,7 +21,13 @@ export type ExtracaoConsumer = Readonly<{
   schema: readonly TabelaSchemaConsumer[];
 }>;
 type ExecutarIsql = (
-  entrada: Readonly<{ consulta: string; destino: string; isql: string; sinal: AbortSignal }>,
+  entrada: Readonly<{
+    ambiente?: NodeJS.ProcessEnv;
+    consulta: string;
+    destino: string;
+    isql: string;
+    sinal: AbortSignal;
+  }>,
 ) => Promise<string>;
 
 export class FalhaExtracaoConsumer extends Error {
@@ -38,7 +44,12 @@ export class ExtratorConsumerIsolado {
   constructor(private readonly executar: ExecutarIsql = executarIsql) {}
 
   async extrair(
-    entrada: Readonly<{ destino: string; isql: string; sinal: AbortSignal }>,
+    entrada: Readonly<{
+      ambiente?: NodeJS.ProcessEnv;
+      destino: string;
+      isql: string;
+      sinal: AbortSignal;
+    }>,
   ): Promise<ExtracaoConsumer> {
     const inventario = await this.executar({
       ...entrada,
@@ -69,7 +80,13 @@ export class ExtratorConsumerIsolado {
 }
 
 function executarIsql(
-  entrada: Readonly<{ consulta: string; destino: string; isql: string; sinal: AbortSignal }>,
+  entrada: Readonly<{
+    ambiente?: NodeJS.ProcessEnv;
+    consulta: string;
+    destino: string;
+    isql: string;
+    sinal: AbortSignal;
+  }>,
 ): Promise<string> {
   return new Promise((resolver, rejeitar) => {
     if (entrada.sinal.aborted)
@@ -77,6 +94,7 @@ function executarIsql(
         new FalhaExtracaoConsumer('EXTRACAO_CANCELADA', 'A extração Consumer foi cancelada.'),
       );
     const filho = spawn(entrada.isql, ['-q', '-ch', 'UTF8', entrada.destino], {
+      env: entrada.ambiente,
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
