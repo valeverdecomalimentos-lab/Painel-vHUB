@@ -142,17 +142,9 @@ export class PersistenciaAtendimentoSqlite
         ? undefined
         : validarConfiguracaoAtendimento(JSON.parse(linhaAtual.configuracao_json));
     const configuracaoCompleta = validarConfiguracaoAtendimento({
+      ...configuracaoAtual,
+      ...configuracao,
       menu: { ...configuracaoAtual?.menu, ...configuracao.menu },
-      ...(configuracao.duracaoConversaMs !== undefined
-        ? { duracaoConversaMs: configuracao.duracaoConversaMs }
-        : configuracaoAtual?.duracaoConversaMs === undefined
-          ? {}
-          : { duracaoConversaMs: configuracaoAtual.duracaoConversaMs }),
-      ...(configuracao.comandosMenu !== undefined
-        ? { comandosMenu: configuracao.comandosMenu }
-        : configuracaoAtual?.comandosMenu === undefined
-          ? {}
-          : { comandosMenu: configuracaoAtual.comandosMenu }),
     });
     this.banco
       .prepare(

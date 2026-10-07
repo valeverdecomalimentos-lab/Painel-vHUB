@@ -206,8 +206,8 @@ separe a causa e não formate, apague ou reverta alterações de outra pessoa.
 2. extrair de forma tipada os grupos Consumer necessários a cliente, estoque e financeiro;
 3. projetar snapshot local reconciliado sem expor dados de outro telefone;
 4. implementar memória limitada e orçamento antes dos adapters Gemini/OpenAI;
-5. conectar cardápio e catálogo por ferramentas determinísticas;
-6. implementar campanhas separadamente com seleção, teste, confirmação e recuperação.
+5. validar o cardápio com texto e imagem no piloto real e conectar o catálogo Consumer;
+6. implementar campanhas separadamente com seleção, teste, confirmação e recuperação durável.
 
 ## 13. Manutenção deste arquivo
 

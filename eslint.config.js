@@ -63,6 +63,7 @@ export default tseslint.config(
       'release/**',
       'coverage/**',
       'playwright-report/**',
+      'teste/**',
       'botcobrança/**',
       '.knowledge/**',
       'docs/**',

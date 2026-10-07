@@ -5,6 +5,7 @@ const cenario = vi.hoisted(() => ({
   criar: vi.fn<(opcoes: { puppeteer: { signal: AbortSignal } }) => void>(),
   inicializar: vi.fn<() => Promise<void>>(),
   encerrar: vi.fn<() => Promise<void>>(),
+  enviar: vi.fn<() => Promise<{ id: { id: string } }>>(),
   eventos: new Map<string, (...argumentos: unknown[]) => void>(),
 }));
 
@@ -30,9 +31,20 @@ vi.mock('whatsapp-web.js', () => ({
       removeAllListeners(): void {
         cenario.eventos.clear();
       }
+
+      sendMessage(): Promise<{ id: { id: string } }> {
+        return cenario.enviar();
+      }
     },
     LocalAuth: class {
       constructor(readonly opcoes: { clientId: string; dataPath: string }) {}
+    },
+    MessageMedia: class {
+      constructor(
+        readonly mimetype: string,
+        readonly data: string,
+        readonly filename: string,
+      ) {}
     },
   },
 }));
@@ -47,6 +59,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   cenario.inicializar.mockResolvedValue();
   cenario.encerrar.mockResolvedValue();
+  cenario.enviar.mockResolvedValue({ id: { id: 'midia-1' } });
   cenario.eventos.clear();
 });
 
@@ -95,6 +108,24 @@ describe('ciclo de vida do cliente WhatsApp real', () => {
         tipo: 'chat',
       },
     ]);
+  });
+
+  it('repete a mídia como documento apenas na falha conhecida da biblioteca', async () => {
+    cenario.enviar
+      .mockRejectedValueOnce(new Error('Data passed to getter must include an id property'))
+      .mockResolvedValueOnce({ id: { id: 'documento-1' } });
+    const cliente = criarClienteReal(CONFIGURACAO);
+
+    await expect(
+      cliente.enviarMidia(
+        '5531999999999@c.us',
+        { dadosBase64: 'AA==', mime: 'image/png', nomeArquivo: 'cardapio.png' },
+        'Cardápio',
+        { linkPreview: false, sendSeen: false },
+      ),
+    ).resolves.toBe('documento-1');
+
+    expect(cenario.enviar).toHaveBeenCalledTimes(2);
   });
 
   it('cancela o lançamento pendente quando destroy termina antes de initialize', async () => {

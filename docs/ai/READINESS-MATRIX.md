@@ -31,16 +31,16 @@
 
 ## Paridade operacional com o legado
 
-| Área             | Situação no vHUB                                                  | Falta para substituir o legado                                               |
-| ---------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| WhatsApp Web     | QR, sessão, envio manual e entrada ligada a outbox unitária       | piloto do menu, reset, restauração e mídia automática                        |
-| Consumer         | seleção, cópia Drive e restauração isolada com hash e recuperação | extração dos 12 grupos, projeção e agenda                                    |
-| Campanhas        | regras do wizard caracterizadas                                   | seleção individual, teste, confirmação, fila durável e envio real            |
-| Cobrança         | regra assistida definida                                          | alertas financeiros reais e envio cordial somente por confirmação individual |
-| Atendimento e IA | menu textual real, preferências, handoff e credenciais locais     | Consumer, memória limitada e provedores de IA                                |
-| Dashboard        | shell navegável                                                   | indicadores reais e frescor dos dados Consumer                               |
-| Distribuição     | executável e instalador locais gerados                            | assinatura, instalação e recuperação ensaiadas                               |
-| Dependências     | lockfile reproduzível e SBOM disponível                           | eliminar os 9 alertas altos encontrados por `npm audit` em 2026-10-04        |
+| Área             | Situação no vHUB                                                 | Falta para substituir o legado                                               |
+| ---------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| WhatsApp Web     | QR, sessão, entrada, outbox unitária e cardápio com texto/imagem | piloto do menu com mídia, reset e restauração                                |
+| Consumer         | cópia Drive, restauração isolada, extração e projeção local      | reconciliação com snapshot real e agenda                                     |
+| Campanhas        | regras do wizard caracterizadas                                  | seleção individual, teste, confirmação, fila durável e envio real            |
+| Cobrança         | regra assistida definida                                         | alertas financeiros reais e envio cordial somente por confirmação individual |
+| Atendimento e IA | menu textual real, preferências, handoff e credenciais locais    | Consumer, memória limitada e provedores de IA                                |
+| Dashboard        | shell navegável                                                  | indicadores reais e frescor dos dados Consumer                               |
+| Distribuição     | executável e instalador locais gerados                           | assinatura, instalação e recuperação ensaiadas                               |
+| Dependências     | runtime sem alerta conhecido em `npm audit --omit=dev`           | atualizar tooling com 6 alertas altos e 2 críticos sem quebra                |
 
 Esta matriz não equivale a uma porcentagem de prontidão. A substituição exige evidência funcional e
 comparação de resultados com o legado para cada área, além dos testes automatizados.
@@ -51,14 +51,14 @@ O projeto **não está 100% pronto para produção nem substitui integralmente o
 amostra operacional que permita garantir uma porcentagem de confiabilidade. Taxa de aprovação dos
 testes automatizados não é taxa de prontidão do produto.
 
-A auditoria de 2026-10-04 encontrou 9 alertas altos, incluindo Electron e dependências transitivas
-de tooling/cache. A correção não foi aplicada automaticamente porque envolve atualização de runtime
-e possíveis mudanças incompatíveis; o instalador não deve ser tratado como release produtiva antes
-de uma rodada dedicada de atualização, regressão e nova auditoria sem alertas altos.
+A auditoria de 2026-10-07 não encontrou vulnerabilidade nas dependências de produção. O tooling de
+desenvolvimento ainda possui 6 alertas altos e 2 críticos; a correção indicada pelo npm exige versões
+principais incompatíveis de Vitest e plugins de lint. O instalador não deve ser tratado como release
+produtiva antes da atualização dedicada, regressão e nova auditoria completa sem alertas altos.
 
 O [piloto de dois celulares](../operations/piloto-whatsapp-dois-celulares.md) já observou pareamento
 e entrega manual unitária entre contas próprias. A entrada transacional e o executor unitário de
-resposta textual estão implementados, mas o menu ainda precisa ser observado no piloto real. Reset,
+resposta textual e o cardápio com mídia estão implementados, mas precisam ser observados no piloto real. Reset,
 restauração de sessão, importação Consumer, IA, campanhas e recuperação completa permanecem pendentes.
 
 A tela de atendimento possui ação explícita **Gerar QR Code e conectar**, sem campo de identificador
@@ -92,19 +92,18 @@ O domínio puro e os contratos estão autorizados. Conectar dados, contas ou env
 ## Limite da validação real
 
 O incremento O-13K aceita mensagem iniciada por contato individual e pode responder o menu textual
-pela outbox local, sem retry automático. Ele não habilita campanha, cobrança, retenção, consulta
-financeira real, IA ou mídia automática. Na fonte Consumer, permite consultar metadados de pasta pública
-configurada, descobrir `gbak`/`isql`, validar download temporário e preparar uma cópia bruta local
-por ação explícita; não abre, restaura ou importa tabelas do backup e não acessa a base Firebird de
-produção.
+pela outbox local, sem retry automático. O cardápio aceita texto e imagem controlada. Ele não habilita
+campanha, cobrança, retenção, consulta financeira real ou IA. Na fonte Consumer, consulta a pasta
+pública configurada, prepara o snapshot, restaura uma cópia isolada e projeta os grupos contratados
+em SQLite; não acessa a base Firebird de produção.
 
 A validação de download é efêmera: mede bytes e SHA-256 em arquivo temporário e o remove antes de
 retornar. A preparação de snapshot é uma ação distinta, que guarda a cópia bruta validada no perfil
-local da loja com o último arquivo e, por até sete dias, o anterior. Nenhuma dessas ações importa
-dados nem fornece leitura de tabelas.
+local da loja com o último arquivo e, por até sete dias, o anterior. A projeção ainda exige
+reconciliação de contagens e resultados contra um snapshot Consumer real autorizado.
 
 ## Retomada recomendada
 
-Validar o menu real no piloto e extrair do snapshot Consumer os grupos mínimos de cliente, telefone,
-produto, estoque, saldo e compras. Memória limitada/limites de IA e recuperação antecedem os providers;
+Validar menu e cardápio com mídia no piloto e reconciliar os grupos Consumer projetados. Memória
+limitada, limites de IA e recuperação antecedem os providers;
 campanhas continuam separadas e bloqueadas até sua fila, seleção e confirmação estarem implementadas.

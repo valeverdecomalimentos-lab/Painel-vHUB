@@ -1,4 +1,6 @@
-import { resolve } from 'node:path';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AdapterWhatsappWeb,
@@ -11,6 +13,7 @@ import type { MensagemRecebidaClienteWhatsapp } from './cliente-whatsapp-control
 class ClienteWhatsappFake implements ClienteWhatsappWeb {
   readonly encerrar = vi.fn(() => Promise.resolve());
   readonly enviarTexto = vi.fn(() => Promise.resolve<string | undefined>('mensagem-externa'));
+  readonly enviarMidia = vi.fn(() => Promise.resolve<string | undefined>('midia-externa'));
   readonly inicializar = vi.fn(() => Promise.resolve());
   readonly removerOuvintes = vi.fn();
   readonly resolverNumeroRegistrado = vi.fn(() =>
@@ -90,6 +93,7 @@ function criarCenario(opcoes?: {
   cliente?: ClienteWhatsappFake;
   gerarQrDataUrl?: (qr: string) => Promise<string>;
   resolverExecutavelNavegador?: () => Promise<string>;
+  diretorioMidias?: string;
 }) {
   let agora = 1_000;
   const cliente = opcoes?.cliente ?? new ClienteWhatsappFake();
@@ -106,6 +110,7 @@ function criarCenario(opcoes?: {
   const adapter = new AdapterWhatsappWeb(
     {
       identificadorSessao: 'operacao-ativa',
+      ...(opcoes?.diretorioMidias === undefined ? {} : { diretorioMidias: opcoes.diretorioMidias }),
       diretorioSessoes: 'C:/Dados/vhub/whatsapp',
       tempoLimiteInicializacaoMs: 10_000,
       tempoLimiteEnvioMs: 5_000,
@@ -384,6 +389,59 @@ describe('AdapterWhatsappWeb', () => {
       aceitoEmMs: 1_500,
       identificadorExterno: 'mensagem-externa',
     });
+  });
+
+  it('envia imagem controlada com o texto do cardápio como legenda', async () => {
+    const diretorioMidias = await mkdtemp(join(tmpdir(), 'vhub-cardapio-'));
+    const arquivoId = '123e4567-e89b-12d3-a456-426614174000.png';
+    await writeFile(join(diretorioMidias, arquivoId), Buffer.from('imagem'));
+    try {
+      const { adapter, cliente } = criarCenario({ diretorioMidias });
+      await deixarPronto(adapter, cliente);
+
+      await adapter.enviarMensagemAtendimento({
+        versao: 1,
+        idempotencia: 'cardapio-1',
+        lojaId: 'loja-a',
+        contatoId: '31999999999',
+        correlacaoOrigem: 'entrada-1',
+        finalidade: 'atendimento_solicitado',
+        criadaEmMs: 1_000,
+        conteudo: { tipo: 'imagem', arquivoId, legenda: 'Cardápio de hoje' },
+      });
+
+      expect(cliente.enviarMidia).toHaveBeenCalledWith(
+        '5531999999999@c.us',
+        {
+          dadosBase64: Buffer.from('imagem').toString('base64'),
+          mime: 'image/png',
+          nomeArquivo: arquivoId,
+        },
+        'Cardápio de hoje',
+        { linkPreview: false, sendSeen: false },
+      );
+    } finally {
+      await rm(diretorioMidias, { recursive: true, force: true });
+    }
+  });
+
+  it('bloqueia identificador de mídia fora do repositório controlado', async () => {
+    const { adapter, cliente } = criarCenario({ diretorioMidias: 'C:/Dados/vhub/cardapio' });
+    await deixarPronto(adapter, cliente);
+
+    await expect(
+      adapter.enviarMensagemAtendimento({
+        versao: 1,
+        idempotencia: 'cardapio-2',
+        lojaId: 'loja-a',
+        contatoId: '31999999999',
+        correlacaoOrigem: 'entrada-2',
+        finalidade: 'atendimento_solicitado',
+        criadaEmMs: 1_000,
+        conteudo: { tipo: 'imagem', arquivoId: '../segredo.png' },
+      }),
+    ).rejects.toMatchObject({ codigo: 'MIDIA_INVALIDA' });
+    expect(cliente.enviarMidia).not.toHaveBeenCalled();
   });
 
   it('não envia quando o telefone não está registrado', async () => {

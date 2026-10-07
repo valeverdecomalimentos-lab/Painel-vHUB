@@ -4,11 +4,14 @@ export type { ApplicationInfo } from './application-info';
 export {
   ATENDIMENTO_CONFIGURACAO_OBTER_CHANNEL,
   ATENDIMENTO_CONFIGURACAO_SALVAR_CHANNEL,
+  ATENDIMENTO_CARDAPIO_IMPORTAR_IMAGEM_CHANNEL,
   validarEntradaConfiguracaoAtendimento,
 } from './configuracao-atendimento';
 export type {
   EntradaConfiguracaoAtendimento,
   EstadoConfiguracaoAtendimento,
+  ImagemCardapio,
+  ImagemCardapioImportada,
 } from './configuracao-atendimento';
 export {
   IA_REMOVER_CREDENCIAL_CHANNEL,

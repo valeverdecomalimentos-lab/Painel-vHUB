@@ -4,6 +4,7 @@ import type { PainelApi } from '@contracts/painel-api';
 import {
   ATENDIMENTO_CONFIGURACAO_OBTER_CHANNEL,
   ATENDIMENTO_CONFIGURACAO_SALVAR_CHANNEL,
+  ATENDIMENTO_CARDAPIO_IMPORTAR_IMAGEM_CHANNEL,
   validarEntradaConfiguracaoAtendimento,
   validarResultadoConfiguracaoAtendimento,
 } from '@contracts/configuracao-atendimento';
@@ -76,6 +77,10 @@ const api: PainelApi = {
         ),
       );
     },
+    importarImagemCardapio: async () =>
+      ipcRenderer.invoke(ATENDIMENTO_CARDAPIO_IMPORTAR_IMAGEM_CHANNEL) as ReturnType<
+        PainelApi['atendimento']['importarImagemCardapio']
+      >,
   },
   configuracaoIa: {
     status: async () =>

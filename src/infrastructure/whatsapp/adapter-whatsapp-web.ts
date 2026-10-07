@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- sessão e eventos do mesmo adapter permanecem coesos */
 import { resolve } from 'node:path';
 import type { MensagemSaidaAtendimento } from '@contracts/index';
 import {
@@ -16,6 +17,7 @@ import {
   type MensagemWhatsappRecebida,
 } from './mensagem-recebida-whatsapp';
 import { limitarTempo } from './tempo-limite-whatsapp';
+import { carregarMidiaCardapio, enviarMidiaWhatsapp } from './envio-midia-whatsapp';
 import type {
   CodigoFalhaWhatsappWeb,
   ComprovanteEnvioManualWhatsapp,
@@ -73,6 +75,7 @@ export class AdapterWhatsappWeb {
   private readonly clientId: string;
   private readonly dependencias: DependenciasAdapterWhatsappWeb;
   private readonly diretorioSessoes: string;
+  private readonly diretorioMidias: string | undefined;
   private readonly observadores = new Set<(status: StatusWhatsappWeb) => void>();
   private readonly observadoresMensagem = new Set<(mensagem: MensagemWhatsappRecebida) => void>();
   private readonly tempoLimiteInicializacaoMs: number;
@@ -97,6 +100,9 @@ export class AdapterWhatsappWeb {
   ) {
     this.clientId = `vhub-${validarIdentificadorSessao(configuracao.identificadorSessao)}`;
     this.diretorioSessoes = resolve(configuracao.diretorioSessoes);
+    this.diretorioMidias = configuracao.diretorioMidias
+      ? resolve(configuracao.diretorioMidias)
+      : undefined;
     this.tempoLimiteInicializacaoMs =
       configuracao.tempoLimiteInicializacaoMs ?? LIMITE_INICIALIZACAO_MS;
     this.tempoLimiteEnvioMs = configuracao.tempoLimiteEnvioMs ?? LIMITE_ENVIO_MS;
@@ -185,19 +191,59 @@ export class AdapterWhatsappWeb {
     }
   }
 
-  enviarMensagemAtendimento(
+  async enviarMensagemAtendimento(
     mensagem: MensagemSaidaAtendimento,
   ): Promise<ComprovanteEnvioManualWhatsapp> {
-    if (mensagem.conteudo.tipo !== 'texto') {
-      throw new FalhaWhatsappWeb(
-        'MENSAGEM_INVALIDA',
-        'O envio automático de mídia ainda não está habilitado.',
-      );
+    if (mensagem.conteudo.tipo === 'texto') {
+      return this.enviarMensagemManual({
+        telefone: mensagem.contatoId,
+        mensagem: mensagem.conteudo.texto,
+      });
     }
-    return this.enviarMensagemManual({
-      telefone: mensagem.contatoId,
-      mensagem: mensagem.conteudo.texto,
+    if (!this.cliente || this.estado !== 'pronto') {
+      throw new FalhaWhatsappWeb('CANAL_INDISPONIVEL', 'O WhatsApp ainda não está pronto.');
+    }
+    if (this.envioEmAndamento) {
+      throw new FalhaWhatsappWeb('ENVIO_EM_ANDAMENTO', 'Já existe um envio em andamento.');
+    }
+    const telefone = normalizarTelefone(mensagem.contatoId);
+    if (!telefone) throw new FalhaWhatsappWeb('TELEFONE_INVALIDO', 'Telefone inválido.');
+    const midia = await carregarMidiaCardapio(
+      this.diretorioMidias,
+      mensagem.conteudo.arquivoId,
+    ).catch(() => {
+      throw new FalhaWhatsappWeb('MIDIA_INVALIDA', 'A imagem do cardápio não está disponível.');
     });
+    this.envioEmAndamento = true;
+    const cliente = this.cliente;
+    const geracao = this.geracao;
+    try {
+      const destinatario = await this.resolverDestinatario(cliente, telefone);
+      const identificadorExterno = await enviarMidiaWhatsapp({
+        cliente,
+        destinatario,
+        legenda: mensagem.conteudo.legenda ?? '',
+        limiteMs: this.tempoLimiteEnvioMs,
+        midia,
+      }).catch(() => {
+        this.falharSessao(
+          cliente,
+          geracao,
+          'O resultado do envio é indeterminado; reconecte antes de continuar.',
+        );
+        throw new FalhaWhatsappWeb(
+          'RESULTADO_INDETERMINADO',
+          'O resultado do envio é indeterminado; não tente novamente automaticamente.',
+        );
+      });
+      return {
+        resultado: 'aceito_pelo_adapter',
+        aceitoEmMs: this.dependencias.agora(),
+        ...(identificadorExterno ? { identificadorExterno } : {}),
+      };
+    } finally {
+      this.envioEmAndamento = false;
+    }
   }
 
   async encerrar(): Promise<void> {

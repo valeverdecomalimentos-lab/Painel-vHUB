@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 import whatsappWeb from 'whatsapp-web.js';
 import type { ClienteWhatsappWeb } from './cliente-whatsapp-controlado';
 
-const { Client, LocalAuth } = whatsappWeb;
+const { Client, LocalAuth, MessageMedia } = whatsappWeb;
 const LIMITE_ENCERRAMENTO_MS = 10_000;
 
 function candidatosNavegador(): readonly (string | undefined)[] {
@@ -60,7 +60,7 @@ type ClienteNativoWhatsapp = Readonly<{
   removeAllListeners(): void;
   sendMessage(
     identificador: string,
-    mensagem: string,
+    mensagem: string | InstanceType<typeof MessageMedia>,
     opcoes: Readonly<Record<string, unknown>>,
   ): Promise<Readonly<{ id: Readonly<{ id: string }> }>>;
 }>;
@@ -108,6 +108,8 @@ function criarClienteControlado(
       const enviada = await cliente.sendMessage(identificador, mensagem, opcoes);
       return enviada.id.id || undefined;
     },
+    enviarMidia: (identificador, midia, legenda, opcoes) =>
+      enviarMidiaCliente({ cliente, identificador, legenda, midia, opcoes }),
     removerOuvintes: () => {
       cliente.removeAllListeners();
     },
@@ -120,6 +122,32 @@ function criarClienteControlado(
       }
     },
   };
+}
+
+async function enviarMidiaCliente(entrada: {
+  cliente: ClienteNativoWhatsapp;
+  identificador: string;
+  legenda: string;
+  midia: Parameters<ClienteWhatsappWeb['enviarMidia']>[1];
+  opcoes: Parameters<ClienteWhatsappWeb['enviarMidia']>[3];
+}): Promise<string | undefined> {
+  const { cliente, identificador, legenda, midia, opcoes } = entrada;
+  const conteudo = new MessageMedia(midia.mime, midia.dadosBase64, midia.nomeArquivo);
+  try {
+    const enviada = await cliente.sendMessage(identificador, conteudo, {
+      ...opcoes,
+      caption: legenda,
+    });
+    return enviada.id.id || undefined;
+  } catch (erro) {
+    if (!/Data passed to getter must include an id property/i.test(String(erro))) throw erro;
+    const enviada = await cliente.sendMessage(identificador, conteudo, {
+      ...opcoes,
+      caption: legenda,
+      sendMediaAsDocument: true,
+    });
+    return enviada.id.id || undefined;
+  }
 }
 
 function observarMensagensRecebidas(

@@ -117,6 +117,33 @@ describe('receber mensagem de atendimento', () => {
     expect(persistencia.mensagens).toHaveLength(1);
   });
 
+  it('enfileira a imagem do cardápio com o texto configurado como legenda', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.configuracao = {
+      cardapioImagem: {
+        arquivoId: '123e4567-e89b-12d3-a456-426614174000.png',
+        nomeArquivo: 'cardapio.png',
+      },
+      cardapioTexto: 'Pratos do dia',
+      menu: { nomeLoja: 'Loja de teste' },
+    };
+    persistencia.conversas.set('loja-teste:contato-teste', {
+      estado: 'menu_apresentado',
+      ultimaInteracaoEmMs: 1_000,
+    });
+
+    const resultado = await criarRecebedorMensagemAtendimento(persistencia).executar(
+      evento({ conteudo: { tipo: 'texto', texto: '1' } }),
+    );
+
+    expect(resultado).toEqual({ ok: true, value: 'encaminhado_para_intencao' });
+    expect(persistencia.mensagens[0]?.conteudo).toEqual({
+      tipo: 'imagem',
+      arquivoId: '123e4567-e89b-12d3-a456-426614174000.png',
+      legenda: 'Pratos do dia',
+    });
+  });
+
   it('registra opt-out e cria somente a confirmação da preferência', async () => {
     const persistencia = new PersistenciaAtendimentoTeste();
     const recebedor = criarRecebedorMensagemAtendimento(persistencia);

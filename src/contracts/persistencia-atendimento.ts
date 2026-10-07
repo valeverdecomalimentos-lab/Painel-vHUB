@@ -5,8 +5,11 @@ import type {
 } from '@domains/index';
 import type { Result } from '@shared/result';
 import type { EventoMensagemRecebida, MensagemSaidaAtendimento } from './canal-mensageria';
+import type { ImagemCardapio } from './configuracao-atendimento';
 
 export type ConfiguracaoAtendimentoLoja = Readonly<{
+  cardapioTexto?: string;
+  cardapioImagem?: ImagemCardapio | null;
   menu: ConfiguracaoMenuAtendimento;
   duracaoConversaMs?: number;
   comandosMenu?: readonly string[];

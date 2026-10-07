@@ -28,11 +28,18 @@ export type ResultadoCampanha =
     }>;
 
 const DURACAO_AUTORIZACAO_TESTE_MS = 60 * 60 * 1_000;
+const INTERVALO_CAMPANHA_MINIMO_MS = 100;
+const INTERVALO_CAMPANHA_MAXIMO_MS = 120_000;
 
 export function criarCampanhaOperacional(
   entrada: Readonly<{ id: string; intervaloMs: number }>,
 ): CampanhaOperacional {
-  if (!entrada.id.trim() || !Number.isSafeInteger(entrada.intervaloMs) || entrada.intervaloMs < 0) {
+  if (
+    !entrada.id.trim() ||
+    !Number.isSafeInteger(entrada.intervaloMs) ||
+    entrada.intervaloMs < INTERVALO_CAMPANHA_MINIMO_MS ||
+    entrada.intervaloMs > INTERVALO_CAMPANHA_MAXIMO_MS
+  ) {
     throw new Error('Campanha operacional inválida.');
   }
   return Object.freeze({

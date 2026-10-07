@@ -1,4 +1,5 @@
 export type OpcoesEnvioSeguro = Readonly<{ linkPreview: false; sendSeen: false }>;
+export type MidiaWhatsapp = Readonly<{ dadosBase64: string; mime: string; nomeArquivo: string }>;
 
 export type MensagemRecebidaClienteWhatsapp = Readonly<{
   corpo: string;
@@ -22,6 +23,12 @@ export interface ClienteWhatsappWeb {
   enviarTexto(
     identificador: string,
     mensagem: string,
+    opcoes: OpcoesEnvioSeguro,
+  ): Promise<string | undefined>;
+  enviarMidia(
+    identificador: string,
+    midia: MidiaWhatsapp,
+    legenda: string,
     opcoes: OpcoesEnvioSeguro,
   ): Promise<string | undefined>;
   removerOuvintes(): void;

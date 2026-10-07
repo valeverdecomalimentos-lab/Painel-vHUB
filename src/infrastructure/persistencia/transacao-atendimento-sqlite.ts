@@ -18,7 +18,13 @@ import {
   type EstadoConversaAtendimento,
 } from '@domains/index';
 
-const CHAVES_CONFIGURACAO = new Set(['menu', 'duracaoConversaMs', 'comandosMenu']);
+const CHAVES_CONFIGURACAO = new Set([
+  'cardapioImagem',
+  'cardapioTexto',
+  'menu',
+  'duracaoConversaMs',
+  'comandosMenu',
+]);
 const CHAVES_MENU = new Set(['nomeLoja', 'saudacao', 'rotulos']);
 const CHAVES_ROTULOS = new Set<CodigoOpcaoMenu>([
   'cardapio',
@@ -162,24 +168,49 @@ export function validarConfiguracaoAtendimento(valor: unknown): ConfiguracaoAten
     throw new Error('Configuração de atendimento local inválida.');
   }
   const menu = validarMenu(valor['menu']);
+  const cardapioTexto = valor['cardapioTexto'];
+  validarCardapioTexto(cardapioTexto);
+  const cardapioImagem = validarImagemCardapio(valor['cardapioImagem']);
   const duracaoConversaMs = valor['duracaoConversaMs'];
-  if (
-    duracaoConversaMs !== undefined &&
-    (typeof duracaoConversaMs !== 'number' ||
-      !Number.isSafeInteger(duracaoConversaMs) ||
-      duracaoConversaMs <= 0)
-  ) {
-    throw new Error('Configuração de atendimento local inválida.');
-  }
+  validarDuracaoConversa(duracaoConversaMs);
   const comandosMenu = valor['comandosMenu'];
   if (comandosMenu !== undefined && !validarComandosMenu(comandosMenu)) {
     throw new Error('Configuração de atendimento local inválida.');
   }
   return {
+    ...(cardapioTexto === undefined ? {} : { cardapioTexto: cardapioTexto.trim() }),
+    ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
     menu,
     ...(duracaoConversaMs === undefined ? {} : { duracaoConversaMs }),
     ...(comandosMenu === undefined ? {} : { comandosMenu: [...comandosMenu] }),
   };
+}
+
+function validarDuracaoConversa(valor: unknown): asserts valor is number | undefined {
+  if (valor === undefined) return;
+  if (typeof valor !== 'number' || !Number.isSafeInteger(valor) || valor <= 0) {
+    throw new Error('Configuração de atendimento local inválida.');
+  }
+}
+
+function validarImagemCardapio(valor: unknown): ConfiguracaoAtendimentoLoja['cardapioImagem'] {
+  if (valor === undefined || valor === null) return valor;
+  if (!ehRegistro(valor) || !possuiSomenteChaves(valor, new Set(['arquivoId', 'nomeArquivo']))) {
+    throw new Error('Imagem do cardápio local inválida.');
+  }
+  const arquivoId = valor['arquivoId'];
+  const nomeArquivo = valor['nomeArquivo'];
+  if (
+    typeof arquivoId !== 'string' ||
+    !/^[a-f\d-]{36}\.(?:jpe?g|png|webp)$/.test(arquivoId) ||
+    typeof nomeArquivo !== 'string' ||
+    nomeArquivo.length === 0 ||
+    nomeArquivo.length > 180 ||
+    /[\\/\r\n]/.test(nomeArquivo)
+  ) {
+    throw new Error('Imagem do cardápio local inválida.');
+  }
+  return { arquivoId, nomeArquivo };
 }
 
 export function validarMensagemSaida(valor: string): MensagemSaidaAtendimento {
@@ -220,6 +251,11 @@ function validarRotulos(valor: unknown): valor is Partial<Record<CodigoOpcaoMenu
       typeof rotulo === 'string' &&
       rotulo.trim().length > 0,
   );
+}
+
+function validarCardapioTexto(valor: unknown): asserts valor is string | undefined {
+  if (valor !== undefined && (typeof valor !== 'string' || valor.trim().length > 2_000))
+    throw new Error('Configuração de atendimento local inválida.');
 }
 
 function validarComandosMenu(valor: unknown): valor is string[] {

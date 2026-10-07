@@ -18,6 +18,17 @@ const teste = {
 };
 
 describe('campanha operacional', () => {
+  it.each([100, 120_000])('aceita intervalo operacional limite de %i ms', (intervaloMs) => {
+    expect(criarCampanhaOperacional({ id: 'campanha-1', intervaloMs }).intervaloMs).toBe(
+      intervaloMs,
+    );
+  });
+
+  it.each([99, 120_001, 100.5])('recusa intervalo fora da faixa: %i ms', (intervaloMs) => {
+    expect(() => criarCampanhaOperacional({ id: 'campanha-1', intervaloMs })).toThrow(
+      'Campanha operacional inválida.',
+    );
+  });
   it('exige seleção, teste vigente e consome a autorização ao iniciar', () => {
     const rascunho = criarCampanhaOperacional({ id: 'campanha-1', intervaloMs: 1_000 });
     const selecionada = selecionarDestinatarios(rascunho, [

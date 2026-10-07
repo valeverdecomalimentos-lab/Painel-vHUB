@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { ImagemCardapioImportada } from '@contracts/configuracao-atendimento';
 
 type ConfiguracaoAtendimentoProps = Readonly<{
   erroCarregamento?: string | null;
@@ -6,6 +7,8 @@ type ConfiguracaoAtendimentoProps = Readonly<{
   onChangeNomeLoja: (nome: string) => void;
 }>;
 
+// Estado de identidade e cardápio pertence à mesma configuração persistida.
+// eslint-disable-next-line max-lines-per-function
 export function ConfiguracaoAtendimento({
   erroCarregamento = null,
   nomeLoja,
@@ -38,6 +41,55 @@ export function ConfiguracaoAtendimento({
         }}
         value={nomeLoja}
       />
+      <label className="mt-4 block text-sm font-medium" htmlFor="cardapio-texto">
+        Cardápio do dia
+      </label>
+      <textarea
+        className="mt-2 min-h-32 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+        id="cardapio-texto"
+        maxLength={1_024}
+        onChange={(evento) => {
+          operacao.setCardapioTexto(evento.target.value);
+        }}
+        placeholder="Ex.: Café da manhã: pão de queijo, café e suco."
+        value={operacao.cardapioTexto}
+      />
+      <p className="mt-2 text-xs text-muted-foreground">
+        Enviado com a imagem como legenda quando o cliente escolher a opção 1 do menu.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          className="rounded-md border border-input px-3 py-2 text-sm disabled:opacity-50"
+          disabled={operacao.ocupado}
+          onClick={() => {
+            void operacao.importarImagem();
+          }}
+          type="button"
+        >
+          Importar imagem
+        </button>
+        {operacao.imagem === null ? null : (
+          <>
+            <span className="text-sm text-muted-foreground">{operacao.imagem.nomeArquivo}</span>
+            <button
+              className="text-sm text-destructive"
+              onClick={() => {
+                operacao.removerImagem();
+              }}
+              type="button"
+            >
+              Remover
+            </button>
+          </>
+        )}
+      </div>
+      {!operacao.imagem?.previewDataUrl ? null : (
+        <img
+          alt="Prévia do cardápio"
+          className="mt-3 max-h-72 rounded-md border border-border object-contain"
+          src={operacao.imagem.previewDataUrl}
+        />
+      )}
       <button
         className="mt-4 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
         disabled={operacao.ocupado || nomeLoja.trim().length === 0}
@@ -60,12 +112,34 @@ export function ConfiguracaoAtendimento({
 function useConfiguracaoAtendimento(nomeLoja: string) {
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const [cardapioTexto, setCardapioTexto] = useState('');
+  const imagemCardapio = useImagemCardapio(setMensagem, setOcupado);
+
+  useEffect(() => {
+    void window.painel.atendimento.configuracao().then((resultado) => {
+      if (resultado.ok) {
+        setCardapioTexto(resultado.valor.cardapioTexto ?? '');
+        const atual = resultado.valor.cardapioImagem;
+        if (atual) imagemCardapio.definir({ ...atual, previewDataUrl: '' });
+      }
+    });
+  }, []);
 
   async function salvar(): Promise<void> {
     setOcupado(true);
     setMensagem(null);
     try {
-      const resultado = await window.painel.atendimento.salvarConfiguracao({ nomeLoja });
+      const resultado = await window.painel.atendimento.salvarConfiguracao({
+        cardapioImagem:
+          imagemCardapio.imagem === null
+            ? null
+            : {
+                arquivoId: imagemCardapio.imagem.arquivoId,
+                nomeArquivo: imagemCardapio.imagem.nomeArquivo,
+              },
+        cardapioTexto,
+        nomeLoja,
+      });
       setMensagem(
         resultado.ok
           ? 'Atendimento automático configurado para esta loja.'
@@ -78,5 +152,39 @@ function useConfiguracaoAtendimento(nomeLoja: string) {
     }
   }
 
-  return { mensagem, ocupado, salvar };
+  return {
+    cardapioTexto,
+    imagem: imagemCardapio.imagem,
+    importarImagem: imagemCardapio.importar,
+    mensagem,
+    ocupado,
+    removerImagem: imagemCardapio.remover,
+    salvar,
+    setCardapioTexto,
+  };
+}
+
+function useImagemCardapio(
+  setMensagem: (mensagem: string | null) => void,
+  setOcupado: (ocupado: boolean) => void,
+) {
+  const [imagem, definir] = useState<ImagemCardapioImportada | null>(null);
+  async function importar(): Promise<void> {
+    setOcupado(true);
+    setMensagem(null);
+    try {
+      const resultado = await window.painel.atendimento.importarImagemCardapio();
+      if (!resultado.ok) setMensagem(resultado.erro.mensagem);
+      else if (resultado.valor !== null) definir(resultado.valor);
+    } catch {
+      setMensagem('Não foi possível importar a imagem do cardápio.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const remover = (): void => {
+    definir(null);
+  };
+  return { definir, imagem, importar, remover };
 }

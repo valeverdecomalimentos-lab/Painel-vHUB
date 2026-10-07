@@ -33,6 +33,38 @@ describe('VisaoConsumerProjetada', () => {
       projecao.fechar();
     }
   });
+
+  it('oculta clientes excluídos e produtos técnicos do catálogo operacional', async () => {
+    const projecao = await criarProjecao();
+    try {
+      const entrada = criarEntrada();
+      await projecao.importar({
+        ...entrada,
+        extracao: {
+          ...entrada.extracao,
+          grupos: {
+            ...entrada.extracao.grupos,
+            contatos: [...(entrada.extracao.grupos.contatos ?? []), { id: 8, nome: 'EXCLUIDO' }],
+            produtos: [
+              ...(entrada.extracao.grupos.produtos ?? []),
+              { id: 12, nome: 'TRX', precoVenda: 1 },
+              { id: 13, nome: 'Moeda', precoVenda: 1 },
+            ],
+          },
+        },
+      });
+      const visao = new VisaoConsumerProjetada(projecao);
+
+      await expect(visao.listarClientes('loja-a')).resolves.toMatchObject({
+        registros: [{ id: 7, nome: 'Cliente sintético' }],
+      });
+      await expect(visao.listarProdutos('loja-a')).resolves.toMatchObject({
+        registros: [{ id: 11, nome: 'Banana' }],
+      });
+    } finally {
+      projecao.fechar();
+    }
+  });
 });
 
 async function criarProjecao(): Promise<ProjecaoConsumerSqlite> {

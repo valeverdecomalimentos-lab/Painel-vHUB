@@ -31,11 +31,13 @@ export type CodigoFalhaWhatsappWeb =
   | 'FALHA_INICIALIZACAO'
   | 'FALHA_VALIDACAO_DESTINATARIO'
   | 'MENSAGEM_INVALIDA'
+  | 'MIDIA_INVALIDA'
   | 'NUMERO_SEM_WHATSAPP'
   | 'RESULTADO_INDETERMINADO'
   | 'TELEFONE_INVALIDO';
 
 export type ConfiguracaoAdapterWhatsappWeb = Readonly<{
+  diretorioMidias?: string;
   identificadorSessao: string;
   diretorioSessoes: string;
   tempoLimiteInicializacaoMs?: number;

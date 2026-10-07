@@ -132,6 +132,9 @@ async function executarDecisao(
   if (resolverOpcaoMenu(entrada.mensagem) === 'duvidas_atendente') {
     return enfileirarHandoff(transacao, evento);
   }
+  if (resolverOpcaoMenu(entrada.mensagem) === 'cardapio') {
+    return enfileirarCardapio(transacao, evento, configuracao);
+  }
   const decisao = decidirEntradaAtendimento(entrada);
   if (decisao === 'ignorar_automacao') {
     return concluirIgnorado(transacao, evento, 'ignorado_automacao');
@@ -163,6 +166,39 @@ async function executarDecisao(
   }
 
   return enfileirarMenu(transacao, evento, configuracao);
+}
+
+async function enfileirarCardapio(
+  transacao: TransacaoAtendimento,
+  evento: EventoMensagemRecebida,
+  configuracao: ConfiguracaoAtendimentoLoja,
+): Promise<ResultadoRecepcaoAtendimento> {
+  const texto = configuracao.cardapioTexto;
+  const textoFinal =
+    texto === undefined || texto === '' ? 'O cardápio de hoje ainda não foi publicado.' : texto;
+  await transacao.enfileirarMensagem({
+    versao: 1,
+    idempotencia: `${evento.lojaId}:${evento.correlacao}:cardapio`,
+    lojaId: evento.lojaId,
+    contatoId: evento.contatoId,
+    correlacaoOrigem: evento.correlacao,
+    finalidade: 'atendimento_solicitado',
+    criadaEmMs: evento.recebidaEmMs,
+    conteudo:
+      configuracao.cardapioImagem === undefined || configuracao.cardapioImagem === null
+        ? { tipo: 'texto', texto: textoFinal }
+        : {
+            tipo: 'imagem',
+            arquivoId: configuracao.cardapioImagem.arquivoId,
+            legenda: textoFinal,
+          },
+  });
+  await transacao.salvarConversa(evento.lojaId, evento.contatoId, {
+    estado: 'automatica',
+    ultimaInteracaoEmMs: evento.recebidaEmMs,
+  });
+  await transacao.concluirEvento(evento.lojaId, evento.correlacao, 'encaminhado_para_intencao');
+  return 'encaminhado_para_intencao';
 }
 
 async function enfileirarHandoff(

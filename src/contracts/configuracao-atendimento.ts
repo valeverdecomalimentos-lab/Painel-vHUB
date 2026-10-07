@@ -2,10 +2,27 @@ import type { ResultadoOperacao } from './operacoes-integracoes';
 
 export const ATENDIMENTO_CONFIGURACAO_OBTER_CHANNEL = 'atendimento:configuracao:obter';
 export const ATENDIMENTO_CONFIGURACAO_SALVAR_CHANNEL = 'atendimento:configuracao:salvar';
+export const ATENDIMENTO_CARDAPIO_IMPORTAR_IMAGEM_CHANNEL = 'atendimento:cardapio:importar-imagem';
 
-export type EntradaConfiguracaoAtendimento = Readonly<{ nomeLoja: string }>;
+export type ImagemCardapio = Readonly<{
+  arquivoId: string;
+  nomeArquivo: string;
+}>;
+
+export type ImagemCardapioImportada = ImagemCardapio &
+  Readonly<{
+    previewDataUrl: string;
+  }>;
+
+export type EntradaConfiguracaoAtendimento = Readonly<{
+  cardapioTexto?: string;
+  cardapioImagem?: ImagemCardapio | null;
+  nomeLoja: string;
+}>;
 
 export type EstadoConfiguracaoAtendimento = Readonly<{
+  cardapioTexto?: string;
+  cardapioImagem?: ImagemCardapio | null;
   configurada: boolean;
   nomeLoja: string | null;
 }>;
@@ -16,36 +33,32 @@ export function validarEntradaConfiguracaoAtendimento(
   if (!ehRegistro(valor)) {
     throw new Error('Configuração de atendimento inválida.');
   }
-  const chaves = Object.keys(valor);
-  const nomeLoja = valor['nomeLoja'];
-  if (chaves.length !== 1 || chaves[0] !== 'nomeLoja' || typeof nomeLoja !== 'string') {
-    throw new Error('Configuração de atendimento inválida.');
-  }
+  const { cardapioImagem, cardapioTexto, nomeLoja } = extrairEntrada(valor);
   const nomeNormalizado = nomeLoja.trim();
   if (nomeNormalizado.length === 0 || nomeNormalizado.length > 80 || /[\r\n]/.test(nomeLoja)) {
     throw new Error('Nome operacional da loja inválido.');
   }
-  return { nomeLoja: nomeNormalizado };
+  const cardapioNormalizado = cardapioTexto?.trim();
+  if (cardapioNormalizado !== undefined && cardapioNormalizado.length > 1_024)
+    throw new Error('Cardápio diário inválido.');
+  return {
+    ...(cardapioNormalizado === undefined ? {} : { cardapioTexto: cardapioNormalizado }),
+    ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
+    nomeLoja: nomeNormalizado,
+  };
 }
 
 export function validarEstadoConfiguracaoAtendimento(
   valor: unknown,
 ): EstadoConfiguracaoAtendimento {
-  if (!ehRegistroExato(valor, ['configurada', 'nomeLoja'])) {
+  if (!ehEstadoBase(valor)) {
     throw new Error('Estado da configuração de atendimento inválido.');
   }
 
-  const configurada = valor['configurada'];
-  const nomeLoja = valor['nomeLoja'];
-  if (typeof configurada !== 'boolean') {
-    throw new Error('Estado da configuração de atendimento inválido.');
-  }
-  if (!configurada && nomeLoja === null) return { configurada, nomeLoja };
-  if (configurada && typeof nomeLoja === 'string') {
-    const nomeValidado = validarEntradaConfiguracaoAtendimento({ nomeLoja }).nomeLoja;
-    if (nomeValidado === nomeLoja) return { configurada, nomeLoja };
-  }
-  throw new Error('Estado da configuração de atendimento inconsistente.');
+  const estado = extrairEstado(valor);
+  return estado.configurada
+    ? validarEstadoConfigurado(estado)
+    : validarEstadoNaoConfigurado(estado);
 }
 
 export function validarResultadoConfiguracaoAtendimento(
@@ -76,6 +89,107 @@ export function validarResultadoConfiguracaoAtendimento(
 
 function ehRegistro(valor: unknown): valor is Readonly<Record<string, unknown>> {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+}
+
+function chavesEntradaValidas(chaves: readonly string[]): boolean {
+  return chaves.includes('nomeLoja') && chaves.every((chave) => CHAVES_ENTRADA.has(chave));
+}
+
+const CHAVES_ENTRADA = new Set(['cardapioImagem', 'cardapioTexto', 'nomeLoja']);
+
+function extrairEntrada(valor: Readonly<Record<string, unknown>>): EntradaConfiguracaoAtendimento {
+  const chaves = Object.keys(valor).sort();
+  const nomeLoja = valor['nomeLoja'];
+  const cardapioTexto = valor['cardapioTexto'];
+  const cardapioImagem = valor['cardapioImagem'];
+  if (!chavesEntradaValidas(chaves)) throw new Error('Configuração de atendimento inválida.');
+  if (typeof nomeLoja !== 'string') throw new Error('Configuração de atendimento inválida.');
+  if (!ehCardapio(cardapioTexto)) throw new Error('Configuração de atendimento inválida.');
+  if (!ehImagemCardapioOuNula(cardapioImagem)) {
+    throw new Error('Configuração de atendimento inválida.');
+  }
+  return {
+    ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
+    ...(cardapioTexto === undefined ? {} : { cardapioTexto }),
+    nomeLoja,
+  };
+}
+
+function chavesEstadoValidas(chaves: readonly string[]): boolean {
+  return (
+    chaves.includes('configurada') &&
+    chaves.includes('nomeLoja') &&
+    chaves.every((chave) => CHAVES_ESTADO.has(chave))
+  );
+}
+
+const CHAVES_ESTADO = new Set(['cardapioImagem', 'cardapioTexto', 'configurada', 'nomeLoja']);
+
+function extrairEstado(valor: Readonly<Record<string, unknown>>): EstadoConfiguracaoAtendimento {
+  const configurada = valor['configurada'];
+  const cardapioTexto = valor['cardapioTexto'];
+  const cardapioImagem = valor['cardapioImagem'];
+  const nomeLoja = valor['nomeLoja'];
+  const invalido =
+    !chavesEstadoValidas(Object.keys(valor)) ||
+    typeof configurada !== 'boolean' ||
+    (nomeLoja !== null && typeof nomeLoja !== 'string') ||
+    !ehCardapio(cardapioTexto) ||
+    !ehImagemCardapioOuNula(cardapioImagem);
+  if (invalido) throw new Error('Estado da configuração de atendimento inválido.');
+  return {
+    ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
+    ...(cardapioTexto === undefined ? {} : { cardapioTexto }),
+    configurada,
+    nomeLoja: typeof nomeLoja === 'string' ? nomeLoja : null,
+  };
+}
+
+function validarEstadoNaoConfigurado(
+  estado: EstadoConfiguracaoAtendimento,
+): EstadoConfiguracaoAtendimento {
+  if (estado.nomeLoja !== null)
+    throw new Error('Estado da configuração de atendimento inconsistente.');
+  return estado;
+}
+
+function validarEstadoConfigurado(
+  estado: EstadoConfiguracaoAtendimento,
+): EstadoConfiguracaoAtendimento {
+  if (estado.nomeLoja === null)
+    throw new Error('Estado da configuração de atendimento inconsistente.');
+  const entrada = validarEntradaConfiguracaoAtendimento({
+    ...(estado.cardapioImagem === undefined ? {} : { cardapioImagem: estado.cardapioImagem }),
+    ...(estado.cardapioTexto === undefined ? {} : { cardapioTexto: estado.cardapioTexto }),
+    nomeLoja: estado.nomeLoja,
+  });
+  if (entrada.nomeLoja !== estado.nomeLoja) {
+    throw new Error('Estado da configuração de atendimento inconsistente.');
+  }
+  return estado;
+}
+
+function ehCardapio(valor: unknown): valor is string | undefined {
+  return valor === undefined || typeof valor === 'string';
+}
+
+function ehImagemCardapioOuNula(valor: unknown): valor is ImagemCardapio | null | undefined {
+  if (valor === undefined || valor === null) return true;
+  if (!ehRegistroExato(valor, ['arquivoId', 'nomeArquivo'])) return false;
+  return (
+    typeof valor['arquivoId'] === 'string' &&
+    /^[a-f\d-]{36}\.(?:jpe?g|png|webp)$/.test(valor['arquivoId']) &&
+    typeof valor['nomeArquivo'] === 'string' &&
+    valor['nomeArquivo'].trim().length > 0 &&
+    valor['nomeArquivo'].length <= 180 &&
+    !/[\\/\r\n]/.test(valor['nomeArquivo'])
+  );
+}
+
+function ehEstadoBase(valor: unknown): valor is Readonly<Record<string, unknown>> {
+  return (
+    ehRegistro(valor) && Object.hasOwn(valor, 'configurada') && Object.hasOwn(valor, 'nomeLoja')
+  );
 }
 
 function ehRegistroExato(

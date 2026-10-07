@@ -3,6 +3,7 @@ import type { EntradaCredencialIa, EstadoConfiguracaoIa, ProvedorIa } from './co
 import type {
   EntradaConfiguracaoAtendimento,
   EstadoConfiguracaoAtendimento,
+  ImagemCardapioImportada,
 } from './configuracao-atendimento';
 import type {
   EntradaCredenciaisConsumer,
@@ -29,6 +30,7 @@ export type PainelApi = Readonly<{
   applicationInfo: () => Promise<ApplicationInfo>;
   atendimento: Readonly<{
     configuracao: () => Promise<ResultadoOperacao<EstadoConfiguracaoAtendimento>>;
+    importarImagemCardapio: () => Promise<ResultadoOperacao<ImagemCardapioImportada | null>>;
     salvarConfiguracao: (
       entrada: EntradaConfiguracaoAtendimento,
     ) => Promise<ResultadoOperacao<EstadoConfiguracaoAtendimento>>;

@@ -7,3 +7,4 @@ export {
   ContextoOperacionalLocal,
   type FonteContextoOperacional,
 } from './contexto-operacional-local';
+export { FalhaMidiaCardapio, RepositorioMidiaCardapio } from './repositorio-midia-cardapio';

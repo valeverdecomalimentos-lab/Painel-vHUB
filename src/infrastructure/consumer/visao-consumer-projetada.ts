@@ -20,7 +20,7 @@ export class VisaoConsumerProjetada {
     if (atual === undefined) return { registros: [], snapshot: null };
     const registros = await this.projecao.listarRegistros(atual.id, 'contatos');
     return {
-      registros: registros.map(converterCliente).sort(compararPorNome),
+      registros: registros.map(converterCliente).filter(clienteVisivel).sort(compararPorNome),
       snapshot: converterSnapshot(atual),
     };
   }
@@ -38,6 +38,7 @@ export class VisaoConsumerProjetada {
     return {
       registros: produtos
         .map((produto) => converterProduto(produto, categoriasPorId))
+        .filter(produtoVisivel)
         .sort(compararPorNome),
       snapshot: converterSnapshot(atual),
     };
@@ -56,7 +57,9 @@ export class VisaoConsumerProjetada {
       this.projecao.listarRegistros(atual.id, 'produtos'),
       this.projecao.listarRegistros(atual.id, 'contaCorrente'),
     ]);
-    const cliente = contatos.find((contato) => numero(contato, 'id') === clienteId);
+    const cliente = contatos
+      .map(converterCliente)
+      .find((contato) => contato.id === clienteId && clienteVisivel(contato));
     if (cliente === undefined) return undefined;
     const pedidosCliente = pedidos
       .filter(
@@ -70,7 +73,7 @@ export class VisaoConsumerProjetada {
     );
     const itensPorPedido = agruparItens(itens, produtosPorId);
     return {
-      cliente: converterCliente(cliente),
+      cliente,
       compras: pedidosCliente.map((pedido) => converterCompra(pedido, itensPorPedido)),
       movimentacoesConta: conta
         .filter((movimento) => numero(movimento, 'clienteId') === clienteId)
@@ -116,6 +119,15 @@ function converterProduto(
     nome: texto(registro, 'nome') ?? 'Produto sem nome',
     precoVenda: numero(registro, 'precoVenda'),
   };
+}
+
+function clienteVisivel(cliente: ClienteConsumer): boolean {
+  return cliente.ativo && !cliente.nome.toLocaleLowerCase('pt-BR').includes('excluido');
+}
+
+function produtoVisivel(produto: ProdutoConsumer): boolean {
+  const nome = produto.nome.trim().toLocaleLowerCase('pt-BR');
+  return produto.ativo && !['real', 'moeda', 'trx', 'trx1'].includes(nome);
 }
 
 function agruparItens(

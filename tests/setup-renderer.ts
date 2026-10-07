@@ -10,6 +10,7 @@ const apiTeste: PainelApi = {
       Promise.resolve({ ok: true, valor: { configurada: false, nomeLoja: null } }),
     salvarConfiguracao: (entrada) =>
       Promise.resolve({ ok: true, valor: { configurada: true, nomeLoja: entrada.nomeLoja } }),
+    importarImagemCardapio: () => Promise.resolve({ ok: true, valor: null }),
   },
   configuracaoIa: {
     status: () =>

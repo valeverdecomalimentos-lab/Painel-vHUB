@@ -161,4 +161,6 @@ qualquer estado -> encerrando -> desconectada
 D-04 e D-10 estão aceitas. `CanalMensageria`, entrada normalizada, caso de uso, SQLite versionado,
 outbox unitária e recuperação conservadora estão implementados e testados. O próximo gate é o piloto
 assistido de entrada e menu com as duas contas próprias, incluindo restauração da sessão. Campanhas,
-retenção, consultas Consumer e mídia continuam fora deste executor.
+retenção e consultas Consumer continuam fora deste executor. A mídia do cardápio já usa repositório
+local controlado, PNG/JPEG/WEBP com assinatura validada e limite de 16 MB; o texto segue como legenda.
+Na incompatibilidade conhecida da biblioteca, a mesma mídia é repetida uma vez como documento.

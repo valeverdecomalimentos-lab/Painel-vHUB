@@ -1,11 +1,13 @@
 import { join } from 'node:path';
-import { BrowserWindow, ipcMain } from 'electron';
+import { BrowserWindow, dialog, ipcMain } from 'electron';
 import pino from 'pino';
 import {
   ATENDIMENTO_CONFIGURACAO_OBTER_CHANNEL,
   ATENDIMENTO_CONFIGURACAO_SALVAR_CHANNEL,
+  ATENDIMENTO_CARDAPIO_IMPORTAR_IMAGEM_CHANNEL,
   validarEntradaConfiguracaoAtendimento,
   type EstadoConfiguracaoAtendimento,
+  type ImagemCardapioImportada,
 } from '@contracts/configuracao-atendimento';
 import {
   validarEnvioTesteWhatsapp,
@@ -24,6 +26,8 @@ import { AdapterWhatsappWeb, FalhaWhatsappWeb } from '@infrastructure/whatsapp';
 import {
   ContextoOperacionalLocal,
   FalhaCofreCredenciaisConsumer,
+  FalhaMidiaCardapio,
+  RepositorioMidiaCardapio,
   type FonteContextoOperacional,
 } from '@infrastructure/configuracao';
 import { PersistenciaAtendimentoSqlite } from '@infrastructure/persistencia';
@@ -121,6 +125,25 @@ function registrarConfiguracaoAtendimento(): void {
   ipcMain.handle(ATENDIMENTO_CONFIGURACAO_SALVAR_CHANNEL, (_evento, valor: unknown) =>
     salvarConfiguracaoAtendimento(valor),
   );
+  ipcMain.handle(ATENDIMENTO_CARDAPIO_IMPORTAR_IMAGEM_CHANNEL, () => importarImagemCardapio());
+}
+
+async function importarImagemCardapio(): Promise<
+  ResultadoOperacao<ImagemCardapioImportada | null>
+> {
+  try {
+    validarAplicativoAtivo();
+    const selecao = await dialog.showOpenDialog({
+      properties: ['openFile'],
+      filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    });
+    const caminho = selecao.filePaths[0];
+    if (selecao.canceled || caminho === undefined) return sucesso(null);
+    const repositorio = new RepositorioMidiaCardapio(join(diretorioDados, 'midias-cardapio'));
+    return sucesso(await repositorio.importar(caminho));
+  } catch (erro) {
+    return falha(erro, 'MIDIA_CARDAPIO_INVALIDA', 'Não foi possível importar a imagem.');
+  }
 }
 
 async function obterConfiguracaoAtendimento(): Promise<
@@ -135,6 +158,8 @@ async function obterConfiguracaoAtendimento(): Promise<
     );
     if (!resultado.ok) throw new Error(resultado.error.mensagem);
     return sucesso({
+      cardapioImagem: resultado.value?.cardapioImagem ?? null,
+      cardapioTexto: resultado.value?.cardapioTexto ?? '',
       configurada: resultado.value !== undefined,
       nomeLoja: resultado.value?.menu.nomeLoja ?? null,
     });
@@ -155,9 +180,16 @@ async function salvarConfiguracaoAtendimento(
     if (persistenciaAtendimento === null) throw new Error('Atendimento indisponível.');
     const entrada = validarEntradaConfiguracaoAtendimento(valor);
     await persistenciaAtendimento.salvarConfiguracao(await obterLojaAtiva(), {
+      ...(entrada.cardapioImagem === undefined ? {} : { cardapioImagem: entrada.cardapioImagem }),
+      ...(entrada.cardapioTexto === undefined ? {} : { cardapioTexto: entrada.cardapioTexto }),
       menu: { nomeLoja: entrada.nomeLoja },
     });
-    return sucesso({ configurada: true, nomeLoja: entrada.nomeLoja });
+    return sucesso({
+      ...(entrada.cardapioImagem === undefined ? {} : { cardapioImagem: entrada.cardapioImagem }),
+      ...(entrada.cardapioTexto === undefined ? {} : { cardapioTexto: entrada.cardapioTexto }),
+      configurada: true,
+      nomeLoja: entrada.nomeLoja,
+    });
   } catch (erro) {
     return falha(
       erro,
@@ -251,6 +283,7 @@ async function prepararWhatsapp(): Promise<void> {
   const lojaId = await obterLojaAtiva();
   if (whatsapp !== null && lojaWhatsapp === lojaId) return;
   const candidato = new AdapterWhatsappWeb({
+    diretorioMidias: join(diretorioDados, 'midias-cardapio'),
     identificadorSessao: lojaId,
     diretorioSessoes: join(diretorioDados, 'sessoes-whatsapp'),
   });
@@ -305,7 +338,8 @@ function falha<T>(
     erro instanceof FalhaWhatsappWeb ||
     erro instanceof FalhaDrivePublico ||
     erro instanceof FalhaRestauracaoConsumer ||
-    erro instanceof FalhaCofreCredenciaisConsumer
+    erro instanceof FalhaCofreCredenciaisConsumer ||
+    erro instanceof FalhaMidiaCardapio
   ) {
     return { ok: false, erro: { codigo: erro.codigo, mensagem: erro.message } };
   }

@@ -35,6 +35,7 @@ resultado persistido.
 | `CAM-010` | Relatório separa bloqueado por preferência, não iniciado, aceito pelo adapter, falha e indeterminado.                     |
 | `CAM-011` | A autorização de teste do legado vence em uma hora; a nova outbox deve registrar e validar prazo explícito.               |
 | `CAM-012` | Iniciar uma campanha consome a autorização de teste; ela não pode liberar um segundo início.                              |
+| `CAM-013` | O operador calibra o intervalo entre envios de 0,1 a 120 segundos; valores fora da faixa impedem criar a campanha.        |
 
 ## Diferenças deliberadas em relação ao legado
 
