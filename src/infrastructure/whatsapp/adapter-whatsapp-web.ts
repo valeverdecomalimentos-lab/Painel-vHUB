@@ -66,6 +66,7 @@ function validarIdentificadorSessao(identificadorSessao: string): string {
 }
 
 function normalizarTelefone(telefone: string): string | null {
+  if (telefone.includes('@')) return null;
   let digitos = telefone.replace(/\D/g, '');
   if (digitos.length === 10 || digitos.length === 11) digitos = `55${digitos}`;
   return digitos.length >= 12 && digitos.length <= 13 ? `${digitos}@c.us` : null;
@@ -78,6 +79,7 @@ export class AdapterWhatsappWeb {
   private readonly diretorioMidias: string | undefined;
   private readonly observadores = new Set<(status: StatusWhatsappWeb) => void>();
   private readonly observadoresMensagem = new Set<(mensagem: MensagemWhatsappRecebida) => void>();
+  private readonly contatosLidRecebidos = new Set<string>();
   private readonly tempoLimiteInicializacaoMs: number;
   private readonly tempoLimiteEnvioMs: number;
   private cliente: ClienteWhatsappWeb | null = null;
@@ -194,7 +196,7 @@ export class AdapterWhatsappWeb {
   async enviarMensagemAtendimento(
     mensagem: MensagemSaidaAtendimento,
   ): Promise<ComprovanteEnvioManualWhatsapp> {
-    if (mensagem.conteudo.tipo === 'texto') {
+    if (mensagem.conteudo.tipo === 'texto' && !mensagem.contatoId.endsWith('@lid')) {
       return this.enviarMensagemManual({
         telefone: mensagem.contatoId,
         mensagem: mensagem.conteudo.texto,
@@ -206,36 +208,23 @@ export class AdapterWhatsappWeb {
     if (this.envioEmAndamento) {
       throw new FalhaWhatsappWeb('ENVIO_EM_ANDAMENTO', 'Já existe um envio em andamento.');
     }
-    const telefone = normalizarTelefone(mensagem.contatoId);
+    const telefone = this.contatosLidRecebidos.has(mensagem.contatoId)
+      ? mensagem.contatoId
+      : normalizarTelefone(mensagem.contatoId);
     if (!telefone) throw new FalhaWhatsappWeb('TELEFONE_INVALIDO', 'Telefone inválido.');
-    const midia = await carregarMidiaCardapio(
-      this.diretorioMidias,
-      mensagem.conteudo.arquivoId,
-    ).catch(() => {
-      throw new FalhaWhatsappWeb('MIDIA_INVALIDA', 'A imagem do cardápio não está disponível.');
-    });
     this.envioEmAndamento = true;
     const cliente = this.cliente;
     const geracao = this.geracao;
     try {
-      const destinatario = await this.resolverDestinatario(cliente, telefone);
-      const identificadorExterno = await enviarMidiaWhatsapp({
+      const destinatario = telefone.endsWith('@lid')
+        ? telefone
+        : await this.resolverDestinatario(cliente, telefone);
+      const identificadorExterno = await this.enviarConteudoAtendimento(
         cliente,
+        geracao,
         destinatario,
-        legenda: mensagem.conteudo.legenda ?? '',
-        limiteMs: this.tempoLimiteEnvioMs,
-        midia,
-      }).catch(() => {
-        this.falharSessao(
-          cliente,
-          geracao,
-          'O resultado do envio é indeterminado; reconecte antes de continuar.',
-        );
-        throw new FalhaWhatsappWeb(
-          'RESULTADO_INDETERMINADO',
-          'O resultado do envio é indeterminado; não tente novamente automaticamente.',
-        );
-      });
+        mensagem.conteudo,
+      );
       return {
         resultado: 'aceito_pelo_adapter',
         aceitoEmMs: this.dependencias.agora(),
@@ -246,8 +235,57 @@ export class AdapterWhatsappWeb {
     }
   }
 
+  private async enviarConteudoAtendimento(
+    cliente: ClienteWhatsappWeb,
+    geracao: number,
+    destinatario: string,
+    conteudo: MensagemSaidaAtendimento['conteudo'],
+  ): Promise<string | undefined> {
+    if (conteudo.tipo === 'texto') {
+      const texto = conteudo.texto.trim();
+      if (!texto || texto.length > LIMITE_MENSAGEM) {
+        throw new FalhaWhatsappWeb(
+          'MENSAGEM_INVALIDA',
+          'A mensagem deve ter entre 1 e 4096 caracteres.',
+        );
+      }
+      this.validarSessaoParaEnvio(cliente, geracao);
+      return this.enviarTexto(cliente, geracao, destinatario, texto);
+    }
+    const midia = await carregarMidiaCardapio(this.diretorioMidias, conteudo.arquivoId).catch(
+      () => {
+        throw new FalhaWhatsappWeb('MIDIA_INVALIDA', 'A imagem do cardápio não está disponível.');
+      },
+    );
+    this.validarSessaoParaEnvio(cliente, geracao);
+    return enviarMidiaWhatsapp({
+      cliente,
+      destinatario,
+      legenda: conteudo.legenda ?? '',
+      limiteMs: this.tempoLimiteEnvioMs,
+      midia,
+    }).catch(() => {
+      this.falharSessao(
+        cliente,
+        geracao,
+        'O resultado do envio é indeterminado; reconecte antes de continuar.',
+      );
+      throw new FalhaWhatsappWeb(
+        'RESULTADO_INDETERMINADO',
+        'O resultado do envio é indeterminado; não tente novamente automaticamente.',
+      );
+    });
+  }
+
+  private validarSessaoParaEnvio(cliente: ClienteWhatsappWeb, geracao: number): void {
+    if (!this.sessaoAtual(cliente, geracao) || this.consultarStatus().estado !== 'pronto') {
+      throw new FalhaWhatsappWeb('CANAL_INDISPONIVEL', 'A sessão mudou antes do envio.');
+    }
+  }
+
   async encerrar(): Promise<void> {
     this.geracao += 1;
+    this.contatosLidRecebidos.clear();
     this.limparTemporizador();
     const cliente = this.cliente;
     this.cliente = null;
@@ -268,6 +306,7 @@ export class AdapterWhatsappWeb {
 
   private async iniciarInterno(): Promise<StatusWhatsappWeb> {
     const geracao = ++this.geracao;
+    this.contatosLidRecebidos.clear();
     this.qrDataUrl = undefined;
     this.numeroConectado = undefined;
     this.erro = undefined;
@@ -345,6 +384,7 @@ export class AdapterWhatsappWeb {
       const dataUrl = await this.dependencias.gerarQrDataUrl(qr);
       if (!this.qrAtual(cliente, geracao, versaoQr)) return;
       this.qrDataUrl = dataUrl;
+      this.limparTemporizador();
       this.notificar();
     } catch {
       if (!this.qrAtual(cliente, geracao, versaoQr)) return;
@@ -360,6 +400,7 @@ export class AdapterWhatsappWeb {
     if (!this.sessaoAtual(cliente, geracao)) return;
     const recebida = normalizarMensagemRecebida(mensagem);
     if (recebida === null) return;
+    if (recebida.contatoId.endsWith('@lid')) this.contatosLidRecebidos.add(recebida.contatoId);
     this.mensagensRecebidas += 1;
     this.ultimaMensagemRecebidaEmMs = this.dependencias.agora();
     this.notificar();

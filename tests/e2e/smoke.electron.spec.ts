@@ -128,7 +128,7 @@ test('expõe os testes operacionais sem iniciar envio ou download automaticament
   await expect(window.getByLabel('Área do QR Code')).toContainText('O QR Code aparecerá aqui');
   await expect(window.getByRole('button', { name: 'Enviar teste agora' })).toBeDisabled();
 
-  await window.getByRole('button', { name: 'Cardápio' }).click();
+  await window.getByRole('button', { name: 'Cardápio', exact: true }).click();
   await expect(
     window.getByRole('textbox', { name: 'Link compartilhado do backup no Google Drive' }),
   ).toBeVisible();
@@ -151,4 +151,30 @@ test('protege e remove uma chave de IA no perfil temporário sem reexibir o valo
 
   await window.getByRole('button', { name: 'Remover chave Gemini' }).click();
   await expect(window.getByText('Chave Gemini removida deste computador.')).toBeVisible();
+});
+
+test('publica menu e cardápio pelo editor de Atendimento e recupera a configuração persistida', async () => {
+  const window = await app.firstWindow();
+  await window.getByRole('button', { name: 'Atendimento', exact: true }).click();
+  await window.getByRole('button', { name: 'Menu e cardápio', exact: true }).click();
+  const salvar = window.getByRole('button', { name: 'Salvar e habilitar menu' });
+  await expect(salvar).toBeEnabled();
+  await window.getByLabel('Nome operacional da loja').fill('Loja E2E');
+  await window.getByLabel('Saudação personalizada').fill('Bom dia! Seja bem-vindo.');
+  await window.getByLabel('1 — Cardápio').fill('Cardápio de hoje');
+  await window.getByLabel('Cardápio do dia', { exact: true }).fill('Confira os pratos do dia.');
+  await salvar.click();
+  await expect(window.getByRole('status')).toContainText('Atendimento automático configurado');
+  await window.getByRole('button', { name: 'Conexão e teste' }).click();
+  await expect(window.getByRole('button', { name: 'Gerar QR Code e conectar' })).toBeVisible();
+  await window.reload();
+  await window.getByRole('button', { name: 'Atendimento', exact: true }).click();
+  await window.getByRole('button', { name: 'Menu e cardápio', exact: true }).click();
+  await expect(salvar).toBeEnabled();
+  await expect(window.getByLabel('Nome operacional da loja')).toHaveValue('Loja E2E');
+  await expect(window.getByLabel('Saudação personalizada')).toHaveValue('Bom dia! Seja bem-vindo.');
+  await expect(window.getByLabel('1 — Cardápio')).toHaveValue('Cardápio de hoje');
+  await expect(window.getByLabel('Cardápio do dia', { exact: true })).toHaveValue(
+    'Confira os pratos do dia.',
+  );
 });

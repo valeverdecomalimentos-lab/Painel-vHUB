@@ -64,6 +64,40 @@ const MENSAGEM: MensagemWhatsappRecebida = {
 };
 
 describe('AtendimentoWhatsapp', () => {
+  it('persiste menu e cardápio com legenda para o mesmo chat LID sem duplicação', async () => {
+    await comAtendimento(async (atendimento, canal, persistencia, registrarFalha) => {
+      await persistencia.salvarConfiguracao('loja-teste', {
+        menu: { nomeLoja: 'Loja de teste', saudacao: 'Bom dia!' },
+        cardapioTexto: 'Pratos do dia',
+        cardapioImagem: {
+          arquivoId: '123e4567-e89b-12d3-a456-426614174000.png',
+          nomeArquivo: 'cardapio.png',
+        },
+      });
+      atendimento.observar(canal, 'loja-teste');
+      const entrada = { ...MENSAGEM, contatoId: '123456789012@lid' };
+      canal.emitir(entrada);
+      canal.emitir(entrada);
+      canal.emitir({
+        ...entrada,
+        correlacao: 'entrada-cardapio',
+        recebidaEmMs: entrada.recebidaEmMs + 1_000,
+        conteudo: { tipo: 'texto', texto: '1' },
+      });
+      await atendimento.encerrar();
+      expect(registrarFalha).not.toHaveBeenCalled();
+      expect(canal.enviarMensagemAtendimento).toHaveBeenCalledTimes(2);
+      expect(canal.enviarMensagemAtendimento.mock.calls[0]?.[0]).toMatchObject({
+        contatoId: entrada.contatoId,
+        conteudo: { texto: expect.stringContaining('Bom dia!') },
+      });
+      expect(canal.enviarMensagemAtendimento.mock.calls[1]?.[0]).toMatchObject({
+        contatoId: entrada.contatoId,
+        conteudo: { tipo: 'imagem', legenda: 'Pratos do dia' },
+      });
+      expect(await persistencia.reservarMensagem('loja-teste', 'entrada-cardapio')).toBeUndefined();
+    });
+  });
   it('persiste, reserva e envia uma única resposta para a entrada', async () => {
     await comAtendimento(async (atendimento, canal) => {
       atendimento.observar(canal, 'loja-teste');

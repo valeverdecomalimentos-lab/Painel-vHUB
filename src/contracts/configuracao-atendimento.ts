@@ -1,4 +1,47 @@
 import type { ResultadoOperacao } from './operacoes-integracoes';
+import {
+  criarMenuAtendimento,
+  type ConfiguracaoMenuAtendimento,
+} from '../domains/atendimento/menu-atendimento';
+type PersonalizacaoMenu = Pick<ConfiguracaoMenuAtendimento, 'saudacao' | 'rotulos'>;
+const CODIGOS_MENU = new Set(['cardapio', 'delivery', 'duvidas_atendente', 'outros']);
+
+function extrairPersonalizacao(valor: Readonly<Record<string, unknown>>): PersonalizacaoMenu {
+  const saudacao = valor['saudacao'];
+  if (saudacao !== undefined && (typeof saudacao !== 'string' || saudacao.trim().length > 240)) {
+    throw new Error('Saudação inválida.');
+  }
+  const rotulos = extrairRotulos(valor['rotulos']);
+  return {
+    ...(saudacao === undefined ? {} : { saudacao: saudacao.trim() }),
+    ...(rotulos === undefined ? {} : { rotulos }),
+  };
+}
+
+function extrairRotulos(valor: unknown): PersonalizacaoMenu['rotulos'] {
+  if (valor === undefined) return undefined;
+  if (!ehRegistro(valor)) throw new Error('Opções do menu inválidas.');
+  return Object.fromEntries(
+    Object.entries(valor).map(([codigo, rotulo]) => {
+      if (
+        !CODIGOS_MENU.has(codigo) ||
+        typeof rotulo !== 'string' ||
+        !rotulo.trim() ||
+        rotulo.trim().length > 80 ||
+        /[\r\n]/.test(rotulo)
+      ) {
+        throw new Error('Opções do menu inválidas.');
+      }
+      return [codigo, rotulo.trim()];
+    }),
+  );
+}
+
+export function obterPreviaMenuAtendimento(configuracao: EntradaConfiguracaoAtendimento): string {
+  const resultado = criarMenuAtendimento(configuracao);
+  if (!resultado.ok) throw new Error(resultado.error.mensagem);
+  return resultado.value.texto;
+}
 
 export const ATENDIMENTO_CONFIGURACAO_OBTER_CHANNEL = 'atendimento:configuracao:obter';
 export const ATENDIMENTO_CONFIGURACAO_SALVAR_CHANNEL = 'atendimento:configuracao:salvar';
@@ -14,18 +57,20 @@ export type ImagemCardapioImportada = ImagemCardapio &
     previewDataUrl: string;
   }>;
 
-export type EntradaConfiguracaoAtendimento = Readonly<{
-  cardapioTexto?: string;
-  cardapioImagem?: ImagemCardapio | null;
-  nomeLoja: string;
-}>;
+export type EntradaConfiguracaoAtendimento = PersonalizacaoMenu &
+  Readonly<{
+    cardapioTexto?: string;
+    cardapioImagem?: ImagemCardapio | null;
+    nomeLoja: string;
+  }>;
 
-export type EstadoConfiguracaoAtendimento = Readonly<{
-  cardapioTexto?: string;
-  cardapioImagem?: ImagemCardapio | null;
-  configurada: boolean;
-  nomeLoja: string | null;
-}>;
+export type EstadoConfiguracaoAtendimento = PersonalizacaoMenu &
+  Readonly<{
+    cardapioTexto?: string;
+    cardapioImagem?: ImagemCardapio | null;
+    configurada: boolean;
+    nomeLoja: string | null;
+  }>;
 
 export function validarEntradaConfiguracaoAtendimento(
   valor: unknown,
@@ -34,6 +79,7 @@ export function validarEntradaConfiguracaoAtendimento(
     throw new Error('Configuração de atendimento inválida.');
   }
   const { cardapioImagem, cardapioTexto, nomeLoja } = extrairEntrada(valor);
+  const personalizacao = extrairPersonalizacao(valor);
   const nomeNormalizado = nomeLoja.trim();
   if (nomeNormalizado.length === 0 || nomeNormalizado.length > 80 || /[\r\n]/.test(nomeLoja)) {
     throw new Error('Nome operacional da loja inválido.');
@@ -41,7 +87,9 @@ export function validarEntradaConfiguracaoAtendimento(
   const cardapioNormalizado = cardapioTexto?.trim();
   if (cardapioNormalizado !== undefined && cardapioNormalizado.length > 1_024)
     throw new Error('Cardápio diário inválido.');
+  obterPreviaMenuAtendimento({ ...personalizacao, nomeLoja: nomeNormalizado });
   return {
+    ...personalizacao,
     ...(cardapioNormalizado === undefined ? {} : { cardapioTexto: cardapioNormalizado }),
     ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
     nomeLoja: nomeNormalizado,
@@ -95,7 +143,13 @@ function chavesEntradaValidas(chaves: readonly string[]): boolean {
   return chaves.includes('nomeLoja') && chaves.every((chave) => CHAVES_ENTRADA.has(chave));
 }
 
-const CHAVES_ENTRADA = new Set(['cardapioImagem', 'cardapioTexto', 'nomeLoja']);
+const CHAVES_ENTRADA = new Set([
+  'cardapioImagem',
+  'cardapioTexto',
+  'nomeLoja',
+  'saudacao',
+  'rotulos',
+]);
 
 function extrairEntrada(valor: Readonly<Record<string, unknown>>): EntradaConfiguracaoAtendimento {
   const chaves = Object.keys(valor).sort();
@@ -123,7 +177,14 @@ function chavesEstadoValidas(chaves: readonly string[]): boolean {
   );
 }
 
-const CHAVES_ESTADO = new Set(['cardapioImagem', 'cardapioTexto', 'configurada', 'nomeLoja']);
+const CHAVES_ESTADO = new Set([
+  'cardapioImagem',
+  'cardapioTexto',
+  'configurada',
+  'nomeLoja',
+  'saudacao',
+  'rotulos',
+]);
 
 function extrairEstado(valor: Readonly<Record<string, unknown>>): EstadoConfiguracaoAtendimento {
   const configurada = valor['configurada'];
@@ -138,6 +199,7 @@ function extrairEstado(valor: Readonly<Record<string, unknown>>): EstadoConfigur
     !ehImagemCardapioOuNula(cardapioImagem);
   if (invalido) throw new Error('Estado da configuração de atendimento inválido.');
   return {
+    ...extrairPersonalizacao(valor),
     ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
     ...(cardapioTexto === undefined ? {} : { cardapioTexto }),
     configurada,
@@ -159,6 +221,8 @@ function validarEstadoConfigurado(
   if (estado.nomeLoja === null)
     throw new Error('Estado da configuração de atendimento inconsistente.');
   const entrada = validarEntradaConfiguracaoAtendimento({
+    ...(estado.saudacao === undefined ? {} : { saudacao: estado.saudacao }),
+    ...(estado.rotulos === undefined ? {} : { rotulos: estado.rotulos }),
     ...(estado.cardapioImagem === undefined ? {} : { cardapioImagem: estado.cardapioImagem }),
     ...(estado.cardapioTexto === undefined ? {} : { cardapioTexto: estado.cardapioTexto }),
     nomeLoja: estado.nomeLoja,

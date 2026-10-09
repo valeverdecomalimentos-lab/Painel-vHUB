@@ -53,6 +53,7 @@ export function criarClienteReal(entrada: {
 
 type ClienteNativoWhatsapp = Readonly<{
   destroy(): Promise<void>;
+  pupPage?: Readonly<{ evaluate(tarefa: () => void): Promise<void> }> | null;
   getNumberId(identificador: string): Promise<Readonly<{ _serialized: string }> | null>;
   info: Readonly<{ wid: Readonly<{ user: string }> }>;
   initialize(): Promise<void>;
@@ -133,6 +134,8 @@ async function enviarMidiaCliente(entrada: {
 }): Promise<string | undefined> {
   const { cliente, identificador, legenda, midia, opcoes } = entrada;
   const conteudo = new MessageMedia(midia.mime, midia.dadosBase64, midia.nomeArquivo);
+  if (!cliente.pupPage) throw new Error('O navegador do WhatsApp está indisponível.');
+  await cliente.pupPage.evaluate(aplicarCompatibilidadeMidia);
   try {
     const enviada = await cliente.sendMessage(identificador, conteudo, {
       ...opcoes,
@@ -150,6 +153,28 @@ async function enviarMidiaCliente(entrada: {
   }
 }
 
+function aplicarCompatibilidadeMidia(): void {
+  const contexto = globalThis as unknown as {
+    WWebJS?: {
+      processMediaData?: (...argumentos: unknown[]) => Promise<object>;
+      compatibilidadeMidiaVhub?: boolean;
+    };
+  };
+  const processador = contexto.WWebJS;
+  if (!processador?.processMediaData) throw new Error('Processador de mídia indisponível.');
+  if (processador.compatibilidadeMidiaVhub) return;
+  const processarOriginal = processador.processMediaData;
+  processador.processMediaData = async (...argumentos) => {
+    const midia = await processarOriginal.apply(processador, argumentos);
+    const identificador = Object.getOwnPropertyDescriptor(midia, '__x_id');
+    if (identificador?.enumerable) {
+      Object.defineProperty(midia, '__x_id', { ...identificador, enumerable: false });
+    }
+    return midia;
+  };
+  processador.compatibilidadeMidiaVhub = true;
+}
+
 function observarMensagensRecebidas(
   cliente: ClienteNativoWhatsapp,
   observador: (mensagem: {
@@ -162,24 +187,43 @@ function observarMensagensRecebidas(
   }) => void,
 ): void {
   cliente.on('message', (mensagem) => {
-    const recebida = mensagem as unknown as Readonly<{
-      body: string;
-      from: string;
-      fromMe: boolean;
-      hasMedia: boolean;
-      id: Readonly<{ _serialized: string }>;
-      timestamp: number;
-      type: string;
-    }>;
+    const recebida = mensagem as unknown as MensagemNativaRecebida & Readonly<{ fromMe: boolean }>;
     if (recebida.fromMe) return;
-    observador({
-      corpo: recebida.body,
-      correlacao: recebida.id._serialized,
-      possuiMidia: recebida.hasMedia,
-      recebidaEmSegundos: recebida.timestamp,
-      remetente: recebida.from,
-      tipo: recebida.type,
-    });
+    publicarMensagemRecebida(recebida, recebida.from, observador);
+  });
+}
+
+type MensagemNativaRecebida = Readonly<{
+  body: string;
+  from: string;
+  hasMedia: boolean;
+  id?: Readonly<{ _serialized?: unknown }>;
+  timestamp: number;
+  type: string;
+}>;
+
+function publicarMensagemRecebida(
+  recebida: MensagemNativaRecebida,
+  remetente: string,
+  observador: Parameters<ClienteWhatsappWeb['aoReceberMensagem']>[0],
+): void {
+  const correlacao = recebida.id?._serialized;
+  if (typeof correlacao !== 'string' || !correlacao.trim()) {
+    process.emitWarning(
+      'Mensagem recebida sem chave verificável; confira a compatibilidade do WhatsApp.',
+      {
+        code: 'CORRELACAO_WHATSAPP_INVALIDA',
+      },
+    );
+    return;
+  }
+  observador({
+    corpo: recebida.body,
+    correlacao,
+    possuiMidia: recebida.hasMedia,
+    recebidaEmSegundos: recebida.timestamp,
+    remetente,
+    tipo: recebida.type,
   });
 }
 

@@ -81,6 +81,10 @@ o número normalizado da conversa atual; nunca procura outro cliente por nome, t
 informado na mensagem. As últimas dez compras podem mostrar somente produto, quantidade e valor, após
 o mesmo vínculo único e com dados importados vigentes.
 
+O endereço `@lid` do WhatsApp permite responder ao atendimento no chat original, mas não comprova
+telefone nem vínculo Consumer. Sem telefone verificado, o sistema oferece menu/cardápio e handoff,
+mas não agenda consulta financeira nem infere o telefone a partir dos dígitos do LID.
+
 PIX usa somente configuração publicada da loja. Chave ausente ou inválida bloqueia a resposta e
 encaminha para uma pessoa.
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { obterPaletaDestaque, type PaletaDestaque } from './previsualizacao-identidade';
 import { ResumoOperacional } from './resumo-operacional';
 import { PainelAtendimento } from './painel-atendimento';
+import { ConfiguracaoAtendimento } from './configuracao-atendimento';
 import { PainelConsumer } from './painel-consumer';
 import { PainelClientesConsumer } from './painel-clientes-consumer';
 import { PainelConfiguracoes } from './painel-configuracoes';
@@ -147,7 +148,7 @@ function renderizarSecao(
         version={props.version}
       />
     );
-  if (screen.id === 'atendimento') return <PainelAtendimento />;
+  if (screen.id === 'atendimento') return <SecoesAtendimento props={props} />;
   if (screen.id === 'clientes') return <PainelClientesConsumer />;
   if (screen.id === 'produtos') return <PainelProdutosConsumer />;
   if (screen.id === 'cardapio') return <PainelConsumer />;
@@ -163,6 +164,46 @@ function renderizarSecao(
       />
     );
   return <PreparationCard classeDestaque={props.classeDestaque} screen={screen} />;
+}
+
+function SecoesAtendimento({ props }: Readonly<{ props: ConteudoSecaoProps }>): React.JSX.Element {
+  const [secao, setSecao] = useState<'conexao' | 'menu'>('conexao');
+  return (
+    <div className="w-full space-y-4">
+      <nav aria-label="Seções do atendimento" className="flex flex-wrap gap-2">
+        <button
+          aria-pressed={secao === 'conexao'}
+          className="rounded-md border border-input px-4 py-2 text-sm"
+          onClick={() => {
+            setSecao('conexao');
+          }}
+          type="button"
+        >
+          Conexão e teste
+        </button>
+        <button
+          aria-pressed={secao === 'menu'}
+          className="rounded-md border border-input px-4 py-2 text-sm"
+          onClick={() => {
+            setSecao('menu');
+          }}
+          type="button"
+        >
+          Menu e cardápio
+        </button>
+      </nav>
+      <div hidden={secao !== 'conexao'}>
+        <PainelAtendimento />
+      </div>
+      <div hidden={secao !== 'menu'}>
+        <ConfiguracaoAtendimento
+          nomeLoja={props.nomeLoja}
+          onChangeNomeLoja={props.setNomeLoja}
+          erroCarregamento={props.erroConfiguracaoAtendimento}
+        />
+      </div>
+    </div>
+  );
 }
 
 function Rodape(): React.JSX.Element {

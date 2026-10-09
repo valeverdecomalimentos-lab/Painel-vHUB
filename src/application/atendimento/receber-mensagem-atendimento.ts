@@ -126,6 +126,13 @@ async function executarDecisao(
   configuracao: ConfiguracaoAtendimentoLoja,
   entrada: Parameters<typeof decidirEntradaAtendimento>[0],
 ): Promise<ResultadoRecepcaoAtendimento> {
+  const decisao = decidirEntradaAtendimento(entrada);
+  if (decisao === 'ignorar_automacao') {
+    return concluirIgnorado(transacao, evento, 'ignorado_automacao');
+  }
+  if (entrada.conversa?.estado === 'menu_outros' && decisao === 'apresentar_menu') {
+    return enfileirarMenu(transacao, evento, configuracao);
+  }
   if (entrada.conversa?.estado === 'menu_outros') {
     return executarOpcaoOutros(transacao, evento, configuracao);
   }
@@ -134,10 +141,6 @@ async function executarDecisao(
   }
   if (resolverOpcaoMenu(entrada.mensagem) === 'cardapio') {
     return enfileirarCardapio(transacao, evento, configuracao);
-  }
-  const decisao = decidirEntradaAtendimento(entrada);
-  if (decisao === 'ignorar_automacao') {
-    return concluirIgnorado(transacao, evento, 'ignorado_automacao');
   }
   if (decisao === 'aguardar_processamento') {
     await transacao.enfileirarProcessamento({
@@ -152,7 +155,6 @@ async function executarDecisao(
   }
   if (decisao === 'continuar_conversa') {
     const opcao = resolverOpcaoMenu(entrada.mensagem);
-    if (opcao === 'duvidas_atendente') return enfileirarHandoff(transacao, evento);
     if (opcao === 'outros') return enfileirarMenuOutros(transacao, evento);
     await transacao.enfileirarProcessamento({
       lojaId: evento.lojaId,
@@ -161,11 +163,38 @@ async function executarDecisao(
       motivo: 'classificar_intencao',
       criadoEmMs: evento.recebidaEmMs,
     });
+    await enfileirarOrientacao(transacao, evento, opcao === 'delivery');
     await transacao.concluirEvento(evento.lojaId, evento.correlacao, 'encaminhado_para_intencao');
     return 'encaminhado_para_intencao';
   }
 
   return enfileirarMenu(transacao, evento, configuracao);
+}
+
+async function enfileirarOrientacao(
+  transacao: TransacaoAtendimento,
+  evento: EventoMensagemRecebida,
+  delivery: boolean,
+): Promise<void> {
+  await transacao.enfileirarMensagem({
+    versao: 1,
+    idempotencia: `${evento.lojaId}:${evento.correlacao}:orientacao`,
+    lojaId: evento.lojaId,
+    contatoId: evento.contatoId,
+    correlacaoOrigem: evento.correlacao,
+    finalidade: 'atendimento_solicitado',
+    criadaEmMs: evento.recebidaEmMs,
+    conteudo: {
+      tipo: 'texto',
+      texto: delivery
+        ? 'Para delivery ou reserva, informe os produtos e quantidades desejados. Preço, disponibilidade e entrega dependem da confirmação da loja. Digite 1 para ver o cardápio ou 3 para falar com um atendente.'
+        : 'Para ajudar você agora, envie 1 para o cardápio, 2 para delivery ou 3 para falar com um atendente. Para voltar às opções, digite MENU.',
+    },
+  });
+  await transacao.salvarConversa(evento.lojaId, evento.contatoId, {
+    estado: 'automatica',
+    ultimaInteracaoEmMs: evento.recebidaEmMs,
+  });
 }
 
 async function enfileirarCardapio(
@@ -292,13 +321,15 @@ async function enfileirarConsultaFinanceiraPendente(
   evento: EventoMensagemRecebida,
   opcao: '1' | '2',
 ): Promise<ResultadoRecepcaoAtendimento> {
-  await transacao.enfileirarProcessamento({
-    lojaId: evento.lojaId,
-    contatoId: evento.contatoId,
-    correlacao: evento.correlacao,
-    motivo: opcao === '1' ? 'consultar_saldo' : 'consultar_ultimas_compras',
-    criadoEmMs: evento.recebidaEmMs,
-  });
+  const telefoneVerificado = /^\d{8,15}$/.test(evento.contatoId);
+  if (telefoneVerificado)
+    await transacao.enfileirarProcessamento({
+      lojaId: evento.lojaId,
+      contatoId: evento.contatoId,
+      correlacao: evento.correlacao,
+      motivo: opcao === '1' ? 'consultar_saldo' : 'consultar_ultimas_compras',
+      criadoEmMs: evento.recebidaEmMs,
+    });
   await transacao.enfileirarMensagem({
     versao: 1,
     idempotencia: `${evento.lojaId}:${evento.correlacao}:financeiro-pendente`,
@@ -309,8 +340,9 @@ async function enfileirarConsultaFinanceiraPendente(
     criadaEmMs: evento.recebidaEmMs,
     conteudo: {
       tipo: 'texto',
-      texto:
-        'A consulta financeira ainda não está disponível com dados atualizados. Aguarde um atendente para continuar.',
+      texto: telefoneVerificado
+        ? 'A consulta financeira ainda não está disponível com dados atualizados. Aguarde um atendente para continuar.'
+        : 'Por segurança, esta consulta exige o telefone verificado da conversa. Nenhum dado financeiro será enviado neste chat. Aguarde um atendente para continuar.',
     },
   });
   await transacao.salvarConversa(evento.lojaId, evento.contatoId, {

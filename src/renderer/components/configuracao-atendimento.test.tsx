@@ -2,10 +2,48 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfiguracaoAtendimento } from './configuracao-atendimento';
 
-describe('Configuração de atendimento', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('Editor do menu de atendimento', () => {
+  it('edita saudação e opções com prévia e salva a personalização', async () => {
+    const salvar = vi.spyOn(window.painel.atendimento, 'salvarConfiguracao');
+    render(<ConfiguracaoAtendimento nomeLoja="Loja Real" onChangeNomeLoja={vi.fn()} />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Salvar e habilitar menu' })).toBeEnabled(),
+    );
+    fireEvent.change(screen.getByLabelText('Saudação personalizada'), {
+      target: { value: 'Bom dia, seja bem-vindo!' },
+    });
+    fireEvent.change(screen.getByLabelText('1 — Cardápio'), {
+      target: { value: 'Cardápio fresquinho' },
+    });
+    expect(screen.getByText(/Bom dia, seja bem-vindo!\s*1 - Cardápio fresquinho/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar e habilitar menu' }));
+    await waitFor(() => {
+      expect(salvar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          saudacao: 'Bom dia, seja bem-vindo!',
+          rotulos: { cardapio: 'Cardápio fresquinho' },
+        }),
+      );
+    });
   });
+
+  it('não permite sobrescrever configuração se a leitura falhar', async () => {
+    vi.spyOn(window.painel.atendimento, 'configuracao').mockRejectedValueOnce(
+      new Error('falha IPC'),
+    );
+    const salvar = vi.spyOn(window.painel.atendimento, 'salvarConfiguracao');
+    render(<ConfiguracaoAtendimento nomeLoja="Loja Real" onChangeNomeLoja={vi.fn()} />);
+    expect(await screen.findByRole('status')).toHaveTextContent('Não foi possível carregar o menu');
+    expect(screen.getByRole('button', { name: 'Salvar e habilitar menu' })).toBeDisabled();
+    expect(salvar).not.toHaveBeenCalled();
+  });
+});
+
+describe('Configuração de atendimento', () => {
   it('permite salvar o nome operacional carregado pelo painel', async () => {
     const alterar = vi.fn();
     const salvar = vi.spyOn(window.painel.atendimento, 'salvarConfiguracao').mockResolvedValueOnce({
@@ -13,7 +51,9 @@ describe('Configuração de atendimento', () => {
       valor: { configurada: true, nomeLoja: 'Loja Real' },
     });
     render(<ConfiguracaoAtendimento nomeLoja="Loja Real" onChangeNomeLoja={alterar} />);
-
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Salvar e habilitar menu' })).toBeEnabled(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Salvar e habilitar menu' }));
 
     await waitFor(() => {
@@ -21,6 +61,8 @@ describe('Configuração de atendimento', () => {
         cardapioImagem: null,
         cardapioTexto: '',
         nomeLoja: 'Loja Real',
+        saudacao: '',
+        rotulos: {},
       });
     });
     expect(screen.getByRole('status')).toHaveTextContent('Atendimento automático configurado');
@@ -40,7 +82,9 @@ describe('Configuração de atendimento', () => {
       valor: { configurada: true, nomeLoja: 'Loja Real' },
     });
     render(<ConfiguracaoAtendimento nomeLoja="Loja Real" onChangeNomeLoja={vi.fn()} />);
-
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Importar imagem' })).toBeEnabled(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Importar imagem' }));
     await screen.findByAltText('Prévia do cardápio');
     fireEvent.change(screen.getByLabelText('Cardápio do dia'), {
@@ -56,6 +100,8 @@ describe('Configuração de atendimento', () => {
         },
         cardapioTexto: 'Pratos do dia',
         nomeLoja: 'Loja Real',
+        saudacao: '',
+        rotulos: {},
       });
     });
   });

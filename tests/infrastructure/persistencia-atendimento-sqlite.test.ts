@@ -31,6 +31,37 @@ async function comBancoTeste(executar: (caminhoBanco: string) => Promise<void>):
 }
 
 describe('PersistenciaAtendimentoSqlite', () => {
+  it('preserva menu personalizado, imagem e conversa LID ao reabrir o banco', async () => {
+    await comBancoTeste(async (caminhoBanco) => {
+      const configuracao = {
+        menu: { nomeLoja: 'Loja', saudacao: 'Bom dia!', rotulos: { cardapio: 'Pratos de hoje' } },
+        cardapioTexto: 'Confira o cardápio',
+        cardapioImagem: {
+          arquivoId: '123e4567-e89b-12d3-a456-426614174000.png',
+          nomeArquivo: 'cardapio.png',
+        },
+      };
+      const persistencia = new PersistenciaAtendimentoSqlite(caminhoBanco);
+      await persistencia.salvarConfiguracao('loja-teste', configuracao);
+      await criarRecebedorMensagemAtendimento(persistencia).executar(
+        criarEvento({ contatoId: '123456789@lid' }),
+      );
+      persistencia.fechar();
+      const reaberta = new PersistenciaAtendimentoSqlite(caminhoBanco);
+      try {
+        const resultado = await reaberta.executar(async (transacao) => ({
+          configuracao: await transacao.obterConfiguracao('loja-teste'),
+          conversa: await transacao.obterConversa('loja-teste', '123456789@lid'),
+        }));
+        expect(resultado).toMatchObject({
+          ok: true,
+          value: { configuracao, conversa: { estado: 'menu_apresentado' } },
+        });
+      } finally {
+        reaberta.fechar();
+      }
+    });
+  });
   it('persiste evento, conversa e outbox no mesmo commit', async () => {
     await comBancoTeste(async (caminhoBanco) => {
       const persistencia = new PersistenciaAtendimentoSqlite(caminhoBanco, [

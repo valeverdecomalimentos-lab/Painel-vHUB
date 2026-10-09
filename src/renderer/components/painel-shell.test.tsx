@@ -6,6 +6,24 @@ function abrirConfiguracoes(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
 }
 
+describe('Editor na página de Atendimento', () => {
+  it('oferece editor dentro de Atendimento e preserva rascunho ao alternar as abas', async () => {
+    render(<PainelShell version="0.1.0" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Atendimento' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu e cardápio' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Importar imagem' })).toBeEnabled(),
+    );
+    fireEvent.change(screen.getByLabelText('Cardápio do dia'), {
+      target: { value: 'Novidade de hoje' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Conexão e teste' }));
+    expect(screen.getByRole('button', { name: 'Gerar QR Code e conectar' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu e cardápio' }));
+    expect(screen.getByLabelText('Cardápio do dia')).toHaveValue('Novidade de hoje');
+  });
+});
+
 describe('PainelShell', () => {
   it.each([
     [

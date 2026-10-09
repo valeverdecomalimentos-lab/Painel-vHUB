@@ -32,7 +32,7 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['tests/**/*.test.ts', 'src/**/*.test.ts'],
+          include: ['tests/**/*.test.ts', 'src/**/*.test.ts', 'scripts/**/*.test.mjs'],
           exclude: ['tests/e2e/**', 'src/renderer/**', 'node_modules/**', 'out/**'],
           clearMocks: true,
           restoreMocks: true,

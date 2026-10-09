@@ -140,6 +140,108 @@ afterEach(() => {
 });
 
 describe('AdapterWhatsappWeb', () => {
+  it('não aplica o prazo de inicialização enquanto aguarda a leitura do QR válido', async () => {
+    vi.useFakeTimers();
+    const { adapter, cliente } = criarCenario();
+    await adapter.iniciar();
+    cliente.emitirQr('codigo-valido');
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(adapter.consultarStatus()).toMatchObject({
+      estado: 'aguardando_qr',
+      qrDataUrl: 'data:image/png;base64,codigo-valido',
+    });
+    cliente.emitirPronto();
+    expect(adapter.consultarStatus().estado).toBe('pronto');
+    await adapter.encerrar();
+  });
+  it('responde ao chat LID recebido sem tratar seus dígitos como telefone', async () => {
+    const { adapter, cliente } = criarCenario();
+    const recebidas: unknown[] = [];
+    adapter.observarMensagens((mensagem) => recebidas.push(mensagem));
+    await deixarPronto(adapter, cliente);
+    cliente.emitirMensagemRecebida({
+      corpo: 'Olá',
+      correlacao: 'entrada-lid',
+      possuiMidia: false,
+      recebidaEmSegundos: 1,
+      remetente: '123456789012345@lid',
+      tipo: 'chat',
+    });
+    expect(recebidas).toEqual([
+      {
+        contatoId: '123456789012345@lid',
+        conteudo: { tipo: 'texto', texto: 'Olá' },
+        correlacao: 'entrada-lid',
+        recebidaEmMs: 1_000,
+      },
+    ]);
+    await adapter.enviarMensagemAtendimento({
+      versao: 1,
+      idempotencia: 'menu-lid',
+      lojaId: 'loja-a',
+      contatoId: '123456789012345@lid',
+      correlacaoOrigem: 'entrada-lid',
+      finalidade: 'atendimento_solicitado',
+      criadaEmMs: 1_000,
+      conteudo: { tipo: 'texto', texto: 'Olá! 1 - Cardápio' },
+    });
+    expect(cliente.resolverNumeroRegistrado).not.toHaveBeenCalled();
+    expect(cliente.enviarTexto).toHaveBeenCalledWith('123456789012345@lid', 'Olá! 1 - Cardápio', {
+      linkPreview: false,
+      sendSeen: false,
+    });
+  });
+
+  it('bloqueia LID não observado e não o aceita no envio manual', async () => {
+    const { adapter, cliente } = criarCenario();
+    await deixarPronto(adapter, cliente);
+    await expect(
+      adapter.enviarMensagemAtendimento({
+        versao: 1,
+        idempotencia: 'menu-lid',
+        lojaId: 'loja-a',
+        contatoId: '123456789012@lid',
+        correlacaoOrigem: 'entrada-lid',
+        finalidade: 'atendimento_solicitado',
+        criadaEmMs: 1_000,
+        conteudo: { tipo: 'texto', texto: 'Olá' },
+      }),
+    ).rejects.toMatchObject({ codigo: 'TELEFONE_INVALIDO' });
+    await expect(
+      adapter.enviarMensagemManual({ telefone: '123456789012@lid', mensagem: 'Olá' }),
+    ).rejects.toMatchObject({ codigo: 'TELEFONE_INVALIDO' });
+    expect(cliente.enviarTexto).not.toHaveBeenCalled();
+    expect(cliente.resolverNumeroRegistrado).not.toHaveBeenCalled();
+  });
+
+  it('descarta autorização reativa LID após reconexão', async () => {
+    const { adapter, cliente } = criarCenario();
+    await deixarPronto(adapter, cliente);
+    cliente.emitirMensagemRecebida({
+      corpo: 'Olá',
+      correlacao: 'entrada-lid',
+      possuiMidia: false,
+      recebidaEmSegundos: 1,
+      remetente: '123456789012@lid',
+      tipo: 'chat',
+    });
+    await adapter.encerrar();
+    await deixarPronto(adapter, cliente);
+    await expect(
+      adapter.enviarMensagemAtendimento({
+        versao: 1,
+        idempotencia: 'menu-lid',
+        lojaId: 'loja-a',
+        contatoId: '123456789012@lid',
+        correlacaoOrigem: 'entrada-lid',
+        finalidade: 'atendimento_solicitado',
+        criadaEmMs: 1_000,
+        conteudo: { tipo: 'texto', texto: 'Olá' },
+      }),
+    ).rejects.toMatchObject({ codigo: 'TELEFONE_INVALIDO' });
+    expect(cliente.enviarTexto).not.toHaveBeenCalled();
+  });
   it('não reinicia o navegador quando iniciar é repetido antes do QR', async () => {
     const { adapter, cliente, criarCliente } = criarCenario();
     await adapter.iniciar();
@@ -391,19 +493,29 @@ describe('AdapterWhatsappWeb', () => {
     });
   });
 
-  it('envia imagem controlada com o texto do cardápio como legenda', async () => {
+  it.each(['telefone', 'lid'])('envia imagem com legenda ao contato %s', async (tipo) => {
     const diretorioMidias = await mkdtemp(join(tmpdir(), 'vhub-cardapio-'));
     const arquivoId = '123e4567-e89b-12d3-a456-426614174000.png';
     await writeFile(join(diretorioMidias, arquivoId), Buffer.from('imagem'));
     try {
       const { adapter, cliente } = criarCenario({ diretorioMidias });
       await deixarPronto(adapter, cliente);
+      const contatoId = tipo === 'lid' ? '123456789012@lid' : '31999999999';
+      if (tipo === 'lid')
+        cliente.emitirMensagemRecebida({
+          corpo: '1',
+          correlacao: 'entrada-1',
+          possuiMidia: false,
+          recebidaEmSegundos: 1,
+          remetente: contatoId,
+          tipo: 'chat',
+        });
 
       await adapter.enviarMensagemAtendimento({
         versao: 1,
         idempotencia: 'cardapio-1',
         lojaId: 'loja-a',
-        contatoId: '31999999999',
+        contatoId,
         correlacaoOrigem: 'entrada-1',
         finalidade: 'atendimento_solicitado',
         criadaEmMs: 1_000,
@@ -411,7 +523,7 @@ describe('AdapterWhatsappWeb', () => {
       });
 
       expect(cliente.enviarMidia).toHaveBeenCalledWith(
-        '5531999999999@c.us',
+        tipo === 'lid' ? contatoId : '5531999999999@c.us',
         {
           dadosBase64: Buffer.from('imagem').toString('base64'),
           mime: 'image/png',

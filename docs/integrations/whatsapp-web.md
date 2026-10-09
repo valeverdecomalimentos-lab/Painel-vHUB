@@ -40,17 +40,29 @@ continuam desabilitadas até passarem pelos casos de uso e gates próprios de D-
 ## Entrada e resposta automática
 
 O evento `message` do cliente web é reduzido a correlação, remetente, horário, tipo e indicador de
-mídia. Apenas contatos individuais no formato de telefone `@c.us` entram no atendimento; grupos,
-status, mensagens próprias, remetentes sem telefone verificável e textos acima do limite são
-ignorados. Identificadores `@lid` ainda não são convertidos em telefone e, por segurança, não podem
-acessar o fluxo financeiro.
+mídia. Contatos individuais `@c.us` e `@lid` entram no atendimento; grupos, status, mensagens próprias,
+remetentes inválidos e textos acima do limite são ignorados. O LID permanece um endereço opaco, nunca
+um telefone: menu e cardápio respondem no chat original, sem exigir conversão LID/telefone. O adapter
+só aceita saída LID para contatos observados na geração atual; reconexão limpa essa autorização.
+Consultas financeiras exigem telefone verificado e não agendam ferramenta para LID. A consulta com
+evidência Consumer vigente continua pendente, conforme o ADR-0015.
 
 Cada evento elegível segue para a transação SQLite. A resposta textual é reservada uma vez,
 enviada pela sessão da loja ativa e marcada como `enviada` somente depois do retorno do adapter.
 Falha comprovadamente anterior ao envio vira `falha_confirmada`; falha depois da chamada externa vira
 `indeterminada`. Nenhuma delas é reenviada automaticamente. O reinício também converte saídas
-`pendente` ou `enviando` em `indeterminada`. Resposta automática com imagem permanece desabilitada até
-o contrato de mídia e a publicação do cardápio serem concluídos.
+`pendente` ou `enviando` em `indeterminada`. O cardápio publicado já aceita imagem com legenda pelo
+mesmo executor, sujeito à validação do arquivo e da geração da sessão antes da chamada externa.
+
+Em **Atendimento → Menu e cardápio**, o operador edita nome da loja, saudação, nomes das quatro opções,
+texto/legenda e imagem PNG/JPEG/WEBP. A prévia do menu usa a mesma regra do domínio e a publicação usa
+IPC validado e SQLite por loja; falha ao carregar bloqueia a gravação para não apagar a configuração.
+Rascunhos são preservados ao alternar entre as abas de conexão e edição. A publicação vale para os
+próximos pedidos de cardápio; o operador deve substituir o material diariamente.
+
+Texto livre e delivery têm orientação determinística enquanto a execução de IA e catálogo não estiver
+conectada. Não confirmam pedido, preço, estoque nem prazo. Handoff suspende também comandos numéricos
+e cardápio até a liberação humana; não autoriza a IA a retomar a conversa sozinha.
 
 O piloto está descrito em [dois celulares próprios](../operations/piloto-whatsapp-dois-celulares.md).
 O aplicativo permite uma instância por perfil e aguarda encerrar o navegador ao sair. Eventos de
@@ -62,6 +74,9 @@ Comandos de conexão concorrentes são recusados até a operação atual termina
 essa operação e impede novas conexões. O renderer não fornece identificador de loja para criar caminho
 ou sessão. Eventos de uma sessão em falha e conversões de QR substituídas ou concluídas após o
 pareamento são ignorados.
+
+O watchdog de inicialização termina quando um QR válido fica disponível; ele não limita o tempo
+humano de leitura. Renovação e falhas do QR continuam sob os eventos do WhatsApp, sem envio automático.
 
 Em 2026-09-29, o smoke local abriu o navegador pelo Electron e gerou QR real em perfil temporário.
 O perfil foi removido ao final. A validação de pareamento, persistência da sessão e envio/recebimento
@@ -139,6 +154,14 @@ qualquer estado -> encerrando -> desconectada
 - A tela expõe estado sanitizado, última mudança, erro classificado e ação de recuperação.
 - Uma rejeição interna conhecida do `whatsapp-web.js` durante a reinjeção é capturada, degrada a
   sessão e exige reconexão; nenhum detalhe da exceção ou conteúdo de conversa é exposto.
+- A versão 1.34.7 recebe no `postinstall` a correção local fail-closed para navegação durante a
+  injeção: `waitForFunction` nos dois pontos de espera e ouvinte `framenavigated` registrado antes
+  da primeira injeção. Fonte ou versão inesperada interrompe a instalação em vez de seguir sem o
+  controle homologado.
+- Na versão web `2.3000.1049850526`, a chave `MsgKey` não expõe mais `_serialized`. A injeção
+  recupera a correlação por `toString()` e consulta a mensagem enviada pela mesma chave canônica.
+  Não depende do campo ofuscado `$1`, não altera o modelo original nem remove o filtro `isNewMsg`.
+  Mensagem sem chave válida gera aviso sanitizado, sem interromper o próximo recebimento.
 - Arquivo de diagnóstico contém versões, capacidades, métricas e correlações, sem material de sessão.
 - Outbox contém destinatário e conteúdo e segue retenção, criptografia e exclusão do ADR-0011.
 
@@ -163,4 +186,21 @@ outbox unitária e recuperação conservadora estão implementados e testados. O
 assistido de entrada e menu com as duas contas próprias, incluindo restauração da sessão. Campanhas,
 retenção e consultas Consumer continuam fora deste executor. A mídia do cardápio já usa repositório
 local controlado, PNG/JPEG/WEBP com assinatura validada e limite de 16 MB; o texto segue como legenda.
-Na incompatibilidade conhecida da biblioteca, a mesma mídia é repetida uma vez como documento.
+Antes de enviar, o adapter aplica a compatibilidade observada em `core/sender.js` do legado: o
+`__x_id` interno continua no modelo de mídia, mas deixa de ser enumerável para não substituir o ID
+da mensagem. Na incompatibilidade conhecida da biblioteca, a mesma mídia é repetida uma vez como
+documento. Erros genéricos não recebem retry.
+
+Validação local em 2026-10-09 cobre LID, menu personalizado, imagem/legenda, handoff, restrição
+financeira, deduplicação e persistência. Confirmação de recebimento real depende do piloto no celular;
+teste automatizado não equivale a recibo do WhatsApp.
+
+No piloto de 2026-10-09, após aplicar essa compatibilidade no perfil `painel-vhub`, uma entrada
+real gerou saída de imagem com legenda, estado `enviada` e identificador externo persistido.
+Isso comprova retorno do adapter, não leitura ou entrega no celular. A saudação e o menu completo
+continuam sujeitos à confirmação com uma nova mensagem `OI` ou `MENU` pelo contato de teste.
+
+Limites desta fatia: a interface recupera nome e identificador da imagem publicada, mas a prévia
+visual aparece somente após importar. A ação administrativa de liberar um handoff pela interface,
+a execução de IA, a consulta financeira com Consumer e pedidos estruturados ainda estão pendentes.
+O menu editável e a orientação de delivery não devem ser apresentados como cobertura integral.

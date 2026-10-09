@@ -7,11 +7,13 @@ const cenario = vi.hoisted(() => ({
   encerrar: vi.fn<() => Promise<void>>(),
   enviar: vi.fn<() => Promise<{ id: { id: string } }>>(),
   eventos: new Map<string, (...argumentos: unknown[]) => void>(),
+  avaliarPagina: vi.fn<(tarefa: () => void) => Promise<void>>(),
 }));
 
 vi.mock('whatsapp-web.js', () => ({
   default: {
     Client: class {
+      readonly pupPage = { evaluate: cenario.avaliarPagina };
       constructor(opcoes: { puppeteer: { signal: AbortSignal } }) {
         cenario.criar(opcoes);
       }
@@ -60,14 +62,40 @@ beforeEach(() => {
   cenario.inicializar.mockResolvedValue();
   cenario.encerrar.mockResolvedValue();
   cenario.enviar.mockResolvedValue({ id: { id: 'midia-1' } });
+  cenario.avaliarPagina.mockResolvedValue();
   cenario.eventos.clear();
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('ciclo de vida do cliente WhatsApp real', () => {
+  it('aplica a compatibilidade do legado sem copiar o ID interno da mídia para a mensagem', async () => {
+    const midia = { __x_id: 'id-interno', dados: 'imagem' };
+    const processador = { processMediaData: () => Promise.resolve(midia) };
+    vi.stubGlobal('WWebJS', processador);
+    cenario.avaliarPagina.mockImplementation((tarefa) => {
+      tarefa();
+      return Promise.resolve();
+    });
+    const cliente = criarClienteReal(CONFIGURACAO);
+    const imagem = { dadosBase64: 'AA==', mime: 'image/png', nomeArquivo: 'cardapio.png' };
+    await cliente.enviarMidia('123456789@lid', imagem, 'Cardápio de hoje', {
+      linkPreview: false,
+      sendSeen: false,
+    });
+    const processarCorrigido = processador.processMediaData;
+    const processada = await processador.processMediaData();
+    expect(processada.__x_id).toBe('id-interno');
+    expect({ ...processada }).toEqual({ dados: 'imagem' });
+    await cliente.enviarMidia('123456789@lid', imagem, 'Cardápio', {
+      linkPreview: false,
+      sendSeen: false,
+    });
+    expect(processador.processMediaData).toBe(processarCorrigido);
+  });
   it('captura somente rejeição interna da biblioteca e permite remover o monitor', () => {
     const observador = vi.fn();
     const quantidadeAntes = process.listenerCount('unhandledRejection');
@@ -108,6 +136,79 @@ describe('ciclo de vida do cliente WhatsApp real', () => {
         tipo: 'chat',
       },
     ]);
+  });
+
+  it('publica o endereço LID original sem inferir telefone nem bloquear o atendimento', () => {
+    const cliente = criarClienteReal(CONFIGURACAO);
+    const recebidas: unknown[] = [];
+    cliente.aoReceberMensagem((mensagem) => recebidas.push(mensagem));
+
+    cenario.eventos.get('message')?.({
+      body: 'Olá',
+      from: '123456789@lid',
+      fromMe: false,
+      hasMedia: false,
+      id: { _serialized: 'evento-lid-1' },
+      timestamp: 1_700_000_000,
+      type: 'chat',
+    });
+
+    expect(recebidas).toEqual([
+      {
+        corpo: 'Olá',
+        correlacao: 'evento-lid-1',
+        possuiMidia: false,
+        recebidaEmSegundos: 1_700_000_000,
+        remetente: '123456789@lid',
+        tipo: 'chat',
+      },
+    ]);
+  });
+
+  it('sinaliza chave ausente sem quebrar o próximo recebimento nem registrar conteúdo', () => {
+    const avisar = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      const cliente = criarClienteReal(CONFIGURACAO);
+      const receber = vi.fn();
+      cliente.aoReceberMensagem(receber);
+      const mensagem = {
+        body: 'conteúdo privado',
+        from: '123456789@lid',
+        fromMe: false,
+        hasMedia: false,
+        timestamp: 1_700_000_000,
+        type: 'chat',
+      };
+      cenario.eventos.get('message')?.({ ...mensagem, id: { $1: 'chave-obfuscada' } });
+      cenario.eventos.get('message')?.({ ...mensagem, id: undefined });
+      expect(receber).not.toHaveBeenCalled();
+      expect(avisar).toHaveBeenCalledTimes(2);
+      expect(avisar).toHaveBeenCalledWith(expect.not.stringContaining('conteúdo privado'), {
+        code: 'CORRELACAO_WHATSAPP_INVALIDA',
+      });
+      cenario.eventos.get('message')?.({ ...mensagem, id: { _serialized: 'chave-canonica' } });
+      expect(receber).toHaveBeenCalledOnce();
+    } finally {
+      avisar.mockRestore();
+    }
+  });
+
+  it('ignora mensagens próprias também quando chegam com endereço LID', () => {
+    const cliente = criarClienteReal(CONFIGURACAO);
+    const recebidas: unknown[] = [];
+    cliente.aoReceberMensagem((mensagem) => recebidas.push(mensagem));
+
+    cenario.eventos.get('message')?.({
+      body: 'Olá',
+      from: '123456789@lid',
+      fromMe: true,
+      hasMedia: false,
+      id: { _serialized: 'evento-lid-2' },
+      timestamp: 1_700_000_000,
+      type: 'chat',
+    });
+
+    expect(recebidas).toEqual([]);
   });
 
   it('repete a mídia como documento apenas na falha conhecida da biblioteca', async () => {

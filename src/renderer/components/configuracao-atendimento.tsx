@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { ImagemCardapioImportada } from '@contracts/configuracao-atendimento';
+import type {
+  ImagemCardapioImportada,
+  ImagemCardapio,
+  EntradaConfiguracaoAtendimento,
+} from '@contracts/configuracao-atendimento';
+import { EditorMenuAtendimento } from './editor-menu-atendimento';
 
 type ConfiguracaoAtendimentoProps = Readonly<{
   erroCarregamento?: string | null;
@@ -24,7 +29,7 @@ export function ConfiguracaoAtendimento({
     >
       <p className="text-sm font-medium text-primary">Atendimento automático</p>
       <h2 className="mt-2 text-xl font-semibold tracking-tight" id="configuracao-atendimento">
-        Identidade da conversa
+        Menu e cardápio do atendimento
       </h2>
       <p className="mt-3 text-sm leading-6 text-muted-foreground">
         Este nome aparece na saudação enviada quando o cliente inicia uma conversa.
@@ -40,6 +45,11 @@ export function ConfiguracaoAtendimento({
           onChangeNomeLoja(evento.target.value);
         }}
         value={nomeLoja}
+      />
+      <EditorMenuAtendimento
+        nomeLoja={nomeLoja}
+        valor={operacao.personalizacao}
+        onChange={operacao.setPersonalizacao}
       />
       <label className="mt-4 block text-sm font-medium" htmlFor="cardapio-texto">
         Cardápio do dia
@@ -73,6 +83,7 @@ export function ConfiguracaoAtendimento({
             <span className="text-sm text-muted-foreground">{operacao.imagem.nomeArquivo}</span>
             <button
               className="text-sm text-destructive"
+              disabled={operacao.ocupado}
               onClick={() => {
                 operacao.removerImagem();
               }}
@@ -111,57 +122,86 @@ export function ConfiguracaoAtendimento({
 
 function useConfiguracaoAtendimento(nomeLoja: string) {
   const [ocupado, setOcupado] = useState(false);
+  const [carregada, setCarregada] = useState(false);
+  const [personalizacao, setPersonalizacao] = useState<
+    Pick<EntradaConfiguracaoAtendimento, 'saudacao' | 'rotulos'>
+  >({});
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [cardapioTexto, setCardapioTexto] = useState('');
   const imagemCardapio = useImagemCardapio(setMensagem, setOcupado);
 
   useEffect(() => {
-    void window.painel.atendimento.configuracao().then((resultado) => {
-      if (resultado.ok) {
-        setCardapioTexto(resultado.valor.cardapioTexto ?? '');
-        const atual = resultado.valor.cardapioImagem;
-        if (atual) imagemCardapio.definir({ ...atual, previewDataUrl: '' });
-      }
-    });
+    let ativa = true;
+    void window.painel.atendimento
+      .configuracao()
+      .then((resultado) => {
+        if (!ativa) return;
+        if (resultado.ok) {
+          setCardapioTexto(resultado.valor.cardapioTexto ?? '');
+          setPersonalizacao({
+            saudacao: resultado.valor.saudacao ?? '',
+            rotulos: resultado.valor.rotulos ?? {},
+          });
+          const atual = resultado.valor.cardapioImagem;
+          if (atual) imagemCardapio.definir({ ...atual, previewDataUrl: '' });
+          setCarregada(true);
+        } else {
+          setMensagem(resultado.erro.mensagem);
+        }
+      })
+      .catch(() => {
+        if (ativa)
+          setMensagem(
+            'Não foi possível carregar o menu. Reabra esta página para tentar novamente.',
+          );
+      });
+    return () => {
+      ativa = false;
+    };
   }, []);
 
-  async function salvar(): Promise<void> {
-    setOcupado(true);
-    setMensagem(null);
-    try {
-      const resultado = await window.painel.atendimento.salvarConfiguracao({
-        cardapioImagem:
-          imagemCardapio.imagem === null
-            ? null
-            : {
-                arquivoId: imagemCardapio.imagem.arquivoId,
-                nomeArquivo: imagemCardapio.imagem.nomeArquivo,
-              },
-        cardapioTexto,
-        nomeLoja,
-      });
-      setMensagem(
-        resultado.ok
-          ? 'Atendimento automático configurado para esta loja.'
-          : resultado.erro.mensagem,
-      );
-    } catch {
-      setMensagem('Não foi possível salvar a configuração do atendimento.');
-    } finally {
-      setOcupado(false);
-    }
-  }
+  const entrada = {
+    ...personalizacao,
+    cardapioImagem: imagemPersistida(imagemCardapio.imagem),
+    cardapioTexto,
+    nomeLoja,
+  };
 
   return {
     cardapioTexto,
     imagem: imagemCardapio.imagem,
     importarImagem: imagemCardapio.importar,
     mensagem,
-    ocupado,
+    ocupado: ocupado || !carregada,
+    personalizacao,
+    setPersonalizacao,
     removerImagem: imagemCardapio.remover,
-    salvar,
+    salvar: () => salvarAtendimento(entrada, setMensagem, setOcupado),
     setCardapioTexto,
   };
+}
+
+function imagemPersistida(imagem: ImagemCardapioImportada | null): ImagemCardapio | null {
+  return imagem === null ? null : { arquivoId: imagem.arquivoId, nomeArquivo: imagem.nomeArquivo };
+}
+
+async function salvarAtendimento(
+  entrada: EntradaConfiguracaoAtendimento,
+  setMensagem: (mensagem: string | null) => void,
+  setOcupado: (ocupado: boolean) => void,
+): Promise<void> {
+  setOcupado(true);
+  setMensagem(null);
+  try {
+    const resultado = await window.painel.atendimento.salvarConfiguracao(entrada);
+    setMensagem(
+      resultado.ok ? 'Atendimento automático configurado para esta loja.' : resultado.erro.mensagem,
+    );
+  } catch {
+    setMensagem('Não foi possível salvar a configuração do atendimento.');
+  } finally {
+    setOcupado(false);
+  }
 }
 
 function useImagemCardapio(

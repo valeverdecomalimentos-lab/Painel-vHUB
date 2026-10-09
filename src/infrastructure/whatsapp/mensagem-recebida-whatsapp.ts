@@ -17,7 +17,8 @@ const LIMITE_MENSAGEM = 4_096;
 export function normalizarMensagemRecebida(
   mensagem: MensagemRecebidaClienteWhatsapp,
 ): MensagemWhatsappRecebida | null {
-  if (!/^\d{8,15}@c\.us$/.test(mensagem.remetente)) return null;
+  const contatoId = identificarContato(mensagem.remetente);
+  if (contatoId === null) return null;
   if (!mensagem.correlacao.trim() || mensagem.correlacao.length > 160) return null;
   if (
     !Number.isSafeInteger(mensagem.recebidaEmSegundos) ||
@@ -26,7 +27,6 @@ export function normalizarMensagemRecebida(
   ) {
     return null;
   }
-  const contatoId = mensagem.remetente.slice(0, -5);
   const texto = mensagem.corpo.trim();
   if (mensagem.tipo === 'chat' && texto.length > LIMITE_MENSAGEM) return null;
   const conteudo =
@@ -39,6 +39,11 @@ export function normalizarMensagemRecebida(
     correlacao: mensagem.correlacao,
     recebidaEmMs: mensagem.recebidaEmSegundos * 1_000,
   };
+}
+
+function identificarContato(remetente: string): string | null {
+  if (/^\d{8,15}@c\.us$/.test(remetente)) return remetente.slice(0, -5);
+  return /^\d{1,20}@lid$/.test(remetente) ? remetente : null;
 }
 
 function categoriaMidia(tipo: string): 'audio' | 'documento' | 'imagem' | 'video' | 'outro' {

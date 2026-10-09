@@ -6,6 +6,38 @@ import {
 } from './configuracao-atendimento';
 
 describe('configuração de atendimento', () => {
+  it('valida e preserva saudação e nomes personalizados no contrato IPC', () => {
+    const entrada = {
+      nomeLoja: 'Loja',
+      saudacao: '  Bom dia!  ',
+      rotulos: { cardapio: '  Ofertas de hoje  ' },
+    };
+    expect(validarEntradaConfiguracaoAtendimento(entrada)).toEqual({
+      nomeLoja: 'Loja',
+      saudacao: 'Bom dia!',
+      rotulos: { cardapio: 'Ofertas de hoje' },
+    });
+    const estado = {
+      ...entrada,
+      saudacao: 'Bom dia!',
+      rotulos: { cardapio: 'Ofertas de hoje' },
+      configurada: true,
+    };
+    expect(validarEstadoConfiguracaoAtendimento(estado)).toEqual(estado);
+  });
+
+  it.each([
+    { saudacao: 'a'.repeat(241) },
+    { rotulos: { cardapio: '' } },
+    { rotulos: { cardapio: 'Uma\nOutra' } },
+    { rotulos: { cardapio: 'a'.repeat(81) } },
+    { rotulos: { quinta: 'Outra opção' } },
+    { rotulos: null },
+  ])('recusa personalização inválida %#', (personalizacao) => {
+    expect(() =>
+      validarEntradaConfiguracaoAtendimento({ nomeLoja: 'Loja', ...personalizacao }),
+    ).toThrow();
+  });
   it('normaliza o nome operacional da loja', () => {
     expect(validarEntradaConfiguracaoAtendimento({ nomeLoja: '  Mercado Central  ' })).toEqual({
       nomeLoja: 'Mercado Central',

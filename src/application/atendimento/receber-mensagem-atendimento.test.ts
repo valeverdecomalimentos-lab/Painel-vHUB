@@ -93,6 +93,70 @@ function evento(alteracoes: Partial<EventoMensagemRecebida> = {}): EventoMensage
 }
 
 describe('receber mensagem de atendimento', () => {
+  it('responde ao LID com menu personalizado, sem nenhuma consulta financeira', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.configuracao = {
+      menu: {
+        nomeLoja: 'Loja',
+        saudacao: 'Bom dia!',
+        rotulos: { cardapio: 'Cardápio fresquinho' },
+      },
+    };
+    await criarRecebedorMensagemAtendimento(persistencia).executar(
+      evento({ contatoId: '123456789@lid' }),
+    );
+    expect(persistencia.mensagens[0]).toMatchObject({
+      contatoId: '123456789@lid',
+      conteudo: { texto: expect.stringContaining('Bom dia!\n1 - Cardápio fresquinho') },
+    });
+    expect(persistencia.processamentos).toHaveLength(0);
+  });
+
+  it.each(['1', '2'])('não agenda consulta financeira %s para LID sem telefone', async (opcao) => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:123456789@lid', {
+      estado: 'menu_outros',
+      ultimaInteracaoEmMs: 1_000,
+    });
+    await criarRecebedorMensagemAtendimento(persistencia).executar(
+      evento({ contatoId: '123456789@lid', conteudo: { tipo: 'texto', texto: opcao } }),
+    );
+    expect(persistencia.processamentos).toHaveLength(0);
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      texto: expect.stringContaining('telefone verificado'),
+    });
+  });
+
+  it.each(['1', '3', 'menu'])(
+    'mantém a automação suspensa durante atendimento humano: %s',
+    async (texto) => {
+      const persistencia = new PersistenciaAtendimentoTeste();
+      persistencia.conversas.set('loja-teste:contato-teste', {
+        estado: 'aguardando_humano',
+        ultimaInteracaoEmMs: 1_000,
+      });
+      const resultado = await criarRecebedorMensagemAtendimento(persistencia).executar(
+        evento({ conteudo: { tipo: 'texto', texto } }),
+      );
+      expect(resultado).toEqual({ ok: true, value: 'ignorado_automacao' });
+      expect(persistencia.mensagens).toHaveLength(0);
+    },
+  );
+
+  it('orienta sobre delivery sem confirmar pedido, disponibilidade ou preço', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:contato-teste', {
+      estado: 'menu_apresentado',
+      ultimaInteracaoEmMs: 1_000,
+    });
+    await criarRecebedorMensagemAtendimento(persistencia).executar(
+      evento({ conteudo: { tipo: 'texto', texto: '2' } }),
+    );
+    expect(persistencia.mensagens).toHaveLength(1);
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      texto: expect.stringContaining('dependem da confirmação da loja'),
+    });
+  });
   it('reserva o evento e cria menu e conversa na mesma transação', async () => {
     const persistencia = new PersistenciaAtendimentoTeste();
     const recebedor = criarRecebedorMensagemAtendimento(persistencia);
@@ -185,7 +249,10 @@ describe('receber mensagem de atendimento', () => {
 
     expect(resultado).toEqual({ ok: true, value: 'encaminhado_para_intencao' });
     expect(persistencia.processamentos[0]?.motivo).toBe('classificar_intencao');
-    expect(persistencia.mensagens).toHaveLength(0);
+    expect(persistencia.mensagens).toHaveLength(1);
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      texto: expect.stringContaining('MENU'),
+    });
   });
 
   it('encaminha pedido por atendente e suspende a automação', async () => {
@@ -239,20 +306,22 @@ describe('receber mensagem de atendimento', () => {
 
   it('mantém o contexto de Outros e enfileira a ferramenta financeira solicitada', async () => {
     const persistencia = new PersistenciaAtendimentoTeste();
-    persistencia.conversas.set('loja-teste:contato-teste', {
+    persistencia.conversas.set('loja-teste:5531999999999', {
       estado: 'menu_outros',
       ultimaInteracaoEmMs: 1_000,
     });
     const recebedor = criarRecebedorMensagemAtendimento(persistencia);
 
     await expect(
-      recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: '2' } })),
+      recebedor.executar(
+        evento({ contatoId: '5531999999999', conteudo: { tipo: 'texto', texto: '2' } }),
+      ),
     ).resolves.toEqual({ ok: true, value: 'aguardando_ferramenta' });
     expect(persistencia.processamentos[0]).toMatchObject({ motivo: 'consultar_ultimas_compras' });
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
       texto: expect.stringContaining('ainda não está disponível'),
     });
-    expect(persistencia.conversas.get('loja-teste:contato-teste')?.estado).toBe(
+    expect(persistencia.conversas.get('loja-teste:5531999999999')?.estado).toBe(
       'aguardando_humano',
     );
   });

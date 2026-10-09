@@ -30,6 +30,7 @@ const FALHAS_ANTES_DO_ENVIO = new Set([
   'MENSAGEM_INVALIDA',
   'NUMERO_SEM_WHATSAPP',
   'TELEFONE_INVALIDO',
+  'MIDIA_INVALIDA',
 ]);
 
 export class AtendimentoWhatsapp {
@@ -99,6 +100,9 @@ export class AtendimentoWhatsapp {
     if (!resultado.ok) {
       throw new Error('A entrada do atendimento não pôde ser persistida.');
     }
+    if (resultado.value === 'falha_configuracao') {
+      throw new Error('O menu de atendimento não está configurado.');
+    }
     const saida = await this.persistencia.reservarMensagem(lojaId, mensagem.correlacao);
     if (saida === undefined) return;
 
@@ -109,6 +113,7 @@ export class AtendimentoWhatsapp {
       await this.persistencia.concluirMensagem(saida.idempotencia, {
         estado: falhaComprovadamenteSemEnvio(erro) ? 'falha_confirmada' : 'indeterminada',
       });
+      this.registrarFalha('FALHA_PROCESSAMENTO_ATENDIMENTO');
       return;
     }
 

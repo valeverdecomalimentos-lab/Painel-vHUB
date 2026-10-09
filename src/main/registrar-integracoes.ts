@@ -162,6 +162,7 @@ async function obterConfiguracaoAtendimento(): Promise<
       cardapioTexto: resultado.value?.cardapioTexto ?? '',
       configurada: resultado.value !== undefined,
       nomeLoja: resultado.value?.menu.nomeLoja ?? null,
+      ...obterPersonalizacaoMenu(resultado.value?.menu),
     });
   } catch (erro) {
     return falha(
@@ -170,6 +171,16 @@ async function obterConfiguracaoAtendimento(): Promise<
       'Não foi possível consultar a configuração do atendimento.',
     );
   }
+}
+
+function obterPersonalizacaoMenu(
+  menu: Pick<EstadoConfiguracaoAtendimento, 'saudacao' | 'rotulos'> | undefined,
+) {
+  if (!menu) return {};
+  return {
+    ...(menu.saudacao === undefined ? {} : { saudacao: menu.saudacao }),
+    ...(menu.rotulos === undefined ? {} : { rotulos: menu.rotulos }),
+  };
 }
 
 async function salvarConfiguracaoAtendimento(
@@ -182,13 +193,19 @@ async function salvarConfiguracaoAtendimento(
     await persistenciaAtendimento.salvarConfiguracao(await obterLojaAtiva(), {
       ...(entrada.cardapioImagem === undefined ? {} : { cardapioImagem: entrada.cardapioImagem }),
       ...(entrada.cardapioTexto === undefined ? {} : { cardapioTexto: entrada.cardapioTexto }),
-      menu: { nomeLoja: entrada.nomeLoja },
+      menu: {
+        nomeLoja: entrada.nomeLoja,
+        ...(entrada.saudacao === undefined ? {} : { saudacao: entrada.saudacao }),
+        ...(entrada.rotulos === undefined ? {} : { rotulos: entrada.rotulos }),
+      },
     });
     return sucesso({
       ...(entrada.cardapioImagem === undefined ? {} : { cardapioImagem: entrada.cardapioImagem }),
       ...(entrada.cardapioTexto === undefined ? {} : { cardapioTexto: entrada.cardapioTexto }),
       configurada: true,
       nomeLoja: entrada.nomeLoja,
+      ...(entrada.saudacao === undefined ? {} : { saudacao: entrada.saudacao }),
+      ...(entrada.rotulos === undefined ? {} : { rotulos: entrada.rotulos }),
     });
   } catch (erro) {
     return falha(
