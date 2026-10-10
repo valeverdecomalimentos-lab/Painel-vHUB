@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- sessão e eventos do mesmo adapter permanecem coesos */
 import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import type { MensagemSaidaAtendimento } from '@contracts/index';
 import {
   criarClienteReal,
@@ -73,6 +74,7 @@ function normalizarTelefone(telefone: string): string | null {
 }
 
 export class AdapterWhatsappWeb {
+  private readonly instanciaId = randomUUID();
   private readonly clientId: string;
   private readonly dependencias: DependenciasAdapterWhatsappWeb;
   private readonly diretorioSessoes: string;
@@ -137,6 +139,31 @@ export class AdapterWhatsappWeb {
     return () => this.observadoresMensagem.delete(observador);
   }
 
+  async obterTelefoneVerificado(contatoId: string): Promise<string | null> {
+    if (this.estado !== 'pronto') return null;
+    if (/^\d{8,15}$/.test(contatoId)) return contatoId;
+    const cliente = this.cliente;
+    const geracao = this.geracao;
+    if (!cliente?.resolverTelefoneContato || !this.contatosLidRecebidos.has(contatoId)) return null;
+    try {
+      const telefone = await limitarTempo(
+        cliente.resolverTelefoneContato(contatoId),
+        this.tempoLimiteEnvioMs,
+      );
+      return this.sessaoAtual(cliente, geracao) &&
+        typeof telefone === 'string' &&
+        /^\d{8,15}$/.test(telefone)
+        ? telefone
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  obterIdentificadorSessao(): string {
+    return `${this.instanciaId}:${String(this.geracao)}`;
+  }
+
   iniciar(): Promise<StatusWhatsappWeb> {
     if (this.estado === 'pronto' || this.estado === 'aguardando_qr') {
       return Promise.resolve(this.consultarStatus());
@@ -196,7 +223,12 @@ export class AdapterWhatsappWeb {
   async enviarMensagemAtendimento(
     mensagem: MensagemSaidaAtendimento,
   ): Promise<ComprovanteEnvioManualWhatsapp> {
-    if (mensagem.conteudo.tipo === 'texto' && !mensagem.contatoId.endsWith('@lid')) {
+    if (
+      mensagem.conteudo.tipo === 'texto' &&
+      !mensagem.contatoId.endsWith('@lid') &&
+      mensagem.validaAteEmMs === undefined &&
+      mensagem.sessaoCanalId === undefined
+    ) {
       return this.enviarMensagemManual({
         telefone: mensagem.contatoId,
         mensagem: mensagem.conteudo.texto,
@@ -219,11 +251,12 @@ export class AdapterWhatsappWeb {
       const destinatario = telefone.endsWith('@lid')
         ? telefone
         : await this.resolverDestinatario(cliente, telefone);
+      this.validarPrazoMensagem(mensagem);
       const identificadorExterno = await this.enviarConteudoAtendimento(
         cliente,
         geracao,
         destinatario,
-        mensagem.conteudo,
+        mensagem,
       );
       return {
         resultado: 'aceito_pelo_adapter',
@@ -235,12 +268,26 @@ export class AdapterWhatsappWeb {
     }
   }
 
+  private validarPrazoMensagem(mensagem: MensagemSaidaAtendimento): void {
+    if (
+      mensagem.sessaoCanalId !== undefined &&
+      mensagem.sessaoCanalId !== this.obterIdentificadorSessao()
+    )
+      throw new FalhaWhatsappWeb('CANAL_INDISPONIVEL', 'A sessão originária da consulta mudou.');
+    if (mensagem.validaAteEmMs !== undefined && this.dependencias.agora() > mensagem.validaAteEmMs)
+      throw new FalhaWhatsappWeb(
+        'MENSAGEM_INVALIDA',
+        'A validade da informação expirou antes do envio.',
+      );
+  }
+
   private async enviarConteudoAtendimento(
     cliente: ClienteWhatsappWeb,
     geracao: number,
     destinatario: string,
-    conteudo: MensagemSaidaAtendimento['conteudo'],
+    mensagem: MensagemSaidaAtendimento,
   ): Promise<string | undefined> {
+    const { conteudo } = mensagem;
     if (conteudo.tipo === 'texto') {
       const texto = conteudo.texto.trim();
       if (!texto || texto.length > LIMITE_MENSAGEM) {
@@ -250,6 +297,7 @@ export class AdapterWhatsappWeb {
         );
       }
       this.validarSessaoParaEnvio(cliente, geracao);
+      this.validarPrazoMensagem(mensagem);
       return this.enviarTexto(cliente, geracao, destinatario, texto);
     }
     const midia = await carregarMidiaCardapio(this.diretorioMidias, conteudo.arquivoId).catch(
@@ -258,6 +306,7 @@ export class AdapterWhatsappWeb {
       },
     );
     this.validarSessaoParaEnvio(cliente, geracao);
+    this.validarPrazoMensagem(mensagem);
     return enviarMidiaWhatsapp({
       cliente,
       destinatario,

@@ -15,6 +15,141 @@ afterEach(async () => {
 });
 
 describe('VisaoConsumerProjetada', () => {
+  it('mostra principal/recados, abre perfil sem telefone e não autentica por recados', async () => {
+    const projecao = await criarProjecao();
+    try {
+      const entrada = criarEntrada();
+      await projecao.importar({
+        ...entrada,
+        extracao: {
+          ...entrada.extracao,
+          grupos: {
+            ...entrada.extracao.grupos,
+            contatos: [
+              {
+                id: 7,
+                nome: 'Com principal',
+                celular: null,
+                telefonePrincipal: '(11) 99999-9999',
+                telefoneRecados: '5511888888888',
+              },
+              { id: 8, nome: 'Sem telefone', celular: null },
+            ],
+          },
+        },
+      });
+      const visao = new VisaoConsumerProjetada(projecao);
+      expect((await visao.listarClientes('loja-a')).registros).toHaveLength(2);
+      expect((await visao.obterPerfilPorTelefone('loja-a', '5511999999999'))?.cliente.id).toBe(7);
+      expect(await visao.obterPerfilPorTelefone('loja-a', '5511888888888')).toBeUndefined();
+      expect((await visao.obterPerfilCliente('loja-a', 8))?.cliente.nome).toBe('Sem telefone');
+    } finally {
+      projecao.fechar();
+    }
+  });
+  it('recusa principal compartilhado com celular de outro cliente ativo', async () => {
+    const projecao = await criarProjecao();
+    try {
+      const entrada = criarEntrada();
+      await projecao.importar({
+        ...entrada,
+        extracao: {
+          ...entrada.extracao,
+          grupos: {
+            ...entrada.extracao.grupos,
+            contatos: [
+              ...(entrada.extracao.grupos.contatos ?? []),
+              { id: 8, nome: 'Outro', telefonePrincipal: '(11) 99999-9999' },
+            ],
+          },
+        },
+      });
+      expect(
+        await new VisaoConsumerProjetada(projecao).obterPerfilPorTelefone(
+          'loja-a',
+          '5511999999999',
+        ),
+      ).toBeUndefined();
+    } finally {
+      projecao.fechar();
+    }
+  });
+  it('identifica apenas telefone único, separa lojas e mantém valores históricos', async () => {
+    const projecao = await criarProjecao();
+    try {
+      const entrada = criarEntrada();
+      await projecao.importar({
+        ...entrada,
+        backupEmMs: Date.UTC(2026, 9, 10, 12),
+        extracao: {
+          ...entrada.extracao,
+          grupos: {
+            ...entrada.extracao.grupos,
+            contatos: [
+              ...(entrada.extracao.grupos.contatos ?? []),
+              { id: 8, nome: 'Outro cliente', celular: '5511888888888' },
+            ],
+            itensPedido: [
+              {
+                id: 31,
+                pedidoId: 21,
+                produtoId: 11,
+                nomeProduto: 'Banana histórica',
+                quantidade: 2,
+                valorUnitario: 24,
+                valorTotal: 42.5,
+              },
+            ],
+            pedidos: [
+              ...(entrada.extracao.grupos.pedidos ?? []),
+              { id: 22, clienteId: 8, fechadoEm: '2026-10-06T09:00:00.000Z', valorTotal: 999 },
+              { id: 23, clienteId: 7, fechadoEm: null, valorTotal: 999 },
+            ],
+          },
+        },
+      });
+      const visao = new VisaoConsumerProjetada(projecao);
+      const perfil = await visao.obterPerfilPorTelefone('loja-a', '5511999999999');
+      expect(perfil?.compras).toHaveLength(1);
+      expect(perfil?.compras[0]?.itens[0]).toMatchObject({
+        nomeProduto: 'Banana histórica',
+        valorUnitario: 24,
+        valorTotal: 42.5,
+      });
+      expect(perfil?.snapshot.backupEm).toBe('2026-10-10T12:00:00.000Z');
+      expect(await visao.obterPerfilPorTelefone('loja-b', '5511999999999')).toBeUndefined();
+      expect(await visao.obterPerfilPorTelefone('loja-a', '5511999999999@lid')).toBeUndefined();
+    } finally {
+      projecao.fechar();
+    }
+  });
+  it('recusa telefone compartilhado por dois clientes ativos', async () => {
+    const projecao = await criarProjecao();
+    try {
+      const entrada = criarEntrada();
+      await projecao.importar({
+        ...entrada,
+        extracao: {
+          ...entrada.extracao,
+          grupos: {
+            ...entrada.extracao.grupos,
+            contatos: [
+              ...(entrada.extracao.grupos.contatos ?? []),
+              { id: 8, nome: 'Outro cliente', celular: '(11) 99999-9999' },
+            ],
+          },
+        },
+      });
+      expect(
+        await new VisaoConsumerProjetada(projecao).obterPerfilPorTelefone(
+          'loja-a',
+          '5511999999999',
+        ),
+      ).toBeUndefined();
+    } finally {
+      projecao.fechar();
+    }
+  });
   it('entrega catálogo e perfil detalhado somente a partir do snapshot fechado', async () => {
     const projecao = await criarProjecao();
     try {

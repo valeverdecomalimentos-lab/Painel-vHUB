@@ -7,6 +7,8 @@ import type { MensagemWhatsappRecebida } from '@infrastructure/whatsapp';
 import { FalhaWhatsappWeb } from '@infrastructure/whatsapp';
 import { describe, expect, it, vi } from 'vitest';
 import { AtendimentoWhatsapp } from './atendimento-whatsapp';
+import { dataOperacionalAtendimento } from '@domains/atendimento/publicacao-cardapio';
+import type { ConsultaFinanceiraAtendimento } from '@contracts/consulta-financeira-atendimento';
 
 class CanalWhatsappTeste {
   readonly enviarMensagemAtendimento = vi.fn((_mensagem: MensagemSaidaAtendimento) =>
@@ -34,6 +36,7 @@ async function comAtendimento(
     registrarFalha: ReturnType<typeof vi.fn>,
   ) => Promise<void>,
   limiteFila?: number,
+  consultarFinanceiro?: ConsultaFinanceiraAtendimento,
 ): Promise<void> {
   const diretorio = await mkdtemp(join(tmpdir(), 'vhub-atendimento-whatsapp-'));
   const persistencia = new PersistenciaAtendimentoSqlite(join(diretorio, 'atendimento.sqlite'), [
@@ -45,6 +48,7 @@ async function comAtendimento(
       new AtendimentoWhatsapp(persistencia, {
         registrarFalha,
         ...(limiteFila === undefined ? {} : { limiteFila }),
+        ...(consultarFinanceiro === undefined ? {} : { consultarFinanceiro }),
       }),
       new CanalWhatsappTeste(),
       persistencia,
@@ -63,12 +67,129 @@ const MENSAGEM: MensagemWhatsappRecebida = {
   recebidaEmMs: 1_700_000_000_000,
 };
 
+it('não responde à entrada anterior à retomada que aguardava outro envio na fila', async () => {
+  await comAtendimento(async (atendimento, canal, persistencia) => {
+    await persistencia.executar((t) =>
+      t.salvarConversa('loja-teste', MENSAGEM.contatoId, {
+        estado: 'aguardando_humano',
+        ultimaInteracaoEmMs: MENSAGEM.recebidaEmMs,
+      }),
+    );
+    let liberarEnvio!: () => void;
+    const envioPendente = new Promise<void>((resolve) => {
+      liberarEnvio = resolve;
+    });
+    canal.enviarMensagemAtendimento.mockImplementationOnce(async () => {
+      await envioPendente;
+      return { identificadorExterno: 'outro-envio' };
+    });
+    atendimento.observar(canal, 'loja-teste');
+    canal.emitir({ ...MENSAGEM, contatoId: '5511888888888', correlacao: 'outro-contato' });
+    await vi.waitFor(() => {
+      expect(canal.enviarMensagemAtendimento).toHaveBeenCalledOnce();
+    });
+    canal.emitir({ ...MENSAGEM, correlacao: 'entrada-em-fila' });
+    const marco = await persistencia.retomarConversa('loja-teste', {
+      contatoId: MENSAGEM.contatoId,
+      ultimaInteracaoEmMs: MENSAGEM.recebidaEmMs,
+      confirmado: true,
+    });
+    liberarEnvio();
+    canal.emitir({
+      ...MENSAGEM,
+      correlacao: 'entrada-depois',
+      recebidaEmMs: marco.retomadaEmMs + 1000,
+    });
+    await atendimento.encerrar();
+    expect(canal.enviarMensagemAtendimento).toHaveBeenCalledTimes(2);
+    expect(canal.enviarMensagemAtendimento.mock.calls[1]?.[0].correlacaoOrigem).toBe(
+      'entrada-depois',
+    );
+    expect(await persistencia.reservarMensagem('loja-teste', 'entrada-em-fila')).toBeUndefined();
+  });
+});
+
 describe('AtendimentoWhatsapp', () => {
+  it('retomada manual preserva o handoff e responde só à próxima entrada com saudação/menu', async () => {
+    await comAtendimento(async (atendimento, canal, persistencia) => {
+      await persistencia.executar((t) =>
+        t.salvarConversa('loja-teste', MENSAGEM.contatoId, {
+          estado: 'aguardando_humano',
+          ultimaInteracaoEmMs: MENSAGEM.recebidaEmMs,
+        }),
+      );
+      await persistencia.retomarConversa('loja-teste', {
+        contatoId: MENSAGEM.contatoId,
+        ultimaInteracaoEmMs: MENSAGEM.recebidaEmMs,
+        confirmado: true,
+      });
+      expect(canal.enviarMensagemAtendimento).not.toHaveBeenCalled();
+      atendimento.observar(canal, 'loja-teste');
+      canal.emitir({ ...MENSAGEM, recebidaEmMs: Date.now() + 1000, correlacao: 'nova-entrada' });
+      await atendimento.encerrar();
+      expect(canal.enviarMensagemAtendimento).toHaveBeenCalledOnce();
+      expect(canal.enviarMensagemAtendimento.mock.calls[0]?.[0].conteudo).toMatchObject({
+        tipo: 'texto',
+        texto: expect.stringContaining('1 - Cardápio'),
+      });
+    });
+  });
+  it('bloqueia resposta financeira que venceu antes de reservar a saída', async () => {
+    const consultar = vi.fn().mockResolvedValue({
+      texto: 'Saldo Consumer',
+      exigeHumano: false,
+      validaAteEmMs: Date.now() - 1,
+    });
+    await comAtendimento(
+      async (atendimento, canal, persistencia, registrarFalha) => {
+        atendimento.observar(canal, 'loja-teste');
+        canal.emitir({ ...MENSAGEM, conteudo: { tipo: 'texto', texto: 'saldo' } });
+        await atendimento.encerrar();
+        expect(consultar).toHaveBeenCalledOnce();
+        expect(canal.enviarMensagemAtendimento).not.toHaveBeenCalled();
+        expect(registrarFalha).toHaveBeenCalledWith('FALHA_PROCESSAMENTO_ATENDIMENTO');
+        expect(
+          await persistencia.reservarMensagem('loja-teste', MENSAGEM.correlacao),
+        ).toBeUndefined();
+      },
+      undefined,
+      consultar,
+    );
+  });
+  it('persistência elimina duplicidade de consulta e preserva vínculo da sessão na saída', async () => {
+    const consultar = vi.fn().mockResolvedValue({
+      texto: 'Compra nº 21 — R$ 10,00',
+      exigeHumano: false,
+      validaAteEmMs: Date.now() + 60000,
+      sessaoCanalId: 'sessao-teste:1',
+    });
+    await comAtendimento(
+      async (atendimento, canal) => {
+        atendimento.observar(canal, 'loja-teste');
+        const entrada = {
+          ...MENSAGEM,
+          conteudo: { tipo: 'texto' as const, texto: 'últimas compras' },
+        };
+        canal.emitir(entrada);
+        canal.emitir(entrada);
+        await atendimento.encerrar();
+        expect(consultar).toHaveBeenCalledOnce();
+        expect(canal.enviarMensagemAtendimento).toHaveBeenCalledTimes(1);
+        expect(canal.enviarMensagemAtendimento.mock.calls[0]?.[0]).toMatchObject({
+          contatoId: MENSAGEM.contatoId,
+          sessaoCanalId: 'sessao-teste:1',
+        });
+      },
+      undefined,
+      consultar,
+    );
+  });
   it('persiste menu e cardápio com legenda para o mesmo chat LID sem duplicação', async () => {
     await comAtendimento(async (atendimento, canal, persistencia, registrarFalha) => {
       await persistencia.salvarConfiguracao('loja-teste', {
         menu: { nomeLoja: 'Loja de teste', saudacao: 'Bom dia!' },
         cardapioTexto: 'Pratos do dia',
+        publicacaoCardapio: { data: dataOperacionalAtendimento(Date.now()), opcoesPedidos: '' },
         cardapioImagem: {
           arquivoId: '123e4567-e89b-12d3-a456-426614174000.png',
           nomeArquivo: 'cardapio.png',

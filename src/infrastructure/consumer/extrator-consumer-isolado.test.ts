@@ -28,6 +28,33 @@ const schemaCompativel = CONSULTAS_GRUPOS_CONSUMER.flatMap(({ consulta }) =>
 ).join('\n');
 
 describe('ExtratorConsumerIsolado', () => {
+  it('extrai os três campos de telefone sem deslocar o celular ou WhatsApp', async () => {
+    const executar = vi.fn(({ consulta }: { consulta: string }) =>
+      Promise.resolve(
+        consulta.includes('RDB$RELATION_FIELDS')
+          ? schemaCompativel
+          : consulta.includes('FROM CONTATOS')
+            ? 'F001 1\nF005 Cliente sintético\nF006 <null>\nF007 <null>\nF008 (11) 99999-9999\nF009 (11) 98888-8888\n'
+            : '',
+      ),
+    );
+    const resultado = await new ExtratorConsumerIsolado(executar).extrair({
+      destino: 'isolado.fdb',
+      isql: 'isql.exe',
+      sinal: new AbortController().signal,
+    });
+    expect(resultado.grupos.contatos).toEqual([
+      {
+        id: 1,
+        nome: 'Cliente sintético',
+        celular: null,
+        whatsappId: null,
+        telefonePrincipal: '(11) 99999-9999',
+        telefoneRecados: '(11) 98888-8888',
+      },
+    ]);
+    expect(executar.mock.calls.some(([c]) => c.consulta.includes('FONEPRINCIPAL'))).toBe(true);
+  });
   it('confere metadados antes de consultar os doze grupos', async () => {
     expect(schemaCompativelLegado).toContain('TABELA CONTATOS');
     const executar = vi.fn(({ consulta }: { consulta: string }) =>

@@ -1,4 +1,20 @@
 import { join } from 'node:path';
+import pino from 'pino';
+import {
+  MONITOR_CONSUMER_OBTER,
+  MONITOR_CONSUMER_SALVAR,
+  MONITOR_CONSUMER_VERIFICAR,
+  validarConfiguracaoMonitorConsumer,
+  type EstadoMonitorConsumer,
+} from '@contracts/monitoramento-consumer';
+import type { ConsultaFinanceiraAtendimento } from '@contracts/consulta-financeira-atendimento';
+import { responderConsultaFinanceiraCliente } from '@application/atendimento/consultar-financeiro-cliente';
+import {
+  avaliarValidadeBackupConsumer,
+  INTERVALO_VERIFICACAO_CONSUMER_MS,
+} from '@domains/consumer/validade-backup-consumer';
+import { MonitorBackupConsumer } from '@infrastructure/consumer/monitor-backup-consumer';
+import { horarioDoNome } from '@infrastructure/consumer/google-drive-publico';
 import { ipcMain } from 'electron';
 import {
   CONSUMER_CREDENCIAL_OBTER_CHANNEL,
@@ -39,13 +55,21 @@ import {
 import { CofreCredenciaisConsumer } from '@infrastructure/configuracao';
 
 type ContextoConsumer = Readonly<{
+  notificar?: (mensagem: string) => void;
   falha: <T>(erro: unknown, codigo: string, mensagem: string) => ResultadoOperacao<T>;
   lojaAtiva: () => Promise<string>;
   sucesso: <T>(valor: T) => ResultadoOperacao<T>;
   validarAtivo: () => void;
 }>;
 
+const logConsumer = pino({ name: 'integracoes-consumer' });
+
 export class IntegracoesConsumer {
+  private readonly monitor: MonitorBackupConsumer;
+  private temporizador: ReturnType<typeof setInterval> | null = null;
+  private verificacao: Promise<void> | null = null;
+  private encerrando = false;
+  private ultimoAvisoFalhaEmMs = 0;
   private readonly cofre: CofreCredenciaisConsumer;
   private readonly projecao: ProjecaoConsumerSqlite;
   private readonly visao: VisaoConsumerProjetada;
@@ -59,6 +83,9 @@ export class IntegracoesConsumer {
     private readonly diretorioUsuario: string,
     private readonly contexto: ContextoConsumer,
   ) {
+    this.monitor = new MonitorBackupConsumer(
+      join(diretorioUsuario, 'configuracao', 'fontes-consumer'),
+    );
     this.snapshots = new SnapshotDriveLocal(join(this.diretorioUsuario, 'snapshots-consumer'));
     this.projecao = new ProjecaoConsumerSqlite(
       join(this.diretorioUsuario, 'projecao-consumer.sqlite'),
@@ -72,6 +99,27 @@ export class IntegracoesConsumer {
   }
 
   registrar(): void {
+    ipcMain.handle(MONITOR_CONSUMER_OBTER, () => this.executar(() => this.estadoMonitor()));
+    ipcMain.handle(MONITOR_CONSUMER_SALVAR, (_evento, valor: unknown) =>
+      this.executar(async () => {
+        await this.monitor.salvar(
+          await this.contexto.lojaAtiva(),
+          validarConfiguracaoMonitorConsumer(valor),
+        );
+        return this.estadoMonitor();
+      }),
+    );
+    ipcMain.handle(MONITOR_CONSUMER_VERIFICAR, () =>
+      this.executar(async () => {
+        await this.verificarFonte(true);
+        return this.estadoMonitor();
+      }),
+    );
+    this.temporizador = setInterval(() => {
+      void this.verificarFonteSegura();
+    }, 60_000);
+    this.temporizador.unref();
+    void this.verificarFonteSegura();
     ipcMain.handle(CONSUMER_CREDENCIAL_OBTER_CHANNEL, () => this.obterCredencial());
     ipcMain.handle(CONSUMER_CREDENCIAL_SALVAR_CHANNEL, (_evento, valor: unknown) =>
       this.salvarCredencial(valor),
@@ -96,6 +144,10 @@ export class IntegracoesConsumer {
   }
 
   async encerrar(): Promise<void> {
+    this.encerrando = true;
+    if (this.temporizador !== null) clearInterval(this.temporizador);
+    await this.monitor.encerrar();
+    await this.verificacao;
     this.cancelamento?.abort();
     await Promise.all([this.operacao, this.snapshots.encerrar()]);
     this.projecao.fechar();
@@ -179,6 +231,9 @@ export class IntegracoesConsumer {
         credenciais,
       );
       const resultado = await this.projecao.importar({
+        backupEmMs: backup.backupEm
+          ? Date.parse(backup.backupEm)
+          : (horarioDoNome(backup.nomeArquivo)?.instante ?? null),
         checksum: backup.sha256,
         extracao,
         extraidoEmMs: Date.now(),
@@ -186,12 +241,109 @@ export class IntegracoesConsumer {
         origem: 'snapshot-drive-local',
       });
       return {
+        contatosComplementados: resultado.contatosComplementados ?? 0,
         checksum: resultado.snapshot.checksum,
         idempotente: resultado.idempotente,
         importadoEm: new Date(resultado.snapshot.importadoEmMs).toISOString(),
         snapshotId: resultado.snapshot.id,
       };
     });
+  }
+
+  readonly consultarFinanceiro: ConsultaFinanceiraAtendimento = async (solicitacao) => {
+    this.contexto.validarAtivo();
+    if (solicitacao.lojaId !== (await this.contexto.lojaAtiva()))
+      throw new Error('A loja ativa mudou.');
+    const config = await this.monitor.obter(solicitacao.lojaId);
+    if (!config.consultaFinanceiraHabilitada || !/^\d{8,15}$/.test(solicitacao.contatoId))
+      return {
+        texto:
+          'A consulta financeira exige autorização da loja e telefone verificado desta conversa. Aguarde um atendente.',
+        exigeHumano: true,
+      };
+    const perfil = await this.visao.obterPerfilPorTelefone(
+      solicitacao.lojaId,
+      solicitacao.contatoId,
+    );
+    return responderConsultaFinanceiraCliente(solicitacao, perfil, Date.now());
+  };
+
+  private async estadoMonitor(): Promise<EstadoMonitorConsumer> {
+    const lojaId = await this.contexto.lojaAtiva();
+    const estado = await this.monitor.obter(lojaId);
+    const snapshot = await this.projecao.obterAtual(lojaId);
+    const backupImportadoEmMs = snapshot?.backupEmMs ?? null;
+    return {
+      ...estado,
+      backupImportadoEmMs,
+      validade: avaliarValidadeBackupConsumer(backupImportadoEmMs, Date.now()),
+    };
+  }
+
+  private async verificarFonteSegura(): Promise<void> {
+    try {
+      await this.verificarFonte();
+    } catch {
+      if (
+        !this.encerrando &&
+        Date.now() - this.ultimoAvisoFalhaEmMs >= INTERVALO_VERIFICACAO_CONSUMER_MS
+      ) {
+        this.ultimoAvisoFalhaEmMs = Date.now();
+        this.notificar(
+          'Não foi possível verificar a fonte Consumer. Confira a configuração no painel.',
+        );
+      }
+    }
+  }
+
+  private async verificarFonte(forcar = false): Promise<void> {
+    if (this.encerrando) return;
+    if (this.verificacao !== null) return this.verificacao;
+    const atual = this.executarVerificacaoFonte(forcar);
+    this.verificacao = atual;
+    try {
+      await atual;
+    } finally {
+      if (this.verificacao === atual) this.verificacao = null;
+    }
+  }
+
+  private async executarVerificacaoFonte(forcar: boolean): Promise<void> {
+    const lojaId = await this.contexto.lojaAtiva();
+    const resultado = await this.monitor.verificar(lojaId, forcar);
+    if (!resultado.consultou || this.encerrando || lojaId !== (await this.contexto.lojaAtiva()))
+      return;
+    const estado = await this.estadoMonitor();
+    this.notificarEstadoMonitor(estado);
+  }
+
+  private notificarEstadoMonitor(estado: EstadoMonitorConsumer): void {
+    if (estado.erro !== null) this.notificar(estado.erro);
+    else if (
+      estado.backupRemotoEmMs === null ||
+      avaliarValidadeBackupConsumer(estado.backupRemotoEmMs, Date.now()) !== 'vigente'
+    )
+      this.notificar(
+        'Atualize o backup Consumer no Drive. Dados com mais de 48 horas ou sem data verificável ficam bloqueados para consultas financeiras.',
+      );
+    else if (
+      estado.validade !== 'vigente' ||
+      (estado.backupImportadoEmMs ?? 0) < estado.backupRemotoEmMs
+    )
+      this.notificar(
+        'Há um backup mais recente no Drive. Importe-o no vHUB para atualizar as consultas financeiras.',
+      );
+  }
+
+  private notificar(mensagem: string): void {
+    try {
+      this.contexto.notificar?.(mensagem);
+    } catch {
+      logConsumer.warn(
+        { codigo: 'NOTIFICACAO_CONSUMER_INDISPONIVEL' },
+        'Não foi possível exibir a notificação Consumer; consulte o estado no painel.',
+      );
+    }
   }
 
   private listarClientes(): Promise<ResultadoOperacao<ListaProjetadaConsumer<ClienteConsumer>>> {

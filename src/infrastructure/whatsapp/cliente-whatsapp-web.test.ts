@@ -8,6 +8,7 @@ const cenario = vi.hoisted(() => ({
   enviar: vi.fn<() => Promise<{ id: { id: string } }>>(),
   eventos: new Map<string, (...argumentos: unknown[]) => void>(),
   avaliarPagina: vi.fn<(tarefa: () => void) => Promise<void>>(),
+  resolverContato: vi.fn<(ids: string[]) => Promise<readonly { lid?: string; pn?: string }[]>>(),
 }));
 
 vi.mock('whatsapp-web.js', () => ({
@@ -24,6 +25,9 @@ vi.mock('whatsapp-web.js', () => ({
 
       destroy(): Promise<void> {
         return cenario.encerrar();
+      }
+      getContactLidAndPhone(ids: string[]) {
+        return cenario.resolverContato(ids);
       }
 
       on(evento: string, observador: (...argumentos: unknown[]) => void): void {
@@ -64,6 +68,7 @@ beforeEach(() => {
   cenario.enviar.mockResolvedValue({ id: { id: 'midia-1' } });
   cenario.avaliarPagina.mockResolvedValue();
   cenario.eventos.clear();
+  cenario.resolverContato.mockReset().mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -72,6 +77,28 @@ afterEach(() => {
 });
 
 describe('ciclo de vida do cliente WhatsApp real', () => {
+  it('resolve LID somente com associação nativa exata e telefone PN válido', async () => {
+    const cliente = criarClienteReal(CONFIGURACAO);
+    cenario.resolverContato.mockResolvedValue([{ lid: '123456789@lid', pn: '5511999999999@c.us' }]);
+    expect(await cliente.resolverTelefoneContato?.('123456789@lid')).toBe('5511999999999');
+    expect(cenario.resolverContato).toHaveBeenCalledWith(['123456789@lid']);
+  });
+  it.each(
+    [
+      [{ lid: 'outro@lid', pn: '5511999999999@c.us' }],
+      [{ lid: '123456789@lid', pn: '5511999999999@lid' }],
+      [{ lid: '123456789@lid' }],
+      [
+        { lid: '123456789@lid', pn: '5511999999999@c.us' },
+        { lid: 'outro@lid', pn: '5511888888888@c.us' },
+      ],
+    ].map((pares) => ({ pares })),
+  )('não infere telefone de associação incompleta ou ambígua %j', async ({ pares }) => {
+    cenario.resolverContato.mockResolvedValue(pares);
+    expect(
+      await criarClienteReal(CONFIGURACAO).resolverTelefoneContato?.('123456789@lid'),
+    ).toBeNull();
+  });
   it('aplica a compatibilidade do legado sem copiar o ID interno da mídia para a mensagem', async () => {
     const midia = { __x_id: 'id-interno', dados: 'imagem' };
     const processador = { processMediaData: () => Promise.resolve(midia) };

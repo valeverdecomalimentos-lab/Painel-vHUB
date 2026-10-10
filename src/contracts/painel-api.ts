@@ -1,4 +1,10 @@
 import type { ApplicationInfo } from './application-info';
+import type {
+  ConversaSuspensaAtendimento,
+  EntradaRetomadaBot,
+  ComprovanteRetomadaBot,
+} from './controle-conversas-atendimento';
+import type { ConfiguracaoMonitorConsumer, EstadoMonitorConsumer } from './monitoramento-consumer';
 import type { EntradaCredencialIa, EstadoConfiguracaoIa, ProvedorIa } from './configuracao-ia';
 import type {
   EntradaConfiguracaoAtendimento,
@@ -29,6 +35,8 @@ import type {
 export type PainelApi = Readonly<{
   applicationInfo: () => Promise<ApplicationInfo>;
   atendimento: Readonly<{
+    conversasSuspensas: () => Promise<ResultadoOperacao<readonly ConversaSuspensaAtendimento[]>>;
+    retomarBot: (entrada: EntradaRetomadaBot) => Promise<ResultadoOperacao<ComprovanteRetomadaBot>>;
     configuracao: () => Promise<ResultadoOperacao<EstadoConfiguracaoAtendimento>>;
     importarImagemCardapio: () => Promise<ResultadoOperacao<ImagemCardapioImportada | null>>;
     salvarConfiguracao: (
@@ -48,6 +56,11 @@ export type PainelApi = Readonly<{
     aoMudarStatus: (ouvinte: (status: StatusWhatsapp) => void) => () => void;
   }>;
   consumer: Readonly<{
+    monitoramento: () => Promise<ResultadoOperacao<EstadoMonitorConsumer>>;
+    salvarMonitoramento: (
+      entrada: ConfiguracaoMonitorConsumer,
+    ) => Promise<ResultadoOperacao<EstadoMonitorConsumer>>;
+    verificarAtualizacao: () => Promise<ResultadoOperacao<EstadoMonitorConsumer>>;
     credencial: () => Promise<ResultadoOperacao<EstadoConfiguracaoConsumer>>;
     diagnosticar: () => Promise<DiagnosticoFirebird>;
     importarSnapshot: () => Promise<ResultadoOperacao<SnapshotConsumerImportado>>;

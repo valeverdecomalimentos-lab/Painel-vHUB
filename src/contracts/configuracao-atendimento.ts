@@ -1,4 +1,10 @@
 import type { ResultadoOperacao } from './operacoes-integracoes';
+export { dataOperacionalAtendimento } from '../domains/atendimento/publicacao-cardapio';
+export type { PublicacaoCardapio } from '../domains/atendimento/publicacao-cardapio';
+import {
+  validarPublicacaoCardapio,
+  type PublicacaoCardapio,
+} from '../domains/atendimento/publicacao-cardapio';
 import {
   criarMenuAtendimento,
   type ConfiguracaoMenuAtendimento,
@@ -59,6 +65,7 @@ export type ImagemCardapioImportada = ImagemCardapio &
 
 export type EntradaConfiguracaoAtendimento = PersonalizacaoMenu &
   Readonly<{
+    publicacaoCardapio?: PublicacaoCardapio | null;
     cardapioTexto?: string;
     cardapioImagem?: ImagemCardapio | null;
     nomeLoja: string;
@@ -66,6 +73,7 @@ export type EntradaConfiguracaoAtendimento = PersonalizacaoMenu &
 
 export type EstadoConfiguracaoAtendimento = PersonalizacaoMenu &
   Readonly<{
+    publicacaoCardapio?: PublicacaoCardapio | null;
     cardapioTexto?: string;
     cardapioImagem?: ImagemCardapio | null;
     configurada: boolean;
@@ -90,6 +98,7 @@ export function validarEntradaConfiguracaoAtendimento(
   obterPreviaMenuAtendimento({ ...personalizacao, nomeLoja: nomeNormalizado });
   return {
     ...personalizacao,
+    ...extrairPublicacao(valor),
     ...(cardapioNormalizado === undefined ? {} : { cardapioTexto: cardapioNormalizado }),
     ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
     nomeLoja: nomeNormalizado,
@@ -144,6 +153,7 @@ function chavesEntradaValidas(chaves: readonly string[]): boolean {
 }
 
 const CHAVES_ENTRADA = new Set([
+  'publicacaoCardapio',
   'cardapioImagem',
   'cardapioTexto',
   'nomeLoja',
@@ -178,6 +188,7 @@ function chavesEstadoValidas(chaves: readonly string[]): boolean {
 }
 
 const CHAVES_ESTADO = new Set([
+  'publicacaoCardapio',
   'cardapioImagem',
   'cardapioTexto',
   'configurada',
@@ -200,6 +211,7 @@ function extrairEstado(valor: Readonly<Record<string, unknown>>): EstadoConfigur
   if (invalido) throw new Error('Estado da configuração de atendimento inválido.');
   return {
     ...extrairPersonalizacao(valor),
+    ...extrairPublicacao(valor),
     ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
     ...(cardapioTexto === undefined ? {} : { cardapioTexto }),
     configurada,
@@ -221,6 +233,9 @@ function validarEstadoConfigurado(
   if (estado.nomeLoja === null)
     throw new Error('Estado da configuração de atendimento inconsistente.');
   const entrada = validarEntradaConfiguracaoAtendimento({
+    ...(estado.publicacaoCardapio === undefined
+      ? {}
+      : { publicacaoCardapio: estado.publicacaoCardapio }),
     ...(estado.saudacao === undefined ? {} : { saudacao: estado.saudacao }),
     ...(estado.rotulos === undefined ? {} : { rotulos: estado.rotulos }),
     ...(estado.cardapioImagem === undefined ? {} : { cardapioImagem: estado.cardapioImagem }),
@@ -235,6 +250,10 @@ function validarEstadoConfigurado(
 
 function ehCardapio(valor: unknown): valor is string | undefined {
   return valor === undefined || typeof valor === 'string';
+}
+function extrairPublicacao(valor: Readonly<Record<string, unknown>>) {
+  const publicacao = validarPublicacaoCardapio(valor['publicacaoCardapio']);
+  return publicacao === undefined ? {} : { publicacaoCardapio: publicacao };
 }
 
 function ehImagemCardapioOuNula(valor: unknown): valor is ImagemCardapio | null | undefined {

@@ -10,6 +10,7 @@ import type {
   ValidacaoDownloadDrive,
 } from '@contracts/operacoes-integracoes';
 import { ConfiguracaoCredencialConsumer } from './configuracao-credencial-consumer';
+import { MonitoramentoConsumer } from './monitoramento-consumer';
 
 export function PainelConsumer(): React.JSX.Element {
   const operacao = useFonteConsumer();
@@ -20,6 +21,7 @@ export function PainelConsumer(): React.JSX.Element {
         Produtos e cardápio serão consultados quando a fonte de dados estiver pronta.
       </p>
       <DiagnosticoFirebirdCard diagnostico={operacao.diagnostico} />
+      <MonitoramentoConsumer />
       <form className="mt-6" onSubmit={operacao.consultar}>
         <label className="block text-sm font-medium" htmlFor="link-drive-consumer">
           Link compartilhado do backup no Google Drive
@@ -97,6 +99,9 @@ function RestauracaoIsolada({
         <p className="mt-3 text-sm text-muted-foreground">
           {operacao.importacao.idempotente ? 'Snapshot já projetado' : 'Snapshot importado'} em{' '}
           {formatarData(operacao.importacao.importadoEm)}.
+          {(operacao.importacao.contatosComplementados ?? 0) > 0
+            ? ` Telefones complementados em ${String(operacao.importacao.contatosComplementados)} contatos, sem renovar a data do backup.`
+            : ''}
         </p>
       )}
     </div>

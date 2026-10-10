@@ -20,6 +20,7 @@ export interface ClienteWhatsappWeb {
   inicializar(): Promise<void>;
   obterNumeroConectado(): string | null;
   resolverNumeroRegistrado(identificador: string): Promise<string | null>;
+  resolverTelefoneContato?(identificador: string): Promise<string | null>;
   enviarTexto(
     identificador: string,
     mensagem: string,

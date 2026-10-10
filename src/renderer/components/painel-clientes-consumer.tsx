@@ -98,7 +98,8 @@ function ItemCliente({
       <div className="min-w-0">
         <p className="truncate font-medium">{cliente.nome}</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {cliente.celular ?? 'Sem celular'} · {cliente.ativo ? 'Ativo' : 'Excluído no Consumer'}
+          {cliente.celular ?? cliente.telefonePrincipal ?? 'Sem telefone principal/celular'} ·{' '}
+          {cliente.ativo ? 'Ativo' : 'Excluído no Consumer'}
         </p>
       </div>
       <button
@@ -135,8 +136,15 @@ function PerfilCliente({
       <div>
         <h2 className="text-lg font-semibold">{perfil.cliente.nome}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {perfil.cliente.celular ?? 'Sem celular'} · Saldo:{' '}
-          {formatarMoeda(perfil.cliente.saldoAtualContaCorrente)}
+          Saldo: {formatarMoeda(perfil.cliente.saldoAtualContaCorrente)}
+        </p>
+        <p className="mt-1 text-sm">Celular: {perfil.cliente.celular ?? 'Não informado'}</p>
+        <p className="mt-1 text-sm">
+          Telefone principal: {perfil.cliente.telefonePrincipal ?? 'Não informado'}
+        </p>
+        <p className="mt-1 text-sm">
+          Recados: {perfil.cliente.telefoneRecados ?? 'Não informado'} (não autoriza consulta
+          financeira)
         </p>
       </div>
       <Compras compras={perfil.compras} />
@@ -255,7 +263,9 @@ function filtrarClientes(
   return busca === ''
     ? clientes
     : clientes.filter((cliente) =>
-        `${cliente.nome} ${cliente.celular ?? ''}`.toLocaleLowerCase('pt-BR').includes(busca),
+        `${cliente.nome} ${cliente.celular ?? ''} ${cliente.telefonePrincipal ?? ''} ${cliente.telefoneRecados ?? ''}`
+          .toLocaleLowerCase('pt-BR')
+          .includes(busca),
       );
 }
 

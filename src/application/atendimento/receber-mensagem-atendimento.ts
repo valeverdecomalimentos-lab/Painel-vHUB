@@ -11,9 +11,20 @@ import {
   criarMenuAtendimento,
   decidirEntradaAtendimento,
   resolverOpcaoMenu,
+  type EscopoOptOut,
   type EventoEntradaAtendimento,
 } from '@domains/index';
 import type { Result } from '@shared/result';
+import type { ConsultaFinanceiraAtendimento } from '@contracts/consulta-financeira-atendimento';
+import {
+  enfileirarCardapioAtendimento,
+  orientarPedidoDoDia,
+} from './enfileirar-cardapio-atendimento';
+import {
+  reconhecerConsultaFinanceira,
+  enfileirarConsultaFinanceira,
+  enfileirarConsultaFinanceiraPendente,
+} from './enfileirar-consulta-financeira';
 
 export type ResultadoRecepcaoAtendimento =
   | 'menu_enfileirado'
@@ -70,6 +81,8 @@ async function concluirIgnorado(
 async function processarEventoNovo(
   transacao: TransacaoAtendimento,
   evento: EventoMensagemRecebida,
+  consultarFinanceiro?: ConsultaFinanceiraAtendimento,
+  agora: () => number = Date.now,
 ): Promise<ResultadoRecepcaoAtendimento> {
   if (evento.direcao === 'propria') {
     return concluirIgnorado(transacao, evento, 'ignorado_mensagem_propria');
@@ -89,23 +102,13 @@ async function processarEventoNovo(
 
   if (gate.acao === 'registrar_opt_out') {
     await transacao.registrarOptOut(evento, gate.escopo);
-    await transacao.enfileirarMensagem({
-      versao: 1,
-      idempotencia: `${evento.lojaId}:${evento.correlacao}:confirmacao-opt-out`,
-      lojaId: evento.lojaId,
-      contatoId: evento.contatoId,
-      correlacaoOrigem: evento.correlacao,
-      finalidade: 'confirmacao_preferencia',
-      criadaEmMs: evento.recebidaEmMs,
-      conteudo: { tipo: 'texto', texto: criarConfirmacaoOptOut(gate.escopo) },
-    });
-    await transacao.salvarConversa(evento.lojaId, evento.contatoId, {
-      estado: 'encerrada',
-      ultimaInteracaoEmMs: evento.recebidaEmMs,
-    });
+    if (!(await transacao.entradaAnteriorRetomada(evento)))
+      await confirmarOptOut(transacao, evento, gate.escopo);
     await transacao.concluirEvento(evento.lojaId, evento.correlacao, 'opt_out_registrado');
     return 'opt_out_registrado';
   }
+  if (await transacao.entradaAnteriorRetomada(evento))
+    return concluirIgnorado(transacao, evento, 'ignorado_automacao');
   if (gate.acao === 'ignorar_suprimido') {
     return concluirIgnorado(transacao, evento, 'ignorado_suprimido');
   }
@@ -117,30 +120,68 @@ async function processarEventoNovo(
     return 'falha_configuracao';
   }
 
-  return executarDecisao(transacao, evento, configuracao, gate.entrada);
+  return executarDecisao({
+    agora,
+    transacao,
+    evento,
+    configuracao,
+    entrada: gate.entrada,
+    consultarFinanceiro,
+  });
 }
 
-async function executarDecisao(
+async function confirmarOptOut(
   transacao: TransacaoAtendimento,
   evento: EventoMensagemRecebida,
-  configuracao: ConfiguracaoAtendimentoLoja,
-  entrada: Parameters<typeof decidirEntradaAtendimento>[0],
-): Promise<ResultadoRecepcaoAtendimento> {
+  escopo: EscopoOptOut,
+): Promise<void> {
+  await transacao.enfileirarMensagem({
+    versao: 1,
+    idempotencia: `${evento.lojaId}:${evento.correlacao}:confirmacao-opt-out`,
+    lojaId: evento.lojaId,
+    contatoId: evento.contatoId,
+    correlacaoOrigem: evento.correlacao,
+    finalidade: 'confirmacao_preferencia',
+    criadaEmMs: evento.recebidaEmMs,
+    conteudo: { tipo: 'texto', texto: criarConfirmacaoOptOut(escopo) },
+  });
+  await transacao.salvarConversa(evento.lojaId, evento.contatoId, {
+    estado: 'encerrada',
+    ultimaInteracaoEmMs: evento.recebidaEmMs,
+  });
+}
+
+async function executarDecisao({
+  agora,
+  transacao,
+  evento,
+  configuracao,
+  entrada,
+  consultarFinanceiro,
+}: Readonly<{
+  agora: () => number;
+  transacao: TransacaoAtendimento;
+  evento: EventoMensagemRecebida;
+  configuracao: ConfiguracaoAtendimentoLoja;
+  entrada: Parameters<typeof decidirEntradaAtendimento>[0];
+  consultarFinanceiro: ConsultaFinanceiraAtendimento | undefined;
+}>): Promise<ResultadoRecepcaoAtendimento> {
   const decisao = decidirEntradaAtendimento(entrada);
   if (decisao === 'ignorar_automacao') {
     return concluirIgnorado(transacao, evento, 'ignorado_automacao');
   }
-  if (entrada.conversa?.estado === 'menu_outros' && decisao === 'apresentar_menu') {
-    return enfileirarMenu(transacao, evento, configuracao);
-  }
+  const pedidoFinanceiro = reconhecerConsultaFinanceira(evento);
+  if (pedidoFinanceiro && consultarFinanceiro)
+    return enfileirarConsultaFinanceira(transacao, evento, consultarFinanceiro, pedidoFinanceiro);
   if (entrada.conversa?.estado === 'menu_outros') {
-    return executarOpcaoOutros(transacao, evento, configuracao);
+    if (decisao === 'apresentar_menu') return enfileirarMenu(transacao, evento, configuracao);
+    return executarOpcaoOutros(transacao, evento, configuracao, consultarFinanceiro);
   }
   if (resolverOpcaoMenu(entrada.mensagem) === 'duvidas_atendente') {
     return enfileirarHandoff(transacao, evento);
   }
   if (resolverOpcaoMenu(entrada.mensagem) === 'cardapio') {
-    return enfileirarCardapio(transacao, evento, configuracao);
+    return enfileirarCardapioAtendimento(transacao, evento, configuracao, agora());
   }
   if (decisao === 'aguardar_processamento') {
     await transacao.enfileirarProcessamento({
@@ -154,27 +195,50 @@ async function executarDecisao(
     return 'aguardando_ferramenta';
   }
   if (decisao === 'continuar_conversa') {
-    const opcao = resolverOpcaoMenu(entrada.mensagem);
-    if (opcao === 'outros') return enfileirarMenuOutros(transacao, evento);
-    await transacao.enfileirarProcessamento({
-      lojaId: evento.lojaId,
-      contatoId: evento.contatoId,
-      correlacao: evento.correlacao,
-      motivo: 'classificar_intencao',
-      criadoEmMs: evento.recebidaEmMs,
+    return continuarAtendimento(transacao, evento, {
+      texto: entrada.mensagem,
+      configuracao,
+      agoraEmMs: agora(),
     });
-    await enfileirarOrientacao(transacao, evento, opcao === 'delivery');
-    await transacao.concluirEvento(evento.lojaId, evento.correlacao, 'encaminhado_para_intencao');
-    return 'encaminhado_para_intencao';
   }
 
   return enfileirarMenu(transacao, evento, configuracao);
 }
 
+async function continuarAtendimento(
+  transacao: TransacaoAtendimento,
+  evento: EventoMensagemRecebida,
+  entrada: Readonly<{
+    texto: string;
+    configuracao: ConfiguracaoAtendimentoLoja;
+    agoraEmMs: number;
+  }>,
+): Promise<ResultadoRecepcaoAtendimento> {
+  const opcao = resolverOpcaoMenu(entrada.texto);
+  if (opcao === 'outros') return enfileirarMenuOutros(transacao, evento);
+  await transacao.enfileirarProcessamento({
+    lojaId: evento.lojaId,
+    contatoId: evento.contatoId,
+    correlacao: evento.correlacao,
+    motivo: 'classificar_intencao',
+    criadoEmMs: evento.recebidaEmMs,
+  });
+  const orientacao =
+    opcao === 'delivery'
+      ? orientarPedidoDoDia(entrada.configuracao, entrada.agoraEmMs)
+      : {
+          texto:
+            'Para ajudar você agora, envie 1 para o cardápio, 2 para delivery ou 3 para falar com um atendente. Para voltar às opções, digite MENU.',
+        };
+  await enfileirarOrientacao(transacao, evento, orientacao);
+  await transacao.concluirEvento(evento.lojaId, evento.correlacao, 'encaminhado_para_intencao');
+  return 'encaminhado_para_intencao';
+}
+
 async function enfileirarOrientacao(
   transacao: TransacaoAtendimento,
   evento: EventoMensagemRecebida,
-  delivery: boolean,
+  orientacao: Readonly<{ texto: string; validaAteEmMs?: number }>,
 ): Promise<void> {
   await transacao.enfileirarMensagem({
     versao: 1,
@@ -184,50 +248,16 @@ async function enfileirarOrientacao(
     correlacaoOrigem: evento.correlacao,
     finalidade: 'atendimento_solicitado',
     criadaEmMs: evento.recebidaEmMs,
+    ...(orientacao.validaAteEmMs === undefined ? {} : { validaAteEmMs: orientacao.validaAteEmMs }),
     conteudo: {
       tipo: 'texto',
-      texto: delivery
-        ? 'Para delivery ou reserva, informe os produtos e quantidades desejados. Preço, disponibilidade e entrega dependem da confirmação da loja. Digite 1 para ver o cardápio ou 3 para falar com um atendente.'
-        : 'Para ajudar você agora, envie 1 para o cardápio, 2 para delivery ou 3 para falar com um atendente. Para voltar às opções, digite MENU.',
+      texto: orientacao.texto,
     },
   });
   await transacao.salvarConversa(evento.lojaId, evento.contatoId, {
     estado: 'automatica',
     ultimaInteracaoEmMs: evento.recebidaEmMs,
   });
-}
-
-async function enfileirarCardapio(
-  transacao: TransacaoAtendimento,
-  evento: EventoMensagemRecebida,
-  configuracao: ConfiguracaoAtendimentoLoja,
-): Promise<ResultadoRecepcaoAtendimento> {
-  const texto = configuracao.cardapioTexto;
-  const textoFinal =
-    texto === undefined || texto === '' ? 'O cardápio de hoje ainda não foi publicado.' : texto;
-  await transacao.enfileirarMensagem({
-    versao: 1,
-    idempotencia: `${evento.lojaId}:${evento.correlacao}:cardapio`,
-    lojaId: evento.lojaId,
-    contatoId: evento.contatoId,
-    correlacaoOrigem: evento.correlacao,
-    finalidade: 'atendimento_solicitado',
-    criadaEmMs: evento.recebidaEmMs,
-    conteudo:
-      configuracao.cardapioImagem === undefined || configuracao.cardapioImagem === null
-        ? { tipo: 'texto', texto: textoFinal }
-        : {
-            tipo: 'imagem',
-            arquivoId: configuracao.cardapioImagem.arquivoId,
-            legenda: textoFinal,
-          },
-  });
-  await transacao.salvarConversa(evento.lojaId, evento.contatoId, {
-    estado: 'automatica',
-    ultimaInteracaoEmMs: evento.recebidaEmMs,
-  });
-  await transacao.concluirEvento(evento.lojaId, evento.correlacao, 'encaminhado_para_intencao');
-  return 'encaminhado_para_intencao';
 }
 
 async function enfileirarHandoff(
@@ -285,11 +315,16 @@ async function executarOpcaoOutros(
   transacao: TransacaoAtendimento,
   evento: EventoMensagemRecebida,
   configuracao: ConfiguracaoAtendimentoLoja,
+  consultarFinanceiro?: ConsultaFinanceiraAtendimento,
 ): Promise<ResultadoRecepcaoAtendimento> {
   const opcao = evento.conteudo.tipo === 'texto' ? evento.conteudo.texto.trim() : '';
   if (opcao === '4') return enfileirarMenu(transacao, evento, configuracao);
   if (opcao === '5') return enfileirarHandoff(transacao, evento);
   if (opcao === '1' || opcao === '2') {
+    if (consultarFinanceiro)
+      return enfileirarConsultaFinanceira(transacao, evento, consultarFinanceiro, {
+        tipo: opcao === '1' ? 'saldo' : 'compras',
+      });
     return enfileirarConsultaFinanceiraPendente(transacao, evento, opcao);
   }
   if (opcao === '3') {
@@ -314,43 +349,6 @@ async function executarOpcaoOutros(
     return 'menu_outros_enfileirado';
   }
   return enfileirarMenuOutros(transacao, evento);
-}
-
-async function enfileirarConsultaFinanceiraPendente(
-  transacao: TransacaoAtendimento,
-  evento: EventoMensagemRecebida,
-  opcao: '1' | '2',
-): Promise<ResultadoRecepcaoAtendimento> {
-  const telefoneVerificado = /^\d{8,15}$/.test(evento.contatoId);
-  if (telefoneVerificado)
-    await transacao.enfileirarProcessamento({
-      lojaId: evento.lojaId,
-      contatoId: evento.contatoId,
-      correlacao: evento.correlacao,
-      motivo: opcao === '1' ? 'consultar_saldo' : 'consultar_ultimas_compras',
-      criadoEmMs: evento.recebidaEmMs,
-    });
-  await transacao.enfileirarMensagem({
-    versao: 1,
-    idempotencia: `${evento.lojaId}:${evento.correlacao}:financeiro-pendente`,
-    lojaId: evento.lojaId,
-    contatoId: evento.contatoId,
-    correlacaoOrigem: evento.correlacao,
-    finalidade: 'atendimento_solicitado',
-    criadaEmMs: evento.recebidaEmMs,
-    conteudo: {
-      tipo: 'texto',
-      texto: telefoneVerificado
-        ? 'A consulta financeira ainda não está disponível com dados atualizados. Aguarde um atendente para continuar.'
-        : 'Por segurança, esta consulta exige o telefone verificado da conversa. Nenhum dado financeiro será enviado neste chat. Aguarde um atendente para continuar.',
-    },
-  });
-  await transacao.salvarConversa(evento.lojaId, evento.contatoId, {
-    estado: 'aguardando_humano',
-    ultimaInteracaoEmMs: evento.recebidaEmMs,
-  });
-  await transacao.concluirEvento(evento.lojaId, evento.correlacao, 'aguardando_ferramenta');
-  return 'aguardando_ferramenta';
 }
 
 async function enfileirarMenu(
@@ -384,13 +382,15 @@ async function enfileirarMenu(
 
 export function criarRecebedorMensagemAtendimento(
   persistencia: PersistenciaAtendimento,
+  consultarFinanceiro?: ConsultaFinanceiraAtendimento,
+  agora: () => number = Date.now,
 ): RecebedorMensagemAtendimento {
   return {
     executar: (evento) =>
       persistencia.executar(async (transacao) => {
         const reserva = await transacao.reservarEvento(evento);
         if (reserva === 'duplicado') return 'ignorado_duplicado';
-        return processarEventoNovo(transacao, evento);
+        return processarEventoNovo(transacao, evento, consultarFinanceiro, agora);
       }),
   };
 }

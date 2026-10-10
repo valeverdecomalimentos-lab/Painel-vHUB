@@ -58,6 +58,7 @@ export type ValidacaoDownloadDrive = Readonly<{
 }>;
 
 export type SnapshotConsumerDrive = Readonly<{
+  backupEm?: string | null;
   armazenadoEm: string;
   nomeArquivo: string;
   sha256: string;
@@ -71,6 +72,7 @@ export type RestauracaoConsumer = Readonly<{
 }>;
 
 export type SnapshotConsumerImportado = Readonly<{
+  contatosComplementados?: number;
   checksum: string;
   idempotente: boolean;
   importadoEm: string;
@@ -78,6 +80,7 @@ export type SnapshotConsumerImportado = Readonly<{
 }>;
 
 export type ReferenciaSnapshotConsumer = Readonly<{
+  backupEm?: string | null;
   checksumAbreviado: string;
   extraidoEm: string;
   id: number;
@@ -85,6 +88,8 @@ export type ReferenciaSnapshotConsumer = Readonly<{
 }>;
 
 export type ClienteConsumer = Readonly<{
+  telefonePrincipal?: string | null;
+  telefoneRecados?: string | null;
   ativo: boolean;
   celular: string | null;
   id: number;
@@ -104,6 +109,8 @@ export type ProdutoConsumer = Readonly<{
 }>;
 
 export type ItemCompraClienteConsumer = Readonly<{
+  valorUnitario?: number | null;
+  valorTotal?: number | null;
   nomeProduto: string | null;
   produtoId: number | null;
   quantidade: number | null;

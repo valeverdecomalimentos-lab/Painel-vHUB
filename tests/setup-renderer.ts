@@ -6,6 +6,12 @@ import type { PainelApi } from '@contracts/painel-api';
 const apiTeste: PainelApi = {
   applicationInfo: () => Promise.resolve({ version: '0.1.0' }),
   atendimento: {
+    conversasSuspensas: () => Promise.resolve({ ok: true, valor: [] }),
+    retomarBot: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Conversa não configurada.' },
+      }),
     configuracao: () =>
       Promise.resolve({ ok: true, valor: { configurada: false, nomeLoja: null } }),
     salvarConfiguracao: (entrada) =>
@@ -62,6 +68,29 @@ const apiTeste: PainelApi = {
     aoMudarStatus: () => () => undefined,
   },
   consumer: {
+    monitoramento: () =>
+      Promise.resolve({
+        ok: true,
+        valor: {
+          link: null,
+          consultaFinanceiraHabilitada: false,
+          verificadoEmMs: null,
+          backupRemotoEmMs: null,
+          backupImportadoEmMs: null,
+          validade: 'data_desconhecida',
+          erro: null,
+        },
+      }),
+    salvarMonitoramento: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Fonte não configurada no teste.' },
+      }),
+    verificarAtualizacao: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Rede real indisponível no teste.' },
+      }),
     credencial: () =>
       Promise.resolve({
         ok: true,

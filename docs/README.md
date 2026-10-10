@@ -17,7 +17,7 @@
 | Segurança e privacidade                 | `09-SECURITY-ARCHITECTURE.md`                                   | 🟡 revisão final                                                          |
 | Update e distribuição                   | `10-UPDATE-ARCHITECTURE.md`                                     | 🟡 rascunho                                                               |
 | Migração por ondas                      | `11-MIGRATION-PLAN.md`                                          | 🟡 revisão final                                                          |
-| Decisões                                | `decisions/` (ADR)                                              | ✅ 15 ADRs aceitos                                                        |
+| Decisões                                | `decisions/` (ADR)                                              | ✅ 16 ADRs aceitos                                                        |
 | Relações entre decisões, riscos, dívida | `.knowledge/project-graph.jsonl`                                | ✅ ativo                                                                  |
 | Regras de negócio por domínio           | `domains/`                                                      | 🟡 inclui atendimento, persistência, campanhas e compatibilidade Consumer |
 | Contratos (ports)                       | `contracts/` + o source em `src/contracts/`                     | 🚧 atendimento v1 implementado                                            |
@@ -82,6 +82,11 @@
 | [0015](decisions/0015-personalized-whatsapp-service.md) | Atendimento personalizado no WhatsApp         | Aceito |
 
 **Toda decisão estrutural gera ADR (§30).** Incluindo — especialmente — as rejeitadas (§72).
+
+Complementos aceitos em 2026-10-10:
+
+- [ADR-0016 — validade Consumer e publicação diária](decisions/0016-validade-consumer-e-pedidos-assistidos.md).
+- [ADR-0017 — retomada individual e telefones Consumer](decisions/0017-retomada-bot-e-telefones-consumer.md).
 
 ## Documentação gerada por máquina (§62)
 

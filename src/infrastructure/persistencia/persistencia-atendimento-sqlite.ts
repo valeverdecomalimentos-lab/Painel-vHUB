@@ -9,6 +9,11 @@ import type {
 } from '@contracts/index';
 import { err, ok, type Result } from '@shared/result';
 import { validarSchemaAtendimento } from './schema-atendimento-sqlite';
+import type {
+  ControleConversasAtendimento,
+  EntradaRetomadaBot,
+} from '@contracts/controle-conversas-atendimento';
+import { ControleConversasAtendimentoSqlite } from './controle-conversas-atendimento-sqlite';
 import {
   TransacaoAtendimentoSqlite,
   validarConfiguracaoAtendimento,
@@ -42,10 +47,11 @@ type PoliticaRetencaoAtendimentoSqlite = Readonly<{
 }>;
 
 export class PersistenciaAtendimentoSqlite
-  implements PersistenciaAtendimento, FilaSaidaAtendimento
+  implements PersistenciaAtendimento, FilaSaidaAtendimento, ControleConversasAtendimento
 {
   private operacao: Promise<void> = Promise.resolve();
   private readonly banco: DatabaseSync;
+  private readonly controle: ControleConversasAtendimentoSqlite;
   private readonly retencaoAuditoriaMs: number;
   private readonly retencaoMensagemMs: number;
 
@@ -63,6 +69,7 @@ export class PersistenciaAtendimentoSqlite
     this.banco = new DatabaseSync(caminhoBanco);
     try {
       this.prepararBanco();
+      this.controle = new ControleConversasAtendimentoSqlite(this.banco);
       this.recuperarEnviosInterrompidos();
       this.aplicarRetencaoOperacional();
       for (const item of configuracoesIniciais) {
@@ -72,6 +79,14 @@ export class PersistenciaAtendimentoSqlite
       this.banco.close();
       throw erro;
     }
+  }
+
+  listarConversasSuspensas(lojaId: string) {
+    return this.serializar(() => this.controle.listar(lojaId));
+  }
+
+  retomarConversa(lojaId: string, entrada: EntradaRetomadaBot) {
+    return this.serializar(() => this.controle.retomar(lojaId, entrada));
   }
 
   salvarConfiguracao(lojaId: string, configuracao: ConfiguracaoAtendimentoLoja): Promise<void> {
@@ -282,6 +297,7 @@ export class PersistenciaAtendimentoSqlite
       this.banco
         .prepare('DELETE FROM eventos_atendimento WHERE recebida_em_ms < ?')
         .run(limiteAuditoriaEmMs);
+      this.controle.aplicarRetencao(limiteAuditoriaEmMs);
       this.banco
         .prepare('DELETE FROM conversas_atendimento WHERE ultima_interacao_em_ms < ?')
         .run(limiteAuditoriaEmMs);

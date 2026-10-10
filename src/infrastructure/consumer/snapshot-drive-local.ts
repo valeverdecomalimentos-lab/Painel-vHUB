@@ -22,6 +22,7 @@ export type BaixadorBackupDrive = (
 ) => Promise<BackupDriveBaixado>;
 
 export type BackupConsumerLocal = Readonly<{
+  backupEm?: string | null;
   caminhoArquivo: string;
   nomeArquivo: string;
   sha256: string;
@@ -80,7 +81,8 @@ export class SnapshotDriveLocal {
     const manifesto = await lerManifesto(caminhoManifesto(diretorio));
     const existente = manifesto.snapshots.find((snapshot) => snapshot.sha256 === baixado.sha256);
     const armazenadoEm = existente?.armazenadoEm ?? new Date(this.agora()).toISOString();
-    const snapshot: RegistroSnapshot = {
+    const snapshot: RegistroSnapshot = existente ?? {
+      backupEm: baixado.backupEm ?? null,
       armazenadoEm,
       nomeArquivo: baixado.nomeArquivo,
       sha256: baixado.sha256,
@@ -291,11 +293,16 @@ function validarRegistroSnapshot(valor: unknown): RegistroSnapshot {
     throw new Error('Registro de snapshot inválido.');
   }
   return {
+    backupEm: lerDataBackup(valor['backupEm']),
     armazenadoEm,
     nomeArquivo,
     sha256,
     tamanhoBytes,
   };
+}
+
+function lerDataBackup(valor: unknown): string | null {
+  return typeof valor === 'string' && Number.isFinite(Date.parse(valor)) ? valor : null;
 }
 
 function ehRegistro(valor: unknown): valor is Readonly<Record<string, unknown>> {

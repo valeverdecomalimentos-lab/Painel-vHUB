@@ -1,4 +1,18 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import {
+  ATENDIMENTO_CONVERSAS_SUSPENSAS,
+  ATENDIMENTO_RETOMAR_BOT,
+  validarEntradaRetomadaBot,
+  validarResultadoConversasSuspensas,
+  validarResultadoRetomadaBot,
+} from '@contracts/controle-conversas-atendimento';
+import {
+  MONITOR_CONSUMER_OBTER,
+  MONITOR_CONSUMER_SALVAR,
+  MONITOR_CONSUMER_VERIFICAR,
+  validarConfiguracaoMonitorConsumer,
+  validarResultadoMonitorConsumer,
+} from '@contracts/monitoramento-consumer';
 import { APPLICATION_INFO_CHANNEL, assertApplicationInfo } from '@contracts/application-info';
 import type { PainelApi } from '@contracts/painel-api';
 import {
@@ -61,6 +75,20 @@ const api: PainelApi = {
   applicationInfo: async () =>
     assertApplicationInfo(await ipcRenderer.invoke(APPLICATION_INFO_CHANNEL)),
   atendimento: {
+    conversasSuspensas: async () =>
+      validarResultadoConversasSuspensas(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(ATENDIMENTO_CONVERSAS_SUSPENSAS),
+          'A consulta de conversas excedeu o tempo limite.',
+        ),
+      ),
+    retomarBot: async (entrada) =>
+      validarResultadoRetomadaBot(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(ATENDIMENTO_RETOMAR_BOT, validarEntradaRetomadaBot(entrada)),
+          'A retomada excedeu o tempo limite. Atualize a lista antes de repetir.',
+        ),
+      ),
     configuracao: async () =>
       validarResultadoConfiguracaoAtendimento(
         await invocarIpcComLimite(
@@ -119,6 +147,27 @@ const api: PainelApi = {
     },
   },
   consumer: {
+    monitoramento: async () =>
+      validarResultadoMonitorConsumer(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(MONITOR_CONSUMER_OBTER),
+          'A consulta da fonte excedeu o tempo limite.',
+        ),
+      ),
+    salvarMonitoramento: async (entrada) =>
+      validarResultadoMonitorConsumer(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(MONITOR_CONSUMER_SALVAR, validarConfiguracaoMonitorConsumer(entrada)),
+          'O salvamento da fonte excedeu o tempo limite. Consulte o estado antes de repetir.',
+        ),
+      ),
+    verificarAtualizacao: async () =>
+      validarResultadoMonitorConsumer(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(MONITOR_CONSUMER_VERIFICAR),
+          'A verificação da fonte excedeu o tempo limite.',
+        ),
+      ),
     credencial: async () =>
       ipcRenderer.invoke(CONSUMER_CREDENCIAL_OBTER_CHANNEL) as Promise<
         ResultadoOperacao<EstadoConfiguracaoConsumer>

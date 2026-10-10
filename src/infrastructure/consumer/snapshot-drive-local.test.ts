@@ -35,6 +35,30 @@ function criarBaixador(conteudos: readonly string[]): BaixadorBackupDrive {
 }
 
 describe('SnapshotDriveLocal', () => {
+  it('não renova data desconhecida ao baixar novamente bytes idênticos com nome novo', async () => {
+    await comDiretorio(async (diretorio) => {
+      const baixar = criarBaixador(['backup-1']);
+      const antigo = new SnapshotDriveLocal(diretorio, baixar, () => 1000);
+      await antigo.sincronizar(LOJA, 'https://drive.google.com/arquivo');
+      const novo = new SnapshotDriveLocal(
+        diretorio,
+        async (...args) => ({
+          ...(await baixar(...args)),
+          backupEm: '2026-10-10T12:00:00Z',
+          nomeArquivo: 'Bkp20261010090000.fbconsumer',
+        }),
+        () => 2000,
+      );
+      expect(await novo.sincronizar(LOJA, 'https://drive.google.com/arquivo')).toMatchObject({
+        situacao: 'duplicado',
+        backupEm: null,
+        armazenadoEm: new Date(1000).toISOString(),
+        nomeArquivo: 'backup.fbk',
+      });
+      expect((await novo.obterMaisRecente(LOJA)).backupEm).toBeNull();
+      await novo.encerrar();
+    });
+  });
   it('persiste backup validado e reconhece a mesma assinatura após reinício', async () => {
     await comDiretorio(async (diretorio) => {
       const hash = sha256Do('backup-1');

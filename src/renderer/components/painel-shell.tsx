@@ -7,6 +7,8 @@ import { PainelConsumer } from './painel-consumer';
 import { PainelClientesConsumer } from './painel-clientes-consumer';
 import { PainelConfiguracoes } from './painel-configuracoes';
 import { PainelProdutosConsumer } from './painel-produtos-consumer';
+import { AvisoValidadeConsumer } from './monitoramento-consumer';
+import { ControleConversasAtendimento } from './controle-conversas-atendimento';
 
 const sections = [
   {
@@ -98,6 +100,7 @@ export function PainelShell({ version }: PainelShellProps): React.JSX.Element {
             </div>
             <span className="text-xs text-muted-foreground">Versão {version ?? 'carregando'}</span>
           </header>
+          <AvisoValidadeConsumer />
           <ConteudoSecao
             activeScreen={activeScreen}
             classeDestaque={classeDestaque}
@@ -167,7 +170,7 @@ function renderizarSecao(
 }
 
 function SecoesAtendimento({ props }: Readonly<{ props: ConteudoSecaoProps }>): React.JSX.Element {
-  const [secao, setSecao] = useState<'conexao' | 'menu'>('conexao');
+  const [secao, setSecao] = useState<'conexao' | 'menu' | 'conversas'>('conexao');
   return (
     <div className="w-full space-y-4">
       <nav aria-label="Seções do atendimento" className="flex flex-wrap gap-2">
@@ -191,6 +194,16 @@ function SecoesAtendimento({ props }: Readonly<{ props: ConteudoSecaoProps }>): 
         >
           Menu e cardápio
         </button>
+        <button
+          aria-pressed={secao === 'conversas'}
+          className="rounded-md border border-input px-4 py-2 text-sm"
+          onClick={() => {
+            setSecao('conversas');
+          }}
+          type="button"
+        >
+          Conversas e retomada
+        </button>
       </nav>
       <div hidden={secao !== 'conexao'}>
         <PainelAtendimento />
@@ -201,6 +214,9 @@ function SecoesAtendimento({ props }: Readonly<{ props: ConteudoSecaoProps }>): 
           onChangeNomeLoja={props.setNomeLoja}
           erroCarregamento={props.erroConfiguracaoAtendimento}
         />
+      </div>
+      <div hidden={secao !== 'conversas'}>
+        <ControleConversasAtendimento />
       </div>
     </div>
   );

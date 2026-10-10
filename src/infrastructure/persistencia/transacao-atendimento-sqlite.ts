@@ -9,6 +9,7 @@ import type {
   TransacaoAtendimento,
 } from '@contracts/index';
 import { mensagemSaidaAtendimentoSchema } from '@contracts/index';
+import { validarPublicacaoCardapio } from '@domains/atendimento/publicacao-cardapio';
 import {
   criarMenuAtendimento,
   type CodigoOpcaoMenu,
@@ -19,6 +20,7 @@ import {
 } from '@domains/index';
 
 const CHAVES_CONFIGURACAO = new Set([
+  'publicacaoCardapio',
   'cardapioImagem',
   'cardapioTexto',
   'menu',
@@ -69,6 +71,16 @@ export class TransacaoAtendimentoSqlite implements TransacaoAtendimento {
          WHERE loja_id = ? AND contato_id = ? AND estado = 'suprimida'`,
       )
       .get(lojaId, contatoId);
+    return Promise.resolve(linha !== undefined);
+  }
+
+  entradaAnteriorRetomada(evento: EventoMensagemRecebida): Promise<boolean> {
+    const linha = this.banco
+      .prepare(
+        `SELECT 1 FROM auditoria_retomadas_atendimento
+        WHERE loja_id = ? AND contato_id = ? AND retomada_em_ms >= ? LIMIT 1`,
+      )
+      .get(evento.lojaId, evento.contatoId, evento.recebidaEmMs);
     return Promise.resolve(linha !== undefined);
   }
 
@@ -168,6 +180,7 @@ export function validarConfiguracaoAtendimento(valor: unknown): ConfiguracaoAten
     throw new Error('Configuração de atendimento local inválida.');
   }
   const menu = validarMenu(valor['menu']);
+  const publicacao = validarPublicacaoCardapio(valor['publicacaoCardapio']);
   const cardapioTexto = valor['cardapioTexto'];
   validarCardapioTexto(cardapioTexto);
   const cardapioImagem = validarImagemCardapio(valor['cardapioImagem']);
@@ -179,6 +192,7 @@ export function validarConfiguracaoAtendimento(valor: unknown): ConfiguracaoAten
   }
   return {
     ...(cardapioTexto === undefined ? {} : { cardapioTexto: cardapioTexto.trim() }),
+    ...(publicacao === undefined ? {} : { publicacaoCardapio: publicacao }),
     ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
     menu,
     ...(duracaoConversaMs === undefined ? {} : { duracaoConversaMs }),

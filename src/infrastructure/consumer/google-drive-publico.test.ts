@@ -10,11 +10,42 @@ import {
   FalhaDrivePublico,
   selecionarBackupRecente,
   validarDownloadBackupDrivePublico,
+  horarioDoNome,
 } from './google-drive-publico';
 
 const PASTA_ID = 'pasta-exemplo-teste-123';
 
 describe('Google Drive público', () => {
+  it('recusa datas de nome normalizadas indevidamente pelo calendário', () => {
+    expect(horarioDoNome('Bkp20260230090000.fbconsumer')).toBeNull();
+    expect(horarioDoNome('Bkp20261010090000.fbconsumer')?.iso).toBe('2026-10-10T09:00:00-03:00');
+  });
+  it('preserva data e nome verificáveis ao baixar o arquivo direto confirmado', async () => {
+    const diretorio = await mkdtemp(join(tmpdir(), 'vhub-drive-nome-'));
+    const resposta = new Response('backup-consumer', {
+      headers: {
+        'content-length': '15',
+        'content-type': 'application/octet-stream',
+        'content-disposition': "attachment; filename*=UTF-8''BkpLoja20261010090000.fbconsumer",
+      },
+    });
+    Object.defineProperty(resposta, 'url', {
+      value: 'https://drive.usercontent.google.com/download?id=arquivo-novo-1234',
+    });
+    try {
+      const baixado = await baixarBackupDrivePublico(
+        'https://drive.google.com/file/d/arquivo-novo-1234/view',
+        diretorio,
+        { fetch: () => Promise.resolve(resposta) },
+      );
+      expect(baixado).toMatchObject({
+        nomeArquivo: 'BkpLoja20261010090000.fbconsumer',
+        backupEm: '2026-10-10T09:00:00-03:00',
+      });
+    } finally {
+      await rm(diretorio, { recursive: true, force: true });
+    }
+  });
   it('aceita somente links HTTPS do host exato e distingue pasta de arquivo', () => {
     expect(
       analisarLinkDrive(`https://drive.google.com/drive/folders/${PASTA_ID}?usp=drive_link`),

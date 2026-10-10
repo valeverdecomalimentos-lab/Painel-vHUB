@@ -1,4 +1,6 @@
 import { expect, test, type ElectronApplication } from '@playwright/test';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
 import { encerrarApp, launchApp } from './launch-app';
 
 /**
@@ -155,6 +157,12 @@ test('protege e remove uma chave de IA no perfil temporário sem reexibir o valo
 
 test('publica menu e cardápio pelo editor de Atendimento e recupera a configuração persistida', async () => {
   const window = await app.firstWindow();
+  const dataCardapio = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
   await window.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await window.getByRole('button', { name: 'Menu e cardápio', exact: true }).click();
   const salvar = window.getByRole('button', { name: 'Salvar e habilitar menu' });
@@ -163,6 +171,10 @@ test('publica menu e cardápio pelo editor de Atendimento e recupera a configura
   await window.getByLabel('Saudação personalizada').fill('Bom dia! Seja bem-vindo.');
   await window.getByLabel('1 — Cardápio').fill('Cardápio de hoje');
   await window.getByLabel('Cardápio do dia', { exact: true }).fill('Confira os pratos do dia.');
+  await window.getByLabel('Data do cardápio e das opções').fill(dataCardapio);
+  await window
+    .getByLabel('Opções e regras de pedidos do dia')
+    .fill('QT com fritas ou aipim; suco em garrafa para entrega.');
   await salvar.click();
   await expect(window.getByRole('status')).toContainText('Atendimento automático configurado');
   await window.getByRole('button', { name: 'Conexão e teste' }).click();
@@ -177,4 +189,76 @@ test('publica menu e cardápio pelo editor de Atendimento e recupera a configura
   await expect(window.getByLabel('Cardápio do dia', { exact: true })).toHaveValue(
     'Confira os pratos do dia.',
   );
+  await expect(window.getByLabel('Data do cardápio e das opções')).toHaveValue(dataCardapio);
+  await expect(window.getByLabel('Opções e regras de pedidos do dia')).toHaveValue(
+    'QT com fritas ou aipim; suco em garrafa para entrega.',
+  );
+});
+
+test('persiste a autorização financeira e avisa sobre ausência de origem válida sem acessar o Drive', async () => {
+  const window = await app.firstWindow();
+  await window.getByRole('button', { name: 'Cardápio', exact: true }).click();
+  const financeiro = window.getByLabel(
+    'Permitir saldo e compras pelo telefone verificado do cliente',
+  );
+  await expect(financeiro).toBeEnabled();
+  await expect(window.getByLabel('Pasta do backup para acompanhamento diário')).toHaveValue('');
+  await financeiro.check();
+  await window.getByRole('button', { name: 'Salvar acompanhamento diário' }).click();
+  await expect(window.getByText('Fonte e autorização salvas para esta loja.')).toBeVisible();
+  await window.reload();
+  await expect(window.getByRole('alert')).toContainText('Consultas financeiras bloqueadas');
+  await window.getByRole('button', { name: 'Cardápio', exact: true }).click();
+  await expect(financeiro).toBeEnabled();
+  await expect(financeiro).toBeChecked();
+  await expect(window.getByRole('button', { name: 'Verificar atualização agora' })).toBeDisabled();
+});
+
+test('retoma somente a conversa confirmada pela ponte real e mantém preferências sem criar saída', async () => {
+  const perfil = await app.evaluate(({ app }) => app.getPath('userData'));
+  expect(perfil).toContain('vhub-e2e-');
+  const caminho = join(perfil, 'atendimento.sqlite');
+  const banco = new DatabaseSync(caminho);
+  const loja = banco.prepare('SELECT loja_id FROM configuracoes_atendimento LIMIT 1').get() as {
+    loja_id: string;
+  };
+  banco
+    .prepare('INSERT INTO conversas_atendimento VALUES (?, ?, ?, ?)')
+    .run(loja.loja_id, '5511988888888', 'aguardando_humano', 1000);
+  banco
+    .prepare('INSERT INTO preferencias_atendimento VALUES (?, ?, ?, ?)')
+    .run(loja.loja_id, '5511988888888', 'divulgacao', 1000);
+  banco.close();
+  const window = await app.firstWindow();
+  await window.getByRole('button', { name: 'Atendimento', exact: true }).click();
+  await window.getByRole('button', { name: 'Conversas e retomada' }).click();
+  await window.getByRole('button', { name: 'Atualizar conversas' }).click();
+  await window.getByRole('button', { name: 'Retomar bot', exact: true }).click();
+  await expect(window.getByRole('group', { name: 'Confirmar retomada' })).toContainText(
+    '5511988888888',
+  );
+  await window.getByRole('button', { name: 'Confirmar retomada do bot' }).click();
+  await expect(window.getByText('Nenhuma conversa suspensa.')).toBeVisible();
+  await expect(window.getByRole('status')).toContainText('Nenhuma mensagem foi enviada agora');
+  const leitura = new DatabaseSync(caminho, { readOnly: true });
+  try {
+    expect(leitura.prepare('SELECT estado FROM conversas_atendimento').get()).toEqual({
+      estado: 'encerrada',
+    });
+    expect(
+      leitura.prepare('SELECT COUNT(*) AS total FROM auditoria_retomadas_atendimento').get(),
+    ).toEqual({ total: 1 });
+    expect(leitura.prepare('SELECT COUNT(*) AS total FROM preferencias_atendimento').get()).toEqual(
+      { total: 1 },
+    );
+    expect(leitura.prepare('SELECT COUNT(*) AS total FROM outbox_atendimento').get()).toEqual({
+      total: 0,
+    });
+  } finally {
+    leitura.close();
+  }
+  await window.reload();
+  await window.getByRole('button', { name: 'Atendimento', exact: true }).click();
+  await window.getByRole('button', { name: 'Conversas e retomada' }).click();
+  await expect(window.getByText('Nenhuma conversa suspensa.')).toBeVisible();
 });

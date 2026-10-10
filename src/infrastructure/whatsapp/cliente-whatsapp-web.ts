@@ -52,6 +52,9 @@ export function criarClienteReal(entrada: {
 }
 
 type ClienteNativoWhatsapp = Readonly<{
+  getContactLidAndPhone?(
+    identificadores: string[],
+  ): Promise<readonly Readonly<{ lid?: string; pn?: string }>[]>;
   destroy(): Promise<void>;
   pupPage?: Readonly<{ evaluate(tarefa: () => void): Promise<void> }> | null;
   getNumberId(identificador: string): Promise<Readonly<{ _serialized: string }> | null>;
@@ -105,6 +108,8 @@ function criarClienteControlado(
       const numero = await cliente.getNumberId(identificador);
       return numero?._serialized ?? null;
     },
+    resolverTelefoneContato: (identificador) =>
+      resolverTelefoneContatoNativo(cliente, identificador),
     enviarTexto: async (identificador, mensagem, opcoes) => {
       const enviada = await cliente.sendMessage(identificador, mensagem, opcoes);
       return enviada.id.id || undefined;
@@ -123,6 +128,17 @@ function criarClienteControlado(
       }
     },
   };
+}
+
+async function resolverTelefoneContatoNativo(
+  cliente: ClienteNativoWhatsapp,
+  identificador: string,
+): Promise<string | null> {
+  const pares = await cliente.getContactLidAndPhone?.([identificador]);
+  const par = pares?.length === 1 ? pares[0] : undefined;
+  return par?.lid === identificador && typeof par.pn === 'string' && /^\d{8,15}@c\.us$/.test(par.pn)
+    ? par.pn.slice(0, -5)
+    : null;
 }
 
 async function enviarMidiaCliente(entrada: {

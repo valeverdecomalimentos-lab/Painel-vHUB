@@ -6,8 +6,10 @@ import type {
 import type { Result } from '@shared/result';
 import type { EventoMensagemRecebida, MensagemSaidaAtendimento } from './canal-mensageria';
 import type { ImagemCardapio } from './configuracao-atendimento';
+import type { PublicacaoCardapio } from '@domains/atendimento/publicacao-cardapio';
 
 export type ConfiguracaoAtendimentoLoja = Readonly<{
+  publicacaoCardapio?: PublicacaoCardapio | null;
   cardapioTexto?: string;
   cardapioImagem?: ImagemCardapio | null;
   menu: ConfiguracaoMenuAtendimento;
@@ -42,6 +44,7 @@ export type ResultadoProcessamentoEvento =
 
 export interface TransacaoAtendimento {
   reservarEvento(evento: EventoMensagemRecebida): Promise<StatusReservaEvento>;
+  entradaAnteriorRetomada(evento: EventoMensagemRecebida): Promise<boolean>;
   atendimentoAutomaticoEstaBloqueado(lojaId: string, contatoId: string): Promise<boolean>;
   registrarOptOut(evento: EventoMensagemRecebida, escopo: EscopoOptOut): Promise<void>;
   obterConversa(lojaId: string, contatoId: string): Promise<ConversaAtendimento | undefined>;

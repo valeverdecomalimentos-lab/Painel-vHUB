@@ -43,6 +43,33 @@ const PERFIL = {
   snapshot: SNAPSHOT,
 };
 
+describe('telefones Consumer', () => {
+  it('exibe principal quando celular está vazio e abre perfil sem depender de telefone', async () => {
+    const cliente = {
+      ...CLIENTE,
+      celular: null,
+      telefonePrincipal: '(11) 98888-8888',
+      telefoneRecados: '5511777777777',
+    };
+    vi.spyOn(window.painel.consumer, 'listarClientes').mockResolvedValue({
+      ok: true,
+      valor: { registros: [cliente], snapshot: SNAPSHOT },
+    });
+    vi.spyOn(window.painel.consumer, 'obterPerfilCliente').mockResolvedValue({
+      ok: true,
+      valor: { ...PERFIL, cliente },
+    });
+    render(<PainelClientesConsumer />);
+    expect(await screen.findByText(/98888-8888/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver perfil' }));
+    expect(await screen.findByText('Telefone principal: (11) 98888-8888')).toBeVisible();
+    expect(screen.getByText(/Recados: 5511777777777/)).toHaveTextContent(
+      'não autoriza consulta financeira',
+    );
+    expect(screen.getByText(/2× Banana/)).toBeVisible();
+  });
+});
+
 describe('painéis de dados Consumer', () => {
   it('mostra estoque, preço e categoria da projeção de produtos', async () => {
     vi.spyOn(window.painel.consumer, 'listarProdutos').mockResolvedValue({

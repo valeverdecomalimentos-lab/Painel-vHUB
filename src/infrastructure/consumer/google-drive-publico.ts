@@ -66,13 +66,15 @@ export async function validarDownloadBackupDrivePublico(
       : analisarLinkDrive((await consultarBackupDrivePublico(link, opcoes)).urlArquivo).id;
   const arquivoTemporario = join(diretorioTemporario, `${randomUUID()}.backup`);
   try {
-    return await baixarArquivoDrive(arquivoId, arquivoTemporario, opcoes);
+    const { sha256, tamanhoBytes } = await baixarArquivoDrive(arquivoId, arquivoTemporario, opcoes);
+    return { sha256, tamanhoBytes };
   } finally {
     await rm(arquivoTemporario, { force: true });
   }
 }
 
 export type BackupDriveBaixado = Readonly<{
+  backupEm?: string | null;
   caminhoArquivo: string;
   nomeArquivo: string;
   sha256: string;
@@ -94,6 +96,7 @@ export async function baixarBackupDrivePublico(
   const temporario = join(diretorioDestino, `${randomUUID()}.part`);
   try {
     const validacao = await baixarArquivoDrive(arquivoId, temporario, opcoes);
+    const nomeArquivo = nomeSeguro(backup.nomeArquivo) ?? validacao.nomeArquivo ?? 'backup.backup';
     const caminhoArquivo = join(diretorioDestino, `${validacao.sha256}.backup`);
     await mkdir(diretorioDestino, { recursive: true });
     try {
@@ -104,7 +107,8 @@ export async function baixarBackupDrivePublico(
     }
     return {
       caminhoArquivo,
-      nomeArquivo: nomeSeguro(backup.nomeArquivo) ?? 'backup.backup',
+      backupEm: backup.horarioBackup ?? horarioDoNome(nomeArquivo)?.iso ?? null,
+      nomeArquivo,
       sha256: validacao.sha256,
       tamanhoBytes: validacao.tamanhoBytes,
     };
@@ -351,7 +355,7 @@ function decodificarStringJavascript(valor: string): string {
   return saida;
 }
 
-function horarioDoNome(nome: string): Readonly<{ iso: string; instante: number }> | null {
+export function horarioDoNome(nome: string): Readonly<{ iso: string; instante: number }> | null {
   const partes = /^bkp[^/\\]*?(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:[^0-9]|$)/i.exec(nome);
   if (partes === null) return null;
   const ano = partes[1];
@@ -372,7 +376,9 @@ function horarioDoNome(nome: string): Readonly<{ iso: string; instante: number }
   }
   const iso = `${ano}-${mes}-${dia}T${hora}:${minuto}:${segundo}-03:00`;
   const instante = Date.parse(iso);
-  return Number.isFinite(instante) ? { iso, instante } : null;
+  if (!Number.isFinite(instante)) return null;
+  const dataLocal = new Date(instante - 3 * 60 * 60 * 1000).toISOString().slice(0, 19);
+  return dataLocal === iso.slice(0, 19) ? { iso, instante } : null;
 }
 
 function epochParaIso(valor: unknown): string | null {
@@ -391,6 +397,20 @@ function nomeSeguro(valor: unknown): string | null {
   }
   const nome = win32.basename(semControles.trim());
   return nome === '' || nome === '.' || nome === '..' ? null : nome.slice(0, 240);
+}
+
+function nomeDoCabecalho(cabecalho: string | null): string | null {
+  if (!cabecalho || cabecalho.length > 4096) return null;
+  const codificado = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(cabecalho)?.[1];
+  if (codificado !== undefined) {
+    try {
+      return nomeSeguro(decodeURIComponent(codificado.trim()));
+    } catch {
+      return null;
+    }
+  }
+  const nome = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(cabecalho);
+  return nomeSeguro(nome?.[1] ?? nome?.[2]);
 }
 
 function temContinuacao(valor: unknown): boolean {
@@ -501,7 +521,7 @@ async function baixarArquivoDrive(
     sinal?: AbortSignal;
     timeoutMs?: number;
   }>,
-): Promise<ValidacaoDownloadDrive> {
+): Promise<ValidacaoDownloadDrive & Readonly<{ nomeArquivo?: string }>> {
   const buscar = opcoes.fetch ?? globalThis.fetch;
   const controle = new AbortController();
   const temporizador = setTimeout(() => {
@@ -519,7 +539,9 @@ async function baixarArquivoDrive(
     if (resposta.body === null) {
       throw new FalhaDrivePublico('DRIVE_DOWNLOAD_VAZIO', 'O backup não possui conteúdo.');
     }
-    return await gravarEValidarDownload(resposta.body, arquivoTemporario, limiteBytes);
+    const validacao = await gravarEValidarDownload(resposta.body, arquivoTemporario, limiteBytes);
+    const nomeArquivo = nomeDoCabecalho(resposta.headers.get('content-disposition'));
+    return { ...validacao, ...(nomeArquivo === null ? {} : { nomeArquivo }) };
   } catch (erro) {
     if (erro instanceof FalhaDrivePublico) throw erro;
     if (opcoes.sinal?.aborted) {

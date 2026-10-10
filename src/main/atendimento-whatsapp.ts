@@ -5,6 +5,7 @@ import type {
   PersistenciaAtendimento,
 } from '@contracts/index';
 import { FalhaWhatsappWeb, type MensagemWhatsappRecebida } from '@infrastructure/whatsapp';
+import type { ConsultaFinanceiraAtendimento } from '@contracts/consulta-financeira-atendimento';
 
 type PersistenciaAtendimentoCompleta = PersistenciaAtendimento & FilaSaidaAtendimento;
 type CanalAtendimentoWhatsapp = Readonly<{
@@ -18,6 +19,7 @@ type CanalAtendimentoWhatsapp = Readonly<{
 
 type CodigoFalhaAtendimentoWhatsapp = 'FILA_ATENDIMENTO_CHEIA' | 'FALHA_PROCESSAMENTO_ATENDIMENTO';
 type OpcoesAtendimentoWhatsapp = Readonly<{
+  consultarFinanceiro?: ConsultaFinanceiraAtendimento;
   limiteFila?: number;
   registrarFalha: (codigo: CodigoFalhaAtendimentoWhatsapp) => void;
 }>;
@@ -39,11 +41,13 @@ export class AtendimentoWhatsapp {
   private readonly registrarFalha: (codigo: CodigoFalhaAtendimentoWhatsapp) => void;
   private aceitandoMensagens = true;
   private itensNaFila = 0;
+  private readonly consultarFinanceiro: ConsultaFinanceiraAtendimento | undefined;
 
   constructor(
     private readonly persistencia: PersistenciaAtendimentoCompleta,
     opcoes: OpcoesAtendimentoWhatsapp,
   ) {
+    this.consultarFinanceiro = opcoes.consultarFinanceiro;
     this.limiteFila = opcoes.limiteFila ?? LIMITE_FILA;
     if (!Number.isSafeInteger(this.limiteFila) || this.limiteFila < 1) {
       throw new Error('O limite da fila de atendimento é inválido.');
@@ -87,7 +91,10 @@ export class AtendimentoWhatsapp {
     lojaId: string,
     mensagem: MensagemWhatsappRecebida,
   ): Promise<void> {
-    const resultado = await criarRecebedorMensagemAtendimento(this.persistencia).executar({
+    const resultado = await criarRecebedorMensagemAtendimento(
+      this.persistencia,
+      this.consultarFinanceiro,
+    ).executar({
       versao: 1,
       canal: 'whatsapp_web',
       lojaId,
@@ -105,6 +112,11 @@ export class AtendimentoWhatsapp {
     }
     const saida = await this.persistencia.reservarMensagem(lojaId, mensagem.correlacao);
     if (saida === undefined) return;
+    if (saida.validaAteEmMs !== undefined && Date.now() > saida.validaAteEmMs) {
+      await this.persistencia.concluirMensagem(saida.idempotencia, { estado: 'falha_confirmada' });
+      this.registrarFalha('FALHA_PROCESSAMENTO_ATENDIMENTO');
+      return;
+    }
 
     let comprovante: Readonly<{ identificadorExterno?: string }>;
     try {

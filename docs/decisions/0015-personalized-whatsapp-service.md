@@ -90,6 +90,10 @@ encaminha para uma pessoa.
 
 ## Autoridade da IA
 
+O [ADR-0016](0016-validade-consumer-e-pedidos-assistidos.md) registra o complemento de
+2026-10-10 sobre validade do backup, detalhamento de compras, publicação diária e confirmação humana
+para pedidos. Não autoriza checkout nem divulgação financeira por IA.
+
 - Gemini e OpenAI implementam a porta comum `ProvedorIa` com chave BYOK protegida localmente.
 - A IA classifica intenção e redige respostas; não acessa banco, filesystem, sessão ou adapter.
 - Ferramentas retornam dados mínimos, validados e pertencentes à loja ativa.

@@ -64,6 +64,10 @@ vivo e gatilhos automáticos de retorno ao Firebird ficam como expansões futura
 
 ## Consequences
 
+O [ADR-0016](0016-validade-consumer-e-pedidos-assistidos.md), confirmado em 2026-10-10,
+acrescenta validade financeira de origem e acompanhamento diário com aviso. A importação agendada
+de 30 minutos permanece alvo separado, não uma capacidade ativa deste acompanhamento.
+
 - cardápio, clientes, cobrança e segmentação trabalham com uma versão conhecida dos dados;
 - o painel precisa exibir data e origem do snapshot para não sugerir frescor inexistente;
 - importação deve ser transacional e recusar snapshot vazio ou inconsistente;

@@ -14,22 +14,31 @@ existir, o Drive funciona como fallback se essa fonte estiver indisponível ou d
 
 ## Regras confirmadas
 
-| ID         | Regra                                                                                         |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| `CONS-001` | O link da pasta pertence à configuração da loja; nunca é constante, exemplo ou padrão global. |
-| `CONS-002` | A sincronização automática aceita uma pasta do Google Drive configurada pelo cliente.         |
-| `CONS-003` | O sistema seleciona somente arquivos de backup Firebird ou `.fbconsumer` suportados.          |
-| `CONS-004` | Entre candidatos válidos, o backup com data operacional mais recente é selecionado.           |
-| `CONS-005` | O mesmo arquivo e versão não são importados novamente.                                        |
-| `CONS-006` | Hash e metadados identificam duplicidade e impedem regressão para snapshot mais antigo.       |
-| `CONS-007` | Falha de consulta, download ou importação preserva o último snapshot válido.                  |
-| `CONS-008` | Estado deve distinguir última verificação, última sincronização válida e erro atual.          |
-| `CONS-009` | Drive pode assumir como fallback quando Firebird estiver indisponível ou desabilitado.        |
-| `CONS-010` | Nenhuma falha de fonte pode apagar ou invalidar silenciosamente dados já confirmados.         |
-| `CONS-011` | O intervalo padrão do MVP é 30 minutos e pode ser configurado por loja.                       |
-| `CONS-012` | O MVP aceita pasta pública compartilhada por link, com aviso claro sobre o acesso.            |
+| ID         | Regra                                                                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `CONS-001` | O link da pasta pertence à configuração da loja; nunca é constante, exemplo ou padrão global.                                           |
+| `CONS-002` | A sincronização automática aceita uma pasta do Google Drive configurada pelo cliente.                                                   |
+| `CONS-003` | O sistema seleciona somente arquivos de backup Firebird ou `.fbconsumer` suportados.                                                    |
+| `CONS-004` | Entre candidatos válidos, o backup com data operacional mais recente é selecionado.                                                     |
+| `CONS-005` | O mesmo arquivo e versão não são importados novamente.                                                                                  |
+| `CONS-006` | Hash e metadados identificam duplicidade e impedem regressão para snapshot mais antigo.                                                 |
+| `CONS-007` | Falha de consulta, download ou importação preserva o último snapshot válido.                                                            |
+| `CONS-008` | Estado deve distinguir última verificação, última sincronização válida e erro atual.                                                    |
+| `CONS-009` | Drive pode assumir como fallback quando Firebird estiver indisponível ou desabilitado.                                                  |
+| `CONS-010` | Nenhuma falha de fonte pode apagar ou invalidar silenciosamente dados já confirmados.                                                   |
+| `CONS-011` | O intervalo padrão do MVP é 30 minutos e pode ser configurado por loja.                                                                 |
+| `CONS-012` | O MVP aceita pasta pública compartilhada por link, com aviso claro sobre o acesso.                                                      |
+| `CONS-013` | Consulta financeira aceita origem verificável até 48 horas; acima disso, data desconhecida ou futura bloqueiam divulgação.              |
+| `CONS-014` | Download, extração, importação e alteração no Drive não renovam a validade do backup.                                                   |
+| `CONS-015` | Acompanhamento consulta metadados a cada 24 horas, persiste a agenda e retoma o que venceu ao reabrir o aplicativo.                     |
+| `CONS-016` | Backup remoto vencido, data ausente, falha ou nova versão pendente geram aviso ao operador, sem importação automática neste incremento. |
 
 ## Baseline caracterizado no legado
+
+Complementos de 2026-10-10: `CONS-017` preserva celular, principal, recados e WhatsApp separados;
+perfil administrativo não exige telefone. `CONS-018` permite completar campos omitidos do mesmo
+backup somente com checksum, IDs, contagens e campos originais idênticos; divergência faz rollback.
+`CONS-019` impede regravar financeiro ou renovar data/validade ao complementar telefones.
 
 - intervalo padrão de verificação: 30 minutos;
 - faixa técnica existente: 1 a 1.440 minutos;
@@ -80,9 +89,20 @@ O fluxo atual valida a fonte e permite preparar a cópia bruta, sem abrir nem mo
   Firebird;
 - falhas são apresentadas como diagnóstico e não alteram o último snapshot confirmado.
 
-Essa superfície comprova acesso à pasta, integridade de transporte, staging local e restauração
-efêmera. Ela não comprova compatibilidade do schema, extração nem importação Consumer. O agendamento de
-30 minutos só será ativado quando a substituição transacional e a recuperação estiverem completos.
+Essa superfície implementa o pipeline isolado e a projeção; sua reconciliação contra backup real
+continua sendo um gate operacional. A importação automática de 30 minutos permanece separada do
+acompanhamento diário aprovado no [ADR-0016](../decisions/0016-validade-consumer-e-pedidos-assistidos.md).
+
+O acompanhamento é salvo em Fonte Consumer por loja. A verificação usa somente metadados da pasta
+pública e não abre o Consumer. O painel distingue data do backup no Drive, origem importada e última
+verificação; oferece checagem manual, alerta visual e notificação do Windows quando suportada.
+A agenda sobrevive ao reinício; não executa com o aplicativo fechado.
+
+A origem atual é extraída do timestamp `Bkp...` do nome recebido do Drive, inclusive do cabeçalho
+do download de arquivo direto. Datas de calendário inválidas são recusadas. `modifiedTime` pode
+ajudar a selecionar arquivos, mas não libera o financeiro. Sem origem verificável, o bloqueio
+permanece. A migração SQLite aditiva conserva snapshots antigos com origem desconhecida e sem
+renovação por checksum idêntico. Eles continuam visíveis para conferência administrativa.
 
 Em 2026-09-29, a consulta real da pasta autorizada selecionou corretamente o backup mais recente por
 metadados, sem download, e o diagnóstico local encontrou um par `gbak`/`isql` do Firebird 4.
@@ -97,6 +117,25 @@ a pasta no clique de download. Alterar o link invalida a seleção e o hash ante
 bloqueado enquanto a operação está em andamento. Falhas da ponte IPC liberam a tela com erro legível.
 
 ## Fluxo operacional alvo
+
+### Correção dos telefones importados
+
+O [ADR-0017](../decisions/0017-retomada-bot-e-telefones-consumer.md) registra esta correção de
+completude. A extração inclui `FONECELULAR`, `FONEPRINCIPAL`, `FONERECADOS` e `WHATSAPPID`.
+A lista prefere celular e depois principal, sem converter recados em número próprio. O perfil
+mostra campos separados e permanece acessível por ID quando todos estão vazios.
+
+Como exceção restrita à idempotência de CONS-005, reextrair a mesma cópia validada pode completar
+somente campos de contato omitidos nas versões anteriores. A migração v3 adiciona uma tabela
+auxiliar: base e metadados fechados não mudam. Complemento divergente ou mudança em campo original
+faz rollback de toda a operação, inclusive dos contatos já inseridos nessa tentativa.
+Outra execução idêntica não duplica complementos nem renova validade.
+
+Financeiro exige vínculo único entre contatos ativos por telefone verificado da conversa:
+celular, principal ou associação nativa WhatsApp; recados não participa. Não se adivinha telefone
+por nome, ID ou compra. Dados ausentes no backup permanecem ausentes.
+
+### Etapas
 
 1. a loja informa e valida sua fonte de backup;
 2. o sistema consulta os metadados disponíveis sem importar conteúdo ainda;
@@ -119,7 +158,7 @@ snapshot confirmado.
 
 - integração autenticada com Google Drive;
 - acionamento autenticado da importação transacional pela interface, sem credencial Firebird embutida;
-- tempo máximo em que um snapshot pode permanecer desatualizado;
+- importação agendada e execução fora do aplicativo aberto;
 - erros de Firebird que ativam fallback automaticamente;
 - momento e confirmação necessários para retornar do Drive ao Firebird;
 - limites por versão do Consumer e política para mudanças de schema.

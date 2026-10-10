@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { BrowserWindow, dialog, ipcMain, Notification } from 'electron';
 import pino from 'pino';
 import {
   ATENDIMENTO_CONFIGURACAO_OBTER_CHANNEL,
@@ -32,6 +32,7 @@ import {
 } from '@infrastructure/configuracao';
 import { PersistenciaAtendimentoSqlite } from '@infrastructure/persistencia';
 import { AtendimentoWhatsapp } from './atendimento-whatsapp';
+import { registrarControleConversas } from './registrar-controle-conversas';
 import { IntegracoesConsumer } from './integracoes-consumer';
 import { converterStatusWhatsapp, criarStatusWhatsappDesconectado } from './status-whatsapp';
 
@@ -58,6 +59,10 @@ export function registrarIntegracoes(
   diretorioDados = diretorioUsuario;
   contextoOperacional = contexto;
   integracoesConsumer = new IntegracoesConsumer(diretorioUsuario, {
+    notificar: (mensagem) => {
+      if (Notification.isSupported())
+        new Notification({ title: 'Atualização Consumer — vHUB', body: mensagem }).show();
+    },
     falha,
     lojaAtiva: obterLojaAtiva,
     sucesso,
@@ -67,14 +72,53 @@ export function registrarIntegracoes(
     join(diretorioUsuario, 'atendimento.sqlite'),
   );
   atendimentoWhatsapp = new AtendimentoWhatsapp(persistenciaAtendimento, {
+    consultarFinanceiro: async (solicitacao) => {
+      const atual = whatsapp;
+      const sessaoCanalId = atual?.obterIdentificadorSessao();
+      const telefone = await atual?.obterTelefoneVerificado(solicitacao.contatoId);
+      if (
+        !telefone ||
+        atual !== whatsapp ||
+        lojaWhatsapp !== solicitacao.lojaId ||
+        integracoesConsumer === null
+      )
+        return {
+          texto:
+            'Não foi possível verificar o telefone desta conversa. Nenhum dado financeiro será divulgado. Aguarde um atendente.',
+          exigeHumano: true,
+        };
+      const resposta = await integracoesConsumer
+        .consultarFinanceiro({ ...solicitacao, contatoId: telefone })
+        .catch(() => {
+          logAtendimento.error(
+            { codigo: 'CONSULTA_FINANCEIRA_INDISPONIVEL' },
+            'Consulta Consumer indisponível; encaminhada para uma pessoa.',
+          );
+          return {
+            texto:
+              'Não foi possível consultar os dados financeiros com segurança. Aguarde um atendente.',
+            exigeHumano: true,
+          };
+        });
+      return { ...resposta, ...(sessaoCanalId === undefined ? {} : { sessaoCanalId }) };
+    },
     registrarFalha: (codigo) => {
       logAtendimento.error({ codigo }, 'Falha sanitizada no atendimento pelo WhatsApp.');
     },
   });
 
-  registrarConfiguracaoAtendimento();
+  registrarAtendimentoOperacional();
   registrarWhatsapp();
   integracoesConsumer.registrar();
+}
+
+function registrarAtendimentoOperacional(): void {
+  if (persistenciaAtendimento === null) throw new Error('Atendimento indisponível.');
+  registrarConfiguracaoAtendimento();
+  registrarControleConversas(persistenciaAtendimento, {
+    lojaAtiva: obterLojaAtiva,
+    validarAtivo: validarAplicativoAtivo,
+  });
 }
 
 function registrarWhatsapp(): void {
@@ -158,8 +202,7 @@ async function obterConfiguracaoAtendimento(): Promise<
     );
     if (!resultado.ok) throw new Error(resultado.error.mensagem);
     return sucesso({
-      cardapioImagem: resultado.value?.cardapioImagem ?? null,
-      cardapioTexto: resultado.value?.cardapioTexto ?? '',
+      ...obterCamposCardapio(resultado.value),
       configurada: resultado.value !== undefined,
       nomeLoja: resultado.value?.menu.nomeLoja ?? null,
       ...obterPersonalizacaoMenu(resultado.value?.menu),
@@ -183,6 +226,18 @@ function obterPersonalizacaoMenu(
   };
 }
 
+function obterCamposCardapio(
+  configuracao:
+    | Pick<EstadoConfiguracaoAtendimento, 'cardapioImagem' | 'cardapioTexto' | 'publicacaoCardapio'>
+    | undefined,
+) {
+  return {
+    cardapioImagem: configuracao?.cardapioImagem ?? null,
+    cardapioTexto: configuracao?.cardapioTexto ?? '',
+    publicacaoCardapio: configuracao?.publicacaoCardapio ?? null,
+  };
+}
+
 async function salvarConfiguracaoAtendimento(
   valor: unknown,
 ): Promise<ResultadoOperacao<EstadoConfiguracaoAtendimento>> {
@@ -190,23 +245,16 @@ async function salvarConfiguracaoAtendimento(
     validarAplicativoAtivo();
     if (persistenciaAtendimento === null) throw new Error('Atendimento indisponível.');
     const entrada = validarEntradaConfiguracaoAtendimento(valor);
+    const { nomeLoja, saudacao, rotulos, ...cardapio } = entrada;
     await persistenciaAtendimento.salvarConfiguracao(await obterLojaAtiva(), {
-      ...(entrada.cardapioImagem === undefined ? {} : { cardapioImagem: entrada.cardapioImagem }),
-      ...(entrada.cardapioTexto === undefined ? {} : { cardapioTexto: entrada.cardapioTexto }),
+      ...cardapio,
       menu: {
-        nomeLoja: entrada.nomeLoja,
-        ...(entrada.saudacao === undefined ? {} : { saudacao: entrada.saudacao }),
-        ...(entrada.rotulos === undefined ? {} : { rotulos: entrada.rotulos }),
+        nomeLoja,
+        ...(saudacao === undefined ? {} : { saudacao }),
+        ...(rotulos === undefined ? {} : { rotulos }),
       },
     });
-    return sucesso({
-      ...(entrada.cardapioImagem === undefined ? {} : { cardapioImagem: entrada.cardapioImagem }),
-      ...(entrada.cardapioTexto === undefined ? {} : { cardapioTexto: entrada.cardapioTexto }),
-      configurada: true,
-      nomeLoja: entrada.nomeLoja,
-      ...(entrada.saudacao === undefined ? {} : { saudacao: entrada.saudacao }),
-      ...(entrada.rotulos === undefined ? {} : { rotulos: entrada.rotulos }),
-    });
+    return sucesso({ ...entrada, configurada: true });
   } catch (erro) {
     return falha(
       erro,
@@ -225,8 +273,9 @@ export function encerrarIntegracoes(): Promise<void> {
   encerramentoIntegracoes = Promise.resolve().then(async () => {
     pararMensagens?.();
     pararMensagens = null;
-    await Promise.all([operacaoWhatsapp, integracoesConsumer?.encerrar()]);
+    await operacaoWhatsapp;
     await drenarAtendimentoAntesDeEncerrarCanal();
+    await integracoesConsumer?.encerrar();
     persistenciaAtendimento?.fechar();
     persistenciaAtendimento = null;
     integracoesConsumer = null;

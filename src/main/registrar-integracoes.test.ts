@@ -162,7 +162,13 @@ describe('exclusão de comandos WhatsApp no processo principal', () => {
 
     expect(await invocar(ATENDIMENTO_CONFIGURACAO_OBTER_CHANNEL)).toEqual({
       ok: true,
-      valor: { cardapioImagem: null, cardapioTexto: '', configurada: false, nomeLoja: null },
+      valor: {
+        cardapioImagem: null,
+        cardapioTexto: '',
+        publicacaoCardapio: null,
+        configurada: false,
+        nomeLoja: null,
+      },
     });
     expect(
       await invocar(ATENDIMENTO_CONFIGURACAO_SALVAR_CHANNEL, { nomeLoja: 'Loja Real' }),
@@ -175,6 +181,7 @@ describe('exclusão de comandos WhatsApp no processo principal', () => {
       valor: {
         cardapioImagem: null,
         cardapioTexto: '',
+        publicacaoCardapio: null,
         configurada: true,
         nomeLoja: 'Loja Real',
       },

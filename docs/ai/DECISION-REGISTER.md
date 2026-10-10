@@ -1,5 +1,9 @@
 # Registro de Decisões — Painel vHUB
 
+Complemento aceito em 2026-10-10: publicação diária editável, pedidos com finalização humana,
+validade financeira de origem e acompanhamento diário de backup estão no
+[ADR-0016](../decisions/0016-validade-consumer-e-pedidos-assistidos.md).
+
 > Registro das decisões humanas que governam a arquitetura. D-01 a D-10 foram concluídas em
 > 2026-09-28; mudanças materiais exigem reabertura do ADR correspondente.
 
@@ -257,6 +261,12 @@ aceito está no ADR-0014.
 Complemento de 2026-09-28: todo saldo positivo válido pode gerar lembrete informativo, sem limiar
 obrigatório. A tela preserva origem e data; não calcula vencimento, juros, desconto ou acordo. O
 cliente só consulta o próprio saldo após vínculo único do telefone e configuração da loja.
+
+Complemento de 2026-10-10: telefones Consumer aparecem separados no perfil; celular e principal
+podem identificar o próprio cliente somente por vínculo único. Recados não autoriza financeiro.
+Completar campos omitidos do mesmo backup preserva origem e registros fechados. O proprietário
+autorizou retomar somente a conversa de teste, preservando histórico e preferências. Retomadas
+futuras exigem confirmação individual na interface. Ver ADR-0017.
 
 ### D-10 — Backup de segredos e sessão
 

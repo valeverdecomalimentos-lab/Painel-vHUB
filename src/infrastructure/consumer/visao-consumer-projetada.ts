@@ -15,6 +15,25 @@ type RegistroConsumer = Readonly<Record<string, boolean | number | string | null
 export class VisaoConsumerProjetada {
   constructor(private readonly projecao: ProjecaoConsumerSqlite) {}
 
+  async obterPerfilPorTelefone(
+    lojaId: string,
+    telefone: string,
+  ): Promise<PerfilClienteConsumer | undefined> {
+    if (!/^\d{8,15}$/.test(telefone)) return undefined;
+    const atual = await this.projecao.obterAtual(lojaId);
+    if (!atual) return undefined;
+    const clientes = (await this.projecao.listarRegistros(atual.id, 'contatos'))
+      .map(converterCliente)
+      .filter(clienteVisivel);
+    const correspondencias = clientes.filter((c) =>
+      [c.celular, c.telefonePrincipal ?? null, c.whatsappId].some(
+        (v) => normalizarTelefone(v) === telefone,
+      ),
+    );
+    if (correspondencias.length !== 1) return undefined;
+    return this.obterPerfilNoSnapshot(atual, correspondencias[0]?.id ?? -1);
+  }
+
   async listarClientes(lojaId: string): Promise<ListaProjetadaConsumer<ClienteConsumer>> {
     const atual = await this.projecao.obterAtual(lojaId);
     if (atual === undefined) return { registros: [], snapshot: null };
@@ -50,6 +69,13 @@ export class VisaoConsumerProjetada {
   ): Promise<PerfilClienteConsumer | undefined> {
     const atual = await this.projecao.obterAtual(lojaId);
     if (atual === undefined) return undefined;
+    return this.obterPerfilNoSnapshot(atual, clienteId);
+  }
+
+  private async obterPerfilNoSnapshot(
+    atual: SnapshotConsumerProjetado,
+    clienteId: number,
+  ): Promise<PerfilClienteConsumer | undefined> {
     const [contatos, pedidos, itens, produtos, conta] = await Promise.all([
       this.projecao.listarRegistros(atual.id, 'contatos'),
       this.projecao.listarRegistros(atual.id, 'pedidos'),
@@ -64,7 +90,9 @@ export class VisaoConsumerProjetada {
     const pedidosCliente = pedidos
       .filter(
         (pedido) =>
-          numero(pedido, 'clienteId') === clienteId && texto(pedido, 'excluidoEm') === null,
+          numero(pedido, 'clienteId') === clienteId &&
+          texto(pedido, 'excluidoEm') === null &&
+          texto(pedido, 'fechadoEm') !== null,
       )
       .sort(compararPedidos)
       .slice(0, 10);
@@ -85,8 +113,16 @@ export class VisaoConsumerProjetada {
   }
 }
 
+function normalizarTelefone(valor: string | null): string | null {
+  if (!valor || valor.includes('@lid') || !/^\+?[\d\s().-]+(?:@c\.us)?$/.test(valor)) return null;
+  const digitos = valor.replace(/@c\.us$/, '').replace(/\D/g, '');
+  if (/^\d{10,11}$/.test(digitos)) return `55${digitos}`;
+  return /^\d{8,15}$/.test(digitos) ? digitos : null;
+}
+
 function converterSnapshot(snapshot: SnapshotConsumerProjetado): ReferenciaSnapshotConsumer {
   return {
+    backupEm: snapshot.backupEmMs === null ? null : new Date(snapshot.backupEmMs).toISOString(),
     checksumAbreviado: snapshot.checksum.slice(0, 12),
     extraidoEm: new Date(snapshot.extraidoEmMs).toISOString(),
     id: snapshot.id,
@@ -98,6 +134,8 @@ function converterCliente(registro: RegistroConsumer): ClienteConsumer {
   return {
     ativo: texto(registro, 'excluidoEm') === null,
     celular: texto(registro, 'celular'),
+    telefonePrincipal: texto(registro, 'telefonePrincipal'),
+    telefoneRecados: texto(registro, 'telefoneRecados'),
     id: numeroObrigatorio(registro, 'id'),
     nome: texto(registro, 'nome') ?? 'Cliente sem nome',
     saldoAtualContaCorrente: numero(registro, 'saldoAtualContaCorrente'),
@@ -142,9 +180,11 @@ function agruparItens(
     const produtoId = numero(registro, 'produtoId');
     const lista = porPedido.get(pedidoId) ?? [];
     lista.push({
-      nomeProduto: produtos.get(produtoId) ?? null,
+      nomeProduto: texto(registro, 'nomeProduto') ?? produtos.get(produtoId) ?? null,
       produtoId,
       quantidade: numero(registro, 'quantidade'),
+      valorUnitario: numero(registro, 'valorUnitario'),
+      valorTotal: numero(registro, 'valorTotal'),
     });
     porPedido.set(pedidoId, lista);
   }

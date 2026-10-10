@@ -9,8 +9,12 @@ import {
   type DependenciasAdapterWhatsappWeb,
 } from './adapter-whatsapp-web';
 import type { MensagemRecebidaClienteWhatsapp } from './cliente-whatsapp-controlado';
+import * as midias from './envio-midia-whatsapp';
 
 class ClienteWhatsappFake implements ClienteWhatsappWeb {
+  readonly resolverTelefoneContato = vi
+    .fn<(identificador: string) => Promise<string | null>>()
+    .mockResolvedValue('5531999999999');
   readonly encerrar = vi.fn(() => Promise.resolve());
   readonly enviarTexto = vi.fn(() => Promise.resolve<string | undefined>('mensagem-externa'));
   readonly enviarMidia = vi.fn(() => Promise.resolve<string | undefined>('midia-externa'));
@@ -140,6 +144,122 @@ afterEach(() => {
 });
 
 describe('AdapterWhatsappWeb', () => {
+  it('reconfere prazo após carregar a imagem e não envia cardápio vencido durante a leitura', async () => {
+    const { adapter, cliente, avancarRelogio } = criarCenario();
+    await deixarPronto(adapter, cliente);
+    const carregar = vi.spyOn(midias, 'carregarMidiaCardapio').mockImplementation(() => {
+      avancarRelogio(1001);
+      return Promise.resolve({
+        mime: 'image/png',
+        dadosBase64: 'AA==',
+        nomeArquivo: 'cardapio.png',
+      });
+    });
+    try {
+      await expect(
+        adapter.enviarMensagemAtendimento({
+          versao: 1,
+          lojaId: 'loja-a',
+          contatoId: '5531999999999',
+          correlacaoOrigem: 'cardapio-1',
+          idempotencia: 'cardapio-1',
+          finalidade: 'atendimento_solicitado',
+          criadaEmMs: 1000,
+          validaAteEmMs: 2000,
+          conteudo: {
+            tipo: 'imagem',
+            arquivoId: '123e4567-e89b-12d3-a456-426614174000.png',
+            legenda: 'Hoje',
+          },
+        }),
+      ).rejects.toMatchObject({ codigo: 'MENSAGEM_INVALIDA' });
+      expect(carregar).toHaveBeenCalledOnce();
+      expect(cliente.enviarMidia).not.toHaveBeenCalled();
+    } finally {
+      carregar.mockRestore();
+      await adapter.encerrar();
+    }
+  });
+  it('não envia uma consulta financeira da geração anterior após reconectar o mesmo adapter', async () => {
+    const { adapter, cliente } = criarCenario();
+    await deixarPronto(adapter, cliente);
+    const sessaoCanalId = adapter.obterIdentificadorSessao();
+    expect(await adapter.obterTelefoneVerificado('5531999999999')).toBe('5531999999999');
+    cliente.emitirDesconexao();
+    await deixarPronto(adapter, cliente);
+    expect(adapter.obterIdentificadorSessao()).not.toBe(sessaoCanalId);
+    await expect(
+      adapter.enviarMensagemAtendimento({
+        versao: 1,
+        lojaId: 'loja-a',
+        contatoId: '5531999999999',
+        correlacaoOrigem: 'financeiro-antigo',
+        idempotencia: 'financeiro-antigo',
+        finalidade: 'atendimento_solicitado',
+        criadaEmMs: 1000,
+        validaAteEmMs: 10000,
+        sessaoCanalId,
+        conteudo: { tipo: 'texto', texto: 'Saldo reservado antes da reconexão' },
+      }),
+    ).rejects.toMatchObject({ codigo: 'CANAL_INDISPONIVEL' });
+    expect(cliente.enviarTexto).not.toHaveBeenCalled();
+    await adapter.encerrar();
+  });
+  it('não verifica LID não recebido nem telefone enquanto desconectado', async () => {
+    const { adapter, cliente } = criarCenario();
+    expect(await adapter.obterTelefoneVerificado('5531999999999')).toBeNull();
+    await deixarPronto(adapter, cliente);
+    expect(await adapter.obterTelefoneVerificado('123456789@lid')).toBeNull();
+    expect(cliente.resolverTelefoneContato).not.toHaveBeenCalled();
+    await adapter.encerrar();
+  });
+  it('verifica LID recebido e rejeita a associação se a sessão mudar durante a consulta', async () => {
+    const { adapter, cliente } = criarCenario();
+    await deixarPronto(adapter, cliente);
+    cliente.emitirMensagemRecebida({
+      corpo: 'saldo',
+      correlacao: 'lid-1',
+      possuiMidia: false,
+      recebidaEmSegundos: 1,
+      remetente: '123456789@lid',
+      tipo: 'chat',
+    });
+    expect(await adapter.obterTelefoneVerificado('123456789@lid')).toBe('5531999999999');
+    let concluir: (valor: string) => void = () => undefined;
+    cliente.resolverTelefoneContato.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          concluir = resolve;
+        }),
+    );
+    const pendente = adapter.obterTelefoneVerificado('123456789@lid');
+    await adapter.encerrar();
+    concluir('5531999999999');
+    expect(await pendente).toBeNull();
+  });
+  it('reconfere validade após resolver o destinatário e não envia dado que venceu na espera', async () => {
+    const { adapter, cliente, avancarRelogio } = criarCenario();
+    await deixarPronto(adapter, cliente);
+    cliente.resolverNumeroRegistrado.mockImplementation(() => {
+      avancarRelogio(1001);
+      return Promise.resolve('5531999999999@c.us');
+    });
+    await expect(
+      adapter.enviarMensagemAtendimento({
+        versao: 1,
+        lojaId: 'loja-a',
+        contatoId: '5531999999999',
+        correlacaoOrigem: 'financeiro-1',
+        idempotencia: 'financeiro-1',
+        finalidade: 'atendimento_solicitado',
+        criadaEmMs: 1000,
+        validaAteEmMs: 2000,
+        conteudo: { tipo: 'texto', texto: 'Saldo Consumer' },
+      }),
+    ).rejects.toMatchObject({ codigo: 'MENSAGEM_INVALIDA' });
+    expect(cliente.enviarTexto).not.toHaveBeenCalled();
+    await adapter.encerrar();
+  });
   it('não aplica o prazo de inicialização enquanto aguarda a leitura do QR válido', async () => {
     vi.useFakeTimers();
     const { adapter, cliente } = criarCenario();

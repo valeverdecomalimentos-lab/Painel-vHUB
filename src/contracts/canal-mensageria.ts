@@ -54,6 +54,8 @@ export const mensagemSaidaAtendimentoSchema = z
     correlacaoOrigem: identificadorSchema,
     finalidade: z.enum(['atendimento_solicitado', 'confirmacao_preferencia']),
     criadaEmMs: z.number().int().nonnegative(),
+    validaAteEmMs: z.number().int().positive().optional(),
+    sessaoCanalId: identificadorSchema.optional(),
     conteudo: z.discriminatedUnion('tipo', [
       z.object({ tipo: z.literal('texto'), texto: z.string().trim().min(1).max(4_096) }).strict(),
       z

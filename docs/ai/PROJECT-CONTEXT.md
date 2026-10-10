@@ -1,7 +1,7 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-10-04. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-10-10. Não substitui o Códice, os ADRs nem os documentos proprietários.
 
 ## 1. Estado em uma frase
 
@@ -10,9 +10,12 @@ foram concluídos. Domínio puro, contratos e fakes estão autorizados; integra�
 testes e gates definidos nos documentos proprietários.
 
 Entregável ativo: [piloto com duas contas próprias](../operations/piloto-whatsapp-dois-celulares.md)
-no aplicativo empacotado. QR e envio manual foram observados; entrada transacional e menu textual
-estão implementados e aguardam observação real. Importação Firebird, IA, campanhas e substituição
-integral do legado ainda não estão prontas.
+no aplicativo. O proprietário confirmou entrada automática e cardápio com imagem/legenda.
+Consulta financeira própria, publicação diária e monitor de backup estão implementados para o
+próximo ensaio. Retomada individual auditada e complementação de telefones Consumer estão
+implementadas; a complementação foi validada localmente sem regravar a base fechada. Reconciliação
+financeira contra o legado, pedidos estruturados, IA, impressão, campanhas e
+substituição integral do legado ainda não estão concluídos.
 
 Checkpoint operacional: [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md).
 Decisões registradas: [`DECISION-REGISTER.md`](DECISION-REGISTER.md).
@@ -137,7 +140,7 @@ minimização estiverem documentados.
 ## 9. Decisões humanas registradas
 
 D-01 a D-10 estão aceitas e ligadas aos respectivos ADRs. O atendimento personalizado está no
-ADR-0015. Novas regras de negócio, mudanças financeiras, envio automático, perda de dados, breaking
+ADR-0015 e o complemento de validade/publicação diária no ADR-0016. Novas regras de negócio, mudanças financeiras, envio automático, perda de dados, breaking
 changes ou armazenamento diferente de credenciais continuam acionando a parada do §98.
 
 ## 10. Fontes únicas de verdade
@@ -163,7 +166,7 @@ versionado. RepoWise mantém fatos regeneráveis do código em `.repowise/`, que
 - `docs/00-DISCOVERY-REPORT.md`: concluído;
 - `docs/01-TECHNOLOGY-DECISION.md`: concluído;
 - arquitetura alvo, dados, integrações, IA, segurança, update e migração: documentados;
-- ADRs 0001 a 0015: aceitos;
+- ADRs 0001 a 0017: aceitos; retomada e telefones estão no ADR-0017;
 - shell Electron, domínio de atendimento, contratos e recepção transacional: implementados e
   testados;
 - preferência e opt-out por finalidade: implementados no domínio;
@@ -174,7 +177,8 @@ versionado. RepoWise mantém fatos regeneráveis do código em `.repowise/`, que
 - Serena 1.7.0: health check semântico concluído;
 - RepoWise 0.43.0: índice estrutural inicial gerado localmente, sem modelo e sem custo;
 - Memory MCP: grafo versionado e portátil por caminho relativo;
-- automação de saída, importação de backup e acesso ao Firebird de produção: não habilitados.
+- importação explícita de backup isolado e financeiro próprio: implementados; reconciliação real pendente;
+- IA, campanhas e acesso ao Firebird de produção: não habilitados.
 
 Comandos essenciais:
 
@@ -202,11 +206,11 @@ separe a causa e não formate, apague ou reverta alterações de outra pessoa.
 
 ## 12. Próxima sequência
 
-1. validar o menu textual real e a restauração da sessão no piloto de duas contas;
-2. extrair de forma tipada os grupos Consumer necessários a cliente, estoque e financeiro;
-3. projetar snapshot local reconciliado sem expor dados de outro telefone;
+1. ensaiar financeiro próprio, validade de origem e publicação diária no piloto;
+2. reconciliar os grupos Consumer contra backup real autorizado;
+3. implementar coleta de pedidos, revisão humana e resumo de produção/impressão;
 4. implementar memória limitada e orçamento antes dos adapters Gemini/OpenAI;
-5. validar o cardápio com texto e imagem no piloto real e conectar o catálogo Consumer;
+5. ensaiar reset/reconexão e restauração de sessão;
 6. implementar campanhas separadamente com seleção, teste, confirmação e recuperação durável.
 
 ## 13. Manutenção deste arquivo

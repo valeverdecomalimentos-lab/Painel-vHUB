@@ -3,8 +3,11 @@ import type {
   ImagemCardapioImportada,
   ImagemCardapio,
   EntradaConfiguracaoAtendimento,
+  EstadoConfiguracaoAtendimento,
 } from '@contracts/configuracao-atendimento';
 import { EditorMenuAtendimento } from './editor-menu-atendimento';
+import { EditorPublicacaoCardapio } from './editor-publicacao-cardapio';
+import type { PublicacaoCardapio } from '@contracts/configuracao-atendimento';
 
 type ConfiguracaoAtendimentoProps = Readonly<{
   erroCarregamento?: string | null;
@@ -50,6 +53,11 @@ export function ConfiguracaoAtendimento({
         nomeLoja={nomeLoja}
         valor={operacao.personalizacao}
         onChange={operacao.setPersonalizacao}
+      />
+      <EditorPublicacaoCardapio
+        valor={operacao.publicacao}
+        onChange={operacao.definirPublicacao}
+        ocupado={operacao.ocupado}
       />
       <label className="mt-4 block text-sm font-medium" htmlFor="cardapio-texto">
         Cardápio do dia
@@ -103,7 +111,9 @@ export function ConfiguracaoAtendimento({
       )}
       <button
         className="mt-4 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
-        disabled={operacao.ocupado || nomeLoja.trim().length === 0}
+        disabled={
+          operacao.ocupado || nomeLoja.trim().length === 0 || publicacaoIncompleta(operacao)
+        }
         onClick={() => {
           void operacao.salvar();
         }}
@@ -128,39 +138,36 @@ function useConfiguracaoAtendimento(nomeLoja: string) {
   >({});
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [cardapioTexto, setCardapioTexto] = useState('');
+  const [publicacao, definirPublicacao] = useState<PublicacaoCardapio>({
+    data: '',
+    opcoesPedidos: '',
+  });
   const imagemCardapio = useImagemCardapio(setMensagem, setOcupado);
 
   useEffect(() => {
     let ativa = true;
-    void window.painel.atendimento
-      .configuracao()
-      .then((resultado) => {
-        if (!ativa) return;
-        if (resultado.ok) {
-          setCardapioTexto(resultado.valor.cardapioTexto ?? '');
-          setPersonalizacao({
-            saudacao: resultado.valor.saudacao ?? '',
-            rotulos: resultado.valor.rotulos ?? {},
-          });
-          const atual = resultado.valor.cardapioImagem;
-          if (atual) imagemCardapio.definir({ ...atual, previewDataUrl: '' });
-          setCarregada(true);
-        } else {
-          setMensagem(resultado.erro.mensagem);
-        }
-      })
-      .catch(() => {
-        if (ativa)
-          setMensagem(
-            'Não foi possível carregar o menu. Reabra esta página para tentar novamente.',
-          );
-      });
+    void carregarAtendimento(
+      () => ativa,
+      (estado) => {
+        setCardapioTexto(estado.cardapioTexto ?? '');
+        definirPublicacao(estado.publicacaoCardapio ?? { data: '', opcoesPedidos: '' });
+        setPersonalizacao({
+          saudacao: estado.saudacao ?? '',
+          rotulos: estado.rotulos ?? {},
+        });
+        const atual = estado.cardapioImagem;
+        if (atual) imagemCardapio.definir({ ...atual, previewDataUrl: '' });
+        setCarregada(true);
+      },
+      setMensagem,
+    );
     return () => {
       ativa = false;
     };
   }, []);
 
   const entrada = {
+    publicacaoCardapio: publicacao.data ? publicacao : null,
     ...personalizacao,
     cardapioImagem: imagemPersistida(imagemCardapio.imagem),
     cardapioTexto,
@@ -168,6 +175,8 @@ function useConfiguracaoAtendimento(nomeLoja: string) {
   };
 
   return {
+    publicacao,
+    definirPublicacao,
     cardapioTexto,
     imagem: imagemCardapio.imagem,
     importarImagem: imagemCardapio.importar,
@@ -181,8 +190,34 @@ function useConfiguracaoAtendimento(nomeLoja: string) {
   };
 }
 
+async function carregarAtendimento(
+  ativa: () => boolean,
+  receber: (estado: EstadoConfiguracaoAtendimento) => void,
+  definirMensagem: (mensagem: string) => void,
+): Promise<void> {
+  try {
+    const resultado = await window.painel.atendimento.configuracao();
+    if (!ativa()) return;
+    if (resultado.ok) receber(resultado.valor);
+    else definirMensagem(resultado.erro.mensagem);
+  } catch {
+    if (ativa())
+      definirMensagem(
+        'Não foi possível carregar o menu. Reabra esta página para tentar novamente.',
+      );
+  }
+}
+
 function imagemPersistida(imagem: ImagemCardapioImportada | null): ImagemCardapio | null {
   return imagem === null ? null : { arquivoId: imagem.arquivoId, nomeArquivo: imagem.nomeArquivo };
+}
+function publicacaoIncompleta(operacao: ReturnType<typeof useConfiguracaoAtendimento>): boolean {
+  return (
+    !operacao.publicacao.data &&
+    (operacao.cardapioTexto.trim().length > 0 ||
+      operacao.imagem !== null ||
+      operacao.publicacao.opcoesPedidos.trim().length > 0)
+  );
 }
 
 async function salvarAtendimento(

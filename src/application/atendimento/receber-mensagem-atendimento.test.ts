@@ -10,8 +10,9 @@ import type {
 } from '@contracts/index';
 import type { ConversaAtendimento, EscopoOptOut } from '@domains/index';
 import { ok } from '@shared/result';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { criarRecebedorMensagemAtendimento } from './index';
+import { dataOperacionalAtendimento } from '@domains/atendimento/publicacao-cardapio';
 
 class PersistenciaAtendimentoTeste implements PersistenciaAtendimento, TransacaoAtendimento {
   readonly correlacoes = new Set<string>();
@@ -35,6 +36,10 @@ class PersistenciaAtendimentoTeste implements PersistenciaAtendimento, Transacao
   }
 
   atendimentoAutomaticoEstaBloqueado(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+
+  entradaAnteriorRetomada(): Promise<boolean> {
     return Promise.resolve(false);
   }
 
@@ -92,7 +97,144 @@ function evento(alteracoes: Partial<EventoMensagemRecebida> = {}): EventoMensage
   };
 }
 
+it('preserva opt-out anterior à retomada sem responder nem retroceder a conversa', async () => {
+  const persistencia = new PersistenciaAtendimentoTeste();
+  vi.spyOn(persistencia, 'entradaAnteriorRetomada').mockResolvedValue(true);
+  const conversa = { estado: 'encerrada' as const, ultimaInteracaoEmMs: 5000 };
+  persistencia.conversas.set('loja-teste:contato-teste', conversa);
+  const recebedor = criarRecebedorMensagemAtendimento(persistencia);
+  expect(await recebedor.executar(evento({ conteudo: { tipo: 'texto', texto: 'PARAR' } }))).toEqual(
+    { ok: true, value: 'opt_out_registrado' },
+  );
+  expect(persistencia.optOuts).toEqual(['todas_proativas']);
+  expect(persistencia.mensagens).toHaveLength(0);
+  expect(persistencia.conversas.get('loja-teste:contato-teste')).toEqual(conversa);
+});
+
 describe('receber mensagem de atendimento', () => {
+  it.each([
+    null,
+    { data: '2026-10-09', opcoesPedidos: 'Ontem' },
+    { data: '2026-10-11', opcoesPedidos: 'Amanhã' },
+  ])(
+    'não envia imagem de publicação vencida, futura ou sem data %j',
+    async (publicacaoCardapio) => {
+      const persistencia = new PersistenciaAtendimentoTeste();
+      persistencia.configuracao = {
+        menu: { nomeLoja: 'Loja' },
+        cardapioTexto: 'Cardápio não vigente',
+        cardapioImagem: {
+          arquivoId: '123e4567-e89b-12d3-a456-426614174000.png',
+          nomeArquivo: 'ontem.png',
+        },
+        publicacaoCardapio,
+      };
+      await criarRecebedorMensagemAtendimento(persistencia, undefined, () =>
+        Date.parse('2026-10-10T12:00:00Z'),
+      ).executar(evento({ conteudo: { tipo: 'texto', texto: '1' } }));
+      expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+        tipo: 'texto',
+        texto: expect.stringContaining('ainda não foi publicado'),
+      });
+      expect(JSON.stringify(persistencia.mensagens)).not.toContain('ontem.png');
+    },
+  );
+  it('orienta delivery com regras editadas para hoje sem finalizar o pedido', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.configuracao = {
+      menu: { nomeLoja: 'Loja' },
+      publicacaoCardapio: {
+        data: '2026-10-10',
+        opcoesPedidos:
+          'QT: pergunte fritas ou aipim. Salada: verde ou maionese. Suco em copo/jarra somente local; garrafa pode entregar.',
+      },
+    };
+    persistencia.conversas.set('loja-teste:contato-teste', {
+      estado: 'menu_apresentado',
+      ultimaInteracaoEmMs: 1000,
+    });
+    await criarRecebedorMensagemAtendimento(persistencia, undefined, () =>
+      Date.parse('2026-10-10T12:00:00Z'),
+    ).executar(evento({ conteudo: { tipo: 'texto', texto: '2' } }));
+    expect(persistencia.mensagens).toHaveLength(1);
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      texto: expect.stringContaining('fritas ou aipim'),
+    });
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      texto: expect.stringContaining('não está confirmado'),
+    });
+    expect(persistencia.mensagens[0]?.validaAteEmMs).toBe(Date.parse('2026-10-11T02:59:59.999Z'));
+  });
+  it('consulta somente a identidade da entrada e persiste uma única resposta com vencimento', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    const consultar = vi.fn().mockResolvedValue({
+      texto: 'Compra nº 21 — R$ 42,50',
+      exigeHumano: false,
+      validaAteEmMs: 10000,
+    });
+    const entrada = evento({
+      contatoId: '5511999999999',
+      conteudo: { tipo: 'texto', texto: 'DETALHES 21' },
+    });
+    const recebedor = criarRecebedorMensagemAtendimento(persistencia, consultar);
+    await recebedor.executar(entrada);
+    await recebedor.executar(entrada);
+    expect(consultar).toHaveBeenCalledExactlyOnceWith({
+      lojaId: 'loja-teste',
+      contatoId: '5511999999999',
+      tipo: 'detalhes',
+      compraId: 21,
+    });
+    expect(persistencia.mensagens).toHaveLength(1);
+    expect(persistencia.mensagens[0]).toMatchObject({
+      contatoId: entrada.contatoId,
+      validaAteEmMs: 10000,
+    });
+  });
+  it('submenus financeiros chamam a projeção, não o classificador de IA', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:5511999999999', {
+      estado: 'menu_outros',
+      ultimaInteracaoEmMs: 1000,
+    });
+    const consultar = vi.fn().mockResolvedValue({ texto: 'Saldo Consumer', exigeHumano: false });
+    await criarRecebedorMensagemAtendimento(persistencia, consultar).executar(
+      evento({ contatoId: '5511999999999', conteudo: { tipo: 'texto', texto: '1' } }),
+    );
+    expect(consultar).toHaveBeenCalledWith({
+      lojaId: 'loja-teste',
+      contatoId: '5511999999999',
+      tipo: 'saldo',
+    });
+    expect(persistencia.processamentos).toHaveLength(0);
+  });
+  it('não consulta financeiro enquanto a conversa está com um humano', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    persistencia.conversas.set('loja-teste:5511999999999', {
+      estado: 'aguardando_humano',
+      ultimaInteracaoEmMs: 1000,
+    });
+    const consultar = vi.fn();
+    await criarRecebedorMensagemAtendimento(persistencia, consultar).executar(
+      evento({ contatoId: '5511999999999', conteudo: { tipo: 'texto', texto: 'saldo' } }),
+    );
+    expect(consultar).not.toHaveBeenCalled();
+    expect(persistencia.mensagens).toHaveLength(0);
+  });
+  it('falha de consulta não deixa o cliente sem resposta nem expõe erro interno', async () => {
+    const persistencia = new PersistenciaAtendimentoTeste();
+    const consultar = vi.fn().mockRejectedValue(new Error('erro interno secreto'));
+    await criarRecebedorMensagemAtendimento(persistencia, consultar).executar(
+      evento({ conteudo: { tipo: 'texto', texto: 'saldo' } }),
+    );
+    expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
+      texto: expect.stringContaining('Aguarde um atendente'),
+    });
+    expect(JSON.stringify(persistencia.mensagens)).not.toContain('secreto');
+    expect(persistencia.conversas.get('loja-teste:contato-teste')?.estado).toBe(
+      'aguardando_humano',
+    );
+  });
   it('responde ao LID com menu personalizado, sem nenhuma consulta financeira', async () => {
     const persistencia = new PersistenciaAtendimentoTeste();
     persistencia.configuracao = {
@@ -154,7 +296,7 @@ describe('receber mensagem de atendimento', () => {
     );
     expect(persistencia.mensagens).toHaveLength(1);
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
-      texto: expect.stringContaining('dependem da confirmação da loja'),
+      texto: expect.stringContaining('exigem confirmação de um atendente'),
     });
   });
   it('reserva o evento e cria menu e conversa na mesma transação', async () => {
@@ -189,6 +331,7 @@ describe('receber mensagem de atendimento', () => {
         nomeArquivo: 'cardapio.png',
       },
       cardapioTexto: 'Pratos do dia',
+      publicacaoCardapio: { data: dataOperacionalAtendimento(Date.now()), opcoesPedidos: '' },
       menu: { nomeLoja: 'Loja de teste' },
     };
     persistencia.conversas.set('loja-teste:contato-teste', {
