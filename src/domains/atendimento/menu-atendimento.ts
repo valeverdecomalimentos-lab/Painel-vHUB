@@ -1,5 +1,8 @@
 import { err, ok, type Result } from '@shared/result';
 import { resolverComandoOptOut, type EscopoOptOut } from './preferencias-mensagem';
+import { simplificarSolicitacaoOpcao } from './escolhas-pedido';
+import { DICA_NAVEGACAO_ATENDIMENTO, numerarOpcoesAtendimento } from './formatacao-atendimento';
+import type { ListaComprasAtendimento } from './lista-compras-atendimento';
 
 export const DURACAO_CONVERSA_PADRAO_MS = 12 * 60 * 60 * 1_000;
 
@@ -48,6 +51,7 @@ export type EstadoConversaAtendimento =
 export type ConversaAtendimento = Readonly<{
   estado: EstadoConversaAtendimento;
   ultimaInteracaoEmMs: number;
+  listaCompras?: ListaComprasAtendimento;
 }>;
 
 export type EventoEntradaAtendimento = Readonly<{
@@ -114,8 +118,19 @@ const OPCOES_PADRAO = Object.freeze([
 const COMANDOS_MENU_PADRAO = new Set(['menu', 'inicio', 'oi', 'ola']);
 
 const SINONIMOS_OPCAO: Readonly<Record<CodigoOpcaoMenu, readonly string[]>> = {
-  cardapio: ['1', 'cardapio', 'menu do dia'],
-  delivery: ['2', 'delivery', 'produto', 'produtos'],
+  cardapio: ['1', 'cardapio', 'cardapio do dia', 'menu do dia', 'ver cardapio', 'ver o cardapio'],
+  delivery: [
+    '2',
+    'delivery',
+    'delivery e produtos',
+    'produto',
+    'produtos',
+    'pedido',
+    'pedidos',
+    'fazer um pedido',
+    'fazer pedido',
+    'entrega',
+  ],
   duvidas_atendente: [
     '3',
     'duvida',
@@ -124,6 +139,8 @@ const SINONIMOS_OPCAO: Readonly<Record<CodigoOpcaoMenu, readonly string[]>> = {
     'humano',
     'falar com atendente',
     'falar com humano',
+    'tirar duvidas',
+    'ajuda',
   ],
   outros: ['4', 'outros', 'financeiro', 'financas', 'pix'],
 };
@@ -192,8 +209,8 @@ export function criarMenuAtendimento(
   const resultadoOpcoes = criarOpcoes(configuracao.rotulos);
   if (!resultadoOpcoes.ok) return resultadoOpcoes;
 
-  const linhas = resultadoOpcoes.value.map((opcao) => `${String(opcao.numero)} - ${opcao.rotulo}`);
-  const texto = [saudacao, ...linhas].join('\n');
+  const linhas = numerarOpcoesAtendimento(resultadoOpcoes.value.map((opcao) => opcao.rotulo));
+  const texto = [saudacao, linhas, DICA_NAVEGACAO_ATENDIMENTO].join('\n\n');
   if (texto.length > LIMITE_TEXTO_MENU) {
     return err({
       codigo: 'TEXTO_MENU_INVALIDO',
@@ -254,6 +271,7 @@ function conversaPrecisaDeMenu(
 }
 
 export function decidirEntradaAtendimento(entrada: EntradaPermitidaAtendimento): DecisaoEntrada {
+  if (clientePedeMenu(entrada)) return 'apresentar_menu';
   if (automacaoEstaSuspensa(entrada.conversa)) return 'ignorar_automacao';
   if (entrada.conversa?.estado === 'aguardando_ferramenta') return 'aguardar_processamento';
 
@@ -276,11 +294,26 @@ export function decidirEntradaAtendimento(entrada: EntradaPermitidaAtendimento):
   return 'continuar_conversa';
 }
 
+function clientePedeMenu(entrada: EntradaPermitidaAtendimento): boolean {
+  return entrada.conversa?.estado !== 'suprimida' && solicitaReinicioMenu(entrada.mensagem);
+}
+export function solicitaReinicioMenu(mensagem: string): boolean {
+  return ['menu', 'inicio', 'voltar ao menu', 'voltar ao inicio', 'reiniciar atendimento'].includes(
+    simplificarSolicitacaoOpcao(normalizarComando(mensagem)),
+  );
+}
+
 export function resolverOpcaoMenu(
   mensagem: string,
   sinonimosPersonalizados: Readonly<Partial<Record<CodigoOpcaoMenu, readonly string[]>>> = {},
 ): CodigoOpcaoMenu | undefined {
-  const normalizada = normalizarComando(mensagem);
+  if (solicitaCardapioNatural(mensagem)) return 'cardapio';
+  const normalizada = simplificarSolicitacaoOpcao(
+    normalizarComando(mensagem).replace(
+      /^(?:b dia|bom dia|boa tarde|boa noite|oi|ola)[,!.\s]+(?=[1-4]$)/u,
+      '',
+    ),
+  );
   if (resolverComandoOptOut(normalizada)) return undefined;
   const correspondencias = (Object.keys(SINONIMOS_OPCAO) as CodigoOpcaoMenu[]).filter((codigo) => {
     const sinonimos = [...SINONIMOS_OPCAO[codigo], ...(sinonimosPersonalizados[codigo] ?? [])].map(
@@ -289,6 +322,14 @@ export function resolverOpcaoMenu(
     return sinonimos.includes(normalizada);
   });
   return correspondencias.length === 1 ? correspondencias[0] : undefined;
+}
+function solicitaCardapioNatural(mensagem: string): boolean {
+  const texto = normalizarComando(mensagem)
+    .replace(/^(?:bom dia|boa tarde|boa noite|oi|ola)[,.!\s]+/u, '')
+    .replace(/\s+/gu, ' ');
+  return /^(?:(?:qual (?:e )?|tem |manda |mande |envia |envie |me manda |me envia |pode (?:me )?(?:mandar|enviar) )?o )?cardapio(?: de hoje| do dia| hoje)?(?: por favor)?$/u.test(
+    texto,
+  );
 }
 
 function evidenciaEstoqueInvalida(evidencia: EvidenciaEstoqueProduto, agoraEmMs: number): boolean {

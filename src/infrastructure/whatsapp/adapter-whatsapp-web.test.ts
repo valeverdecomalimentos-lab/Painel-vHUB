@@ -310,6 +310,7 @@ describe('AdapterWhatsappWeb', () => {
     expect(cliente.enviarTexto).toHaveBeenCalledWith('123456789012345@lid', 'Olá! 1 - Cardápio', {
       linkPreview: false,
       sendSeen: false,
+      verificarVigencia: expect.any(Function),
     });
   });
 
@@ -605,6 +606,7 @@ describe('AdapterWhatsappWeb', () => {
     expect(cliente.enviarTexto).toHaveBeenCalledWith('5531999999999@c.us', 'Mensagem de teste', {
       linkPreview: false,
       sendSeen: false,
+      verificarVigencia: expect.any(Function),
     });
     expect(resultado).toEqual({
       resultado: 'aceito_pelo_adapter',
@@ -650,7 +652,7 @@ describe('AdapterWhatsappWeb', () => {
           nomeArquivo: arquivoId,
         },
         'Cardápio de hoje',
-        { linkPreview: false, sendSeen: false },
+        { linkPreview: false, sendSeen: false, verificarVigencia: expect.any(Function) },
       );
     } finally {
       await rm(diretorioMidias, { recursive: true, force: true });
@@ -674,6 +676,41 @@ describe('AdapterWhatsappWeb', () => {
       }),
     ).rejects.toMatchObject({ codigo: 'MIDIA_INVALIDA' });
     expect(cliente.enviarMidia).not.toHaveBeenCalled();
+  });
+  it('reconfere ciclo após carregar imagem e não envia conteúdo anterior ao MENU/Assumir', async () => {
+    let liberar!: (midia: Awaited<ReturnType<typeof midias.carregarMidiaCardapio>>) => void;
+    vi.spyOn(midias, 'carregarMidiaCardapio').mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          liberar = r;
+        }),
+    );
+    const { adapter, cliente } = criarCenario({ diretorioMidias: 'C:/Dados/vhub/cardapio' });
+    await deixarPronto(adapter, cliente);
+    let vigente = true;
+    const envio = adapter.enviarMensagemAtendimento(
+      {
+        versao: 1,
+        idempotencia: 'ciclo-velho',
+        lojaId: 'loja-a',
+        contatoId: '31999999999',
+        correlacaoOrigem: 'entrada',
+        finalidade: 'atendimento_solicitado',
+        criadaEmMs: 1000,
+        conteudo: { tipo: 'imagem', arquivoId: '123e4567-e89b-12d3-a456-426614174000.png' },
+      },
+      () => Promise.resolve(vigente),
+    );
+    const rejeicao = expect(envio).rejects.toMatchObject({ codigo: 'MENSAGEM_INVALIDA' });
+    await vi.waitFor(() => {
+      expect(midias.carregarMidiaCardapio).toHaveBeenCalled();
+    });
+    vigente = false;
+    liberar({ dadosBase64: 'aW1hZ2Vt', mime: 'image/png', nomeArquivo: 'cardapio.png' });
+    await rejeicao;
+    expect(cliente.enviarMidia).not.toHaveBeenCalled();
+    expect(cliente.enviarTexto).not.toHaveBeenCalled();
+    expect(adapter.consultarStatus().estado).toBe('pronto');
   });
 
   it('não envia quando o telefone não está registrado', async () => {

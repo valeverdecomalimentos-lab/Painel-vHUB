@@ -23,11 +23,18 @@ export const eventoMensagemRecebidaSchema = z
     correlacao: identificadorSchema,
     direcao: z.enum(['recebida', 'propria']),
     recebidaEmMs: z.number().int().nonnegative(),
+    observadaEmMs: z.number().int().nonnegative().optional(),
+    sequenciaRecepcao: z.number().int().positive().optional(),
     conteudo: conteudoMensagemSchema,
   })
   .strict();
 
 export type EventoMensagemRecebida = z.infer<typeof eventoMensagemRecebidaSchema>;
+export function instanteRecepcaoAtendimento(
+  evento: Pick<EventoMensagemRecebida, 'observadaEmMs' | 'recebidaEmMs'>,
+): number {
+  return evento.observadaEmMs ?? evento.recebidaEmMs;
+}
 
 export type ErroContratoMensageria = Readonly<{
   codigo: 'EVENTO_MENSAGERIA_INVALIDO';
@@ -56,6 +63,12 @@ export const mensagemSaidaAtendimentoSchema = z
     criadaEmMs: z.number().int().nonnegative(),
     validaAteEmMs: z.number().int().positive().optional(),
     sessaoCanalId: identificadorSchema.optional(),
+    geracaoConversa: z.number().int().nonnegative().optional(),
+    sequenciaContexto: z.number().int().positive().optional(),
+    assinaturaContexto: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     conteudo: z.discriminatedUnion('tipo', [
       z.object({ tipo: z.literal('texto'), texto: z.string().trim().min(1).max(4_096) }).strict(),
       z

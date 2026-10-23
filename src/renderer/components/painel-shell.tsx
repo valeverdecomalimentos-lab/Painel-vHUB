@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
+import { criarPerfilLoja, type EstadoPerfilLoja } from '@contracts/perfil-loja';
 import { obterPaletaDestaque, type PaletaDestaque } from './previsualizacao-identidade';
 import { ResumoOperacional } from './resumo-operacional';
 import { PainelAtendimento } from './painel-atendimento';
 import { ConfiguracaoAtendimento } from './configuracao-atendimento';
-import { PainelConsumer } from './painel-consumer';
 import { PainelClientesConsumer } from './painel-clientes-consumer';
 import { PainelConfiguracoes } from './painel-configuracoes';
 import { PainelProdutosConsumer } from './painel-produtos-consumer';
 import { AvisoValidadeConsumer } from './monitoramento-consumer';
 import { ControleConversasAtendimento } from './controle-conversas-atendimento';
+import { NavegacaoPainel } from './navegacao-painel';
+import { PedidosAtendimento } from './pedidos-atendimento';
+import { PainelCampanhas } from './painel-campanhas';
 
 const sections = [
   {
@@ -44,8 +47,8 @@ const sections = [
   {
     id: 'cardapio',
     label: 'Cardápio',
-    description: 'Produtos e cardápio serão consultados quando a fonte de dados estiver pronta.',
-    nextStep: 'A integração seguirá snapshots autorizados do Consumer.',
+    description: 'Publique os pratos do dia e suas opções para o atendimento.',
+    nextStep: 'Edite pratos, acompanhamentos, guarnições e saladas antes de publicar.',
   },
   {
     id: 'cobrancas',
@@ -63,28 +66,32 @@ const sections = [
 
 type SectionId = (typeof sections)[number]['id'];
 type PainelShellProps = Readonly<{ version: string | null }>;
-type NavigationProps = Readonly<{
-  activeSection: SectionId;
-  classeDestaque: string;
-  nomeLoja: string;
-  onSelect: (section: SectionId) => void;
-}>;
 
 export function PainelShell({ version }: PainelShellProps): React.JSX.Element {
-  const { erroConfiguracaoAtendimento, nomeLoja, setNomeLoja } = useIdentidadeAtendimento();
-  const [paletaDestaque, setPaletaDestaque] = useState<PaletaDestaque>('padrao');
+  const {
+    erroConfiguracaoAtendimento,
+    nomeLoja,
+    setNomeLoja,
+    loja,
+    receberPerfil,
+    carregada,
+    receberNomeSalvo,
+  } = useIdentidadeAtendimento();
+  const paletaDestaque = loja.perfil.paleta;
   const { activeSection, selecionarSecao, tituloSecao } = useSecaoAtiva();
   const activeScreen = obterTelaAtiva(activeSection);
   const { classeDestaque, nomeLojaExibido } = obterContextoVisual(nomeLoja, paletaDestaque);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground" data-paleta={paletaDestaque}>
       <AtalhoConteudo />
-      <div className="mx-auto grid min-h-screen max-w-7xl lg:grid-cols-[15rem_1fr]">
-        <Navigation
+      <div className="mx-auto grid min-h-screen max-w-[100rem] grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <NavegacaoPainel
+          sections={sections}
           activeSection={activeSection}
           classeDestaque={classeDestaque}
           nomeLoja={nomeLojaExibido}
+          logo={loja.logoPreviewDataUrl}
           onSelect={selecionarSecao}
         />
         <main className="flex min-w-0 flex-col" id="conteudo-principal" tabIndex={-1}>
@@ -107,9 +114,11 @@ export function PainelShell({ version }: PainelShellProps): React.JSX.Element {
             erroConfiguracaoAtendimento={erroConfiguracaoAtendimento}
             nomeLoja={nomeLoja}
             nomeLojaExibido={nomeLojaExibido}
-            paletaDestaque={paletaDestaque}
             setNomeLoja={setNomeLoja}
-            setPaletaDestaque={setPaletaDestaque}
+            loja={loja}
+            receberPerfil={receberPerfil}
+            carregada={carregada}
+            receberNomeSalvo={receberNomeSalvo}
             version={version}
           />
           <Rodape />
@@ -125,15 +134,17 @@ type ConteudoSecaoProps = Readonly<{
   erroConfiguracaoAtendimento: string | null;
   nomeLoja: string;
   nomeLojaExibido: string;
-  paletaDestaque: PaletaDestaque;
   setNomeLoja: (nome: string) => void;
-  setPaletaDestaque: (paleta: PaletaDestaque) => void;
+  loja: EstadoPerfilLoja;
+  receberPerfil: (estado: EstadoPerfilLoja) => void;
+  carregada: boolean;
+  receberNomeSalvo: (nome: string) => void;
   version: string | null;
 }>;
 
 function ConteudoSecao(props: ConteudoSecaoProps): React.JSX.Element {
   return (
-    <div className="flex flex-1 items-start justify-center p-6">
+    <div className="flex flex-1 items-start justify-center p-4 sm:p-6 lg:p-8">
       {renderizarSecao(props.activeScreen, props)}
     </div>
   );
@@ -153,67 +164,76 @@ function renderizarSecao(
     );
   if (screen.id === 'atendimento') return <SecoesAtendimento props={props} />;
   if (screen.id === 'clientes') return <PainelClientesConsumer />;
+  if (screen.id === 'campanhas') return <PainelCampanhas />;
   if (screen.id === 'produtos') return <PainelProdutosConsumer />;
-  if (screen.id === 'cardapio') return <PainelConsumer />;
-  if (screen.id === 'configuracoes')
-    return (
-      <PainelConfiguracoes
-        erroConfiguracaoAtendimento={props.erroConfiguracaoAtendimento}
+  if (screen.id === 'cardapio')
+    return props.carregada ? (
+      <ConfiguracaoAtendimento
+        area="cardapio"
         nomeLoja={props.nomeLoja}
-        nomeLojaExibido={props.nomeLojaExibido}
-        paletaDestaque={props.paletaDestaque}
         onChangeNomeLoja={props.setNomeLoja}
-        onChangePaletaDestaque={props.setPaletaDestaque}
+        loja={props.loja}
+        onSalvo={props.receberNomeSalvo}
       />
+    ) : (
+      <p role="status">
+        {props.erroConfiguracaoAtendimento ??
+          'Carregando perfil da loja. Reabra o programa se a consulta falhar.'}
+      </p>
+    );
+  if (screen.id === 'configuracoes')
+    return props.carregada ? (
+      <PainelConfiguracoes loja={props.loja} onSalvo={props.receberPerfil} />
+    ) : (
+      <p role="status">
+        {props.erroConfiguracaoAtendimento ??
+          'Carregando perfil da loja. Reabra o programa se a consulta falhar.'}
+      </p>
     );
   return <PreparationCard classeDestaque={props.classeDestaque} screen={screen} />;
 }
 
 function SecoesAtendimento({ props }: Readonly<{ props: ConteudoSecaoProps }>): React.JSX.Element {
-  const [secao, setSecao] = useState<'conexao' | 'menu' | 'conversas'>('conexao');
+  const [secao, setSecao] = useState<'conexao' | 'menu' | 'conversas' | 'pedidos'>('conexao');
   return (
     <div className="w-full space-y-4">
       <nav aria-label="Seções do atendimento" className="flex flex-wrap gap-2">
-        <button
-          aria-pressed={secao === 'conexao'}
-          className="rounded-md border border-input px-4 py-2 text-sm"
-          onClick={() => {
-            setSecao('conexao');
-          }}
-          type="button"
-        >
-          Conexão e teste
-        </button>
-        <button
-          aria-pressed={secao === 'menu'}
-          className="rounded-md border border-input px-4 py-2 text-sm"
-          onClick={() => {
-            setSecao('menu');
-          }}
-          type="button"
-        >
-          Menu e cardápio
-        </button>
-        <button
-          aria-pressed={secao === 'conversas'}
-          className="rounded-md border border-input px-4 py-2 text-sm"
-          onClick={() => {
-            setSecao('conversas');
-          }}
-          type="button"
-        >
-          Conversas e retomada
-        </button>
+        {(
+          [
+            ['conexao', 'Conexão e teste'],
+            ['menu', 'Menu e cardápio'],
+            ['pedidos', 'Pedidos e cozinha'],
+            ['conversas', 'Conversas e retomada'],
+          ] as const
+        ).map(([id, titulo]) => (
+          <button
+            key={id}
+            aria-pressed={secao === id}
+            className="rounded-md border border-input px-4 py-2 text-sm"
+            type="button"
+            onClick={() => {
+              setSecao(id);
+            }}
+          >
+            {titulo}
+          </button>
+        ))}
       </nav>
+      {secao === 'pedidos' ? <PedidosAtendimento /> : null}
       <div hidden={secao !== 'conexao'}>
         <PainelAtendimento />
       </div>
       <div hidden={secao !== 'menu'}>
-        <ConfiguracaoAtendimento
-          nomeLoja={props.nomeLoja}
-          onChangeNomeLoja={props.setNomeLoja}
-          erroCarregamento={props.erroConfiguracaoAtendimento}
-        />
+        {props.carregada ? (
+          <ConfiguracaoAtendimento
+            nomeLoja={props.nomeLoja}
+            onChangeNomeLoja={props.setNomeLoja}
+            erroCarregamento={props.erroConfiguracaoAtendimento}
+            onSalvo={props.receberNomeSalvo}
+          />
+        ) : (
+          <p role="status">{props.erroConfiguracaoAtendimento ?? 'Carregando perfil da loja.'}</p>
+        )}
       </div>
       <div hidden={secao !== 'conversas'}>
         <ControleConversasAtendimento />
@@ -232,26 +252,54 @@ function Rodape(): React.JSX.Element {
 
 function useIdentidadeAtendimento() {
   const [nomeLoja, setNomeLoja] = useState('vHUB');
+  const [loja, setLoja] = useState<EstadoPerfilLoja>({
+    perfil: criarPerfilLoja(),
+    logoPreviewDataUrl: null,
+  });
+  const [carregada, setCarregada] = useState(false);
   const [erroConfiguracaoAtendimento, setErroConfiguracaoAtendimento] = useState<string | null>(
     null,
   );
 
   useEffect(() => {
-    void window.painel.atendimento
-      .configuracao()
+    let ativa = true;
+    void window.painel.loja
+      .perfil()
       .then((resultado) => {
-        if (resultado.ok && resultado.valor.nomeLoja !== null) {
-          setNomeLoja(resultado.valor.nomeLoja);
-        } else if (!resultado.ok) {
+        if (!ativa) return;
+        if (resultado.ok) {
+          setLoja(resultado.valor);
+          setNomeLoja(resultado.valor.perfil.nomeLoja);
+          setCarregada(true);
+        } else {
           setErroConfiguracaoAtendimento(resultado.erro.mensagem);
         }
       })
       .catch(() => {
-        setErroConfiguracaoAtendimento('Não foi possível consultar a configuração do atendimento.');
+        if (ativa) setErroConfiguracaoAtendimento('Não foi possível consultar o perfil da loja.');
       });
+    return () => {
+      ativa = false;
+    };
   }, []);
 
-  return { erroConfiguracaoAtendimento, nomeLoja, setNomeLoja };
+  const receberPerfil = (estado: EstadoPerfilLoja): void => {
+    setLoja(estado);
+    setNomeLoja(estado.perfil.nomeLoja);
+  };
+  const receberNomeSalvo = (nome: string): void => {
+    setNomeLoja(nome);
+    setLoja((atual) => ({ ...atual, perfil: { ...atual.perfil, nomeLoja: nome } }));
+  };
+  return {
+    erroConfiguracaoAtendimento,
+    nomeLoja,
+    setNomeLoja,
+    loja,
+    receberPerfil,
+    carregada,
+    receberNomeSalvo,
+  };
 }
 
 function useSecaoAtiva() {
@@ -295,78 +343,6 @@ function AtalhoConteudo(): React.JSX.Element {
     >
       Pular para o conteúdo principal
     </a>
-  );
-}
-
-function Navigation({
-  activeSection,
-  classeDestaque,
-  nomeLoja,
-  onSelect,
-}: NavigationProps): React.JSX.Element {
-  return (
-    <aside
-      aria-label="Identidade da loja"
-      className="border-b border-border bg-card lg:border-r lg:border-b-0"
-    >
-      <div className="flex items-center gap-3 px-5 py-5">
-        <span
-          aria-hidden="true"
-          className="flex size-9 items-center justify-center rounded-lg bg-primary text-lg font-bold text-primary-foreground"
-        >
-          v
-        </span>
-        <div>
-          <p className="font-semibold tracking-tight">{nomeLoja}</p>
-          <p className="text-xs text-muted-foreground">Identidade configurável</p>
-        </div>
-      </div>
-      <nav
-        aria-label="Navegação principal"
-        className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col"
-      >
-        {sections.map((section) => (
-          <NavigationButton
-            active={section.id === activeSection}
-            classeDestaque={classeDestaque}
-            key={section.id}
-            label={section.label}
-            onSelect={() => {
-              onSelect(section.id);
-            }}
-          />
-        ))}
-      </nav>
-    </aside>
-  );
-}
-
-type NavigationButtonProps = Readonly<{
-  active: boolean;
-  classeDestaque: string;
-  label: string;
-  onSelect: () => void;
-}>;
-
-function NavigationButton({
-  active,
-  classeDestaque,
-  label,
-  onSelect,
-}: NavigationButtonProps): React.JSX.Element {
-  return (
-    <button
-      aria-current={active ? 'page' : undefined}
-      className={
-        active
-          ? `rounded-md px-3 py-2 text-left text-sm font-medium ${classeDestaque}`
-          : 'rounded-md px-3 py-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-      }
-      onClick={onSelect}
-      type="button"
-    >
-      {label}
-    </button>
   );
 }
 

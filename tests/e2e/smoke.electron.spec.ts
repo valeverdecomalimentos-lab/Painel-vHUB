@@ -68,8 +68,11 @@ test('§59 — a ponte do preload expõe apenas a API contratada', async () => {
   expect(bridge.keys).toEqual([
     'applicationInfo',
     'atendimento',
+    'campanhas',
     'configuracaoIa',
     'consumer',
+    'loja',
+    'pedidos',
     'whatsapp',
   ]);
 });
@@ -131,6 +134,9 @@ test('expõe os testes operacionais sem iniciar envio ou download automaticament
   await expect(window.getByRole('button', { name: 'Enviar teste agora' })).toBeDisabled();
 
   await window.getByRole('button', { name: 'Cardápio', exact: true }).click();
+  await expect(window.getByRole('button', { name: 'Adicionar prato' })).toBeVisible();
+  await window.getByRole('button', { name: 'Configurações', exact: true }).click();
+  await window.getByRole('button', { name: 'Consumer e backup', exact: true }).click();
   await expect(
     window.getByRole('textbox', { name: 'Link compartilhado do backup no Google Drive' }),
   ).toBeVisible();
@@ -140,6 +146,7 @@ test('expõe os testes operacionais sem iniciar envio ou download automaticament
 test('protege e remove uma chave de IA no perfil temporário sem reexibir o valor', async () => {
   const window = await app.firstWindow();
   await window.getByRole('button', { name: 'Configurações' }).click();
+  await window.getByRole('button', { name: 'Inteligência artificial', exact: true }).click();
   const entrada = window.getByLabel('API key Gemini');
   await expect(entrada).toBeEnabled();
 
@@ -171,9 +178,9 @@ test('publica menu e cardápio pelo editor de Atendimento e recupera a configura
   await window.getByLabel('Saudação personalizada').fill('Bom dia! Seja bem-vindo.');
   await window.getByLabel('1 — Cardápio').fill('Cardápio de hoje');
   await window.getByLabel('Cardápio do dia', { exact: true }).fill('Confira os pratos do dia.');
-  await window.getByLabel('Data do cardápio e das opções').fill(dataCardapio);
+  await window.getByLabel('Data do cardápio', { exact: true }).fill(dataCardapio);
   await window
-    .getByLabel('Opções e regras de pedidos do dia')
+    .getByLabel('Continuação após a confirmação do pedido')
     .fill('QT com fritas ou aipim; suco em garrafa para entrega.');
   await salvar.click();
   await expect(window.getByRole('status')).toContainText('Atendimento automático configurado');
@@ -189,15 +196,16 @@ test('publica menu e cardápio pelo editor de Atendimento e recupera a configura
   await expect(window.getByLabel('Cardápio do dia', { exact: true })).toHaveValue(
     'Confira os pratos do dia.',
   );
-  await expect(window.getByLabel('Data do cardápio e das opções')).toHaveValue(dataCardapio);
-  await expect(window.getByLabel('Opções e regras de pedidos do dia')).toHaveValue(
+  await expect(window.getByLabel('Data do cardápio', { exact: true })).toHaveValue(dataCardapio);
+  await expect(window.getByLabel('Continuação após a confirmação do pedido')).toHaveValue(
     'QT com fritas ou aipim; suco em garrafa para entrega.',
   );
 });
 
 test('persiste a autorização financeira e avisa sobre ausência de origem válida sem acessar o Drive', async () => {
   const window = await app.firstWindow();
-  await window.getByRole('button', { name: 'Cardápio', exact: true }).click();
+  await window.getByRole('button', { name: 'Configurações', exact: true }).click();
+  await window.getByRole('button', { name: 'Consumer e backup', exact: true }).click();
   const financeiro = window.getByLabel(
     'Permitir saldo e compras pelo telefone verificado do cliente',
   );
@@ -208,7 +216,8 @@ test('persiste a autorização financeira e avisa sobre ausência de origem vál
   await expect(window.getByText('Fonte e autorização salvas para esta loja.')).toBeVisible();
   await window.reload();
   await expect(window.getByRole('alert')).toContainText('Consultas financeiras bloqueadas');
-  await window.getByRole('button', { name: 'Cardápio', exact: true }).click();
+  await window.getByRole('button', { name: 'Configurações', exact: true }).click();
+  await window.getByRole('button', { name: 'Consumer e backup', exact: true }).click();
   await expect(financeiro).toBeEnabled();
   await expect(financeiro).toBeChecked();
   await expect(window.getByRole('button', { name: 'Verificar atualização agora' })).toBeDisabled();
@@ -261,4 +270,50 @@ test('retoma somente a conversa confirmada pela ponte real e mantém preferênci
   await window.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await window.getByRole('button', { name: 'Conversas e retomada' }).click();
   await expect(window.getByText('Nenhuma conversa suspensa.')).toBeVisible();
+});
+test('assumir pela interface real pausa somente a conversa escolhida, sem envio e com MENU disponível', async () => {
+  const perfil = await app.evaluate(({ app }) => app.getPath('userData'));
+  expect(perfil).toContain('vhub-e2e-');
+  const caminho = join(perfil, 'atendimento.sqlite');
+  const banco = new DatabaseSync(caminho);
+  const loja = banco.prepare('SELECT loja_id FROM configuracoes_atendimento LIMIT 1').get() as {
+    loja_id: string;
+  };
+  banco
+    .prepare('INSERT INTO conversas_atendimento VALUES (?,?,?,?)')
+    .run(loja.loja_id, '5511777777777', 'aguardando_humano', 2000);
+  banco.close();
+  const window = await app.firstWindow();
+  await window.getByRole('button', { name: 'Atualizar conversas' }).click();
+  await window.getByRole('button', { name: 'Assumir atendimento', exact: true }).click();
+  await expect(window.getByRole('group', { name: 'Confirmar atendimento' })).toContainText(
+    'MENU continua disponível',
+  );
+  await window.getByRole('button', { name: 'Confirmar atendimento humano' }).click();
+  await expect(window.getByRole('status')).toContainText('Atendimento assumido');
+  await expect(
+    window.getByRole('button', { name: 'Assumir atendimento', exact: true }),
+  ).toHaveCount(0);
+  const leitura = new DatabaseSync(caminho, { readOnly: true });
+  try {
+    expect(
+      leitura
+        .prepare('SELECT estado FROM conversas_atendimento WHERE contato_id=?')
+        .get('5511777777777'),
+    ).toEqual({ estado: 'humana' });
+    expect(
+      leitura
+        .prepare('SELECT origem FROM auditoria_ciclos_atendimento WHERE contato_id=?')
+        .get('5511777777777'),
+    ).toEqual({ origem: 'operador_assumiu' });
+    expect(leitura.prepare('SELECT COUNT(*) total FROM outbox_atendimento').get()).toEqual({
+      total: 0,
+    });
+  } finally {
+    leitura.close();
+  }
+  await window.reload();
+  await window.getByRole('button', { name: 'Atendimento', exact: true }).click();
+  await window.getByRole('button', { name: 'Conversas e retomada' }).click();
+  await expect(window.getByText(/5511777777777.*Atendimento humano/)).toBeVisible();
 });

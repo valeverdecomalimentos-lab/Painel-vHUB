@@ -85,10 +85,17 @@ export function MonitoramentoConsumer(): React.JSX.Element {
     >
       <h3 className="font-semibold">Atualização diária e financeiro</h3>
       <p className="mt-2 text-sm">
-        O vHUB verifica o Drive a cada 24 horas enquanto estiver aberto e retoma verificações
-        pendentes ao reabrir. Não baixa nem importa automaticamente.
+        Ao abrir, o vHUB tenta baixar, validar e importar o backup salvo quando a pasta do Drive e a
+        credencial protegida do Consumer já estiverem configuradas. Enquanto aberto, também verifica
+        o Drive a cada 24 horas.
       </p>
       <CamposMonitor editor={editor} />
+      <p className="mt-2 text-sm text-muted-foreground">
+        O cliente consulta somente o próprio saldo e as últimas 10 compras, pelo número desta
+        conversa. Excluídos são ignorados; entre cadastros ativos com o mesmo número, vale o criado
+        mais recentemente. Sem data válida ou em caso de empate, a consulta fica bloqueada. A
+        resposta informa a data dos dados.
+      </p>
       <p className="mt-2 text-sm text-muted-foreground">
         Dados de origem com mais de 48 horas, data desconhecida ou futura ficam bloqueados.
         Reimportar o mesmo arquivo não renova sua validade.
@@ -228,17 +235,16 @@ export function AvisoValidadeConsumer(): React.JSX.Element | null {
 function descreverMonitor(estado: EstadoMonitorConsumer): string | null {
   if (estado.erro) return estado.erro;
   if (estado.validade !== 'vigente')
-    return 'Consultas financeiras bloqueadas: importe um backup com data verificável e no máximo 48 horas.';
-  if (estado.link && estado.verificadoEmMs !== null && estado.backupRemotoEmMs === null)
-    return 'O backup no Drive não possui data de origem verificável. Confira o arquivo publicado pela loja.';
+    return 'Consultas financeiras bloqueadas: aguarde a atualização automática ou importe um backup com data verificável e no máximo 48 horas.';
   if (
     estado.link &&
     estado.verificadoEmMs !== null &&
+    estado.backupRemotoEmMs !== null &&
     avaliarValidadeBackupConsumer(estado.backupRemotoEmMs, Date.now()) !== 'vigente'
   )
     return 'Atualize o backup Consumer no Drive: a origem está vencida ou possui data futura. A cópia local não atualiza o arquivo publicado.';
   if ((estado.backupRemotoEmMs ?? 0) > (estado.backupImportadoEmMs ?? 0))
-    return 'Há um backup mais recente no Drive. Baixe e importe para atualizar os dados.';
+    return 'Há um backup mais recente no Drive. O vHUB tentará atualizá-lo na próxima abertura.';
   return null;
 }
 function formatar(instante: number | null): string {

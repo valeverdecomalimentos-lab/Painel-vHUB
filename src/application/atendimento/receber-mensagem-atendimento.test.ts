@@ -139,7 +139,7 @@ describe('receber mensagem de atendimento', () => {
       expect(JSON.stringify(persistencia.mensagens)).not.toContain('ontem.png');
     },
   );
-  it('orienta delivery com regras editadas para hoje sem finalizar o pedido', async () => {
+  it('não envia regra legada de pedido no delivery e mantém a conferência humana', async () => {
     const persistencia = new PersistenciaAtendimentoTeste();
     persistencia.configuracao = {
       menu: { nomeLoja: 'Loja' },
@@ -158,12 +158,12 @@ describe('receber mensagem de atendimento', () => {
     ).executar(evento({ conteudo: { tipo: 'texto', texto: '2' } }));
     expect(persistencia.mensagens).toHaveLength(1);
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
-      texto: expect.stringContaining('fritas ou aipim'),
+      texto: expect.not.stringContaining('fritas ou aipim'),
     });
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
       texto: expect.stringContaining('não está confirmado'),
     });
-    expect(persistencia.mensagens[0]?.validaAteEmMs).toBe(Date.parse('2026-10-11T02:59:59.999Z'));
+    expect(persistencia.mensagens[0]?.validaAteEmMs).toBeUndefined();
   });
   it('consulta somente a identidade da entrada e persiste uma única resposta com vencimento', async () => {
     const persistencia = new PersistenciaAtendimentoTeste();
@@ -228,7 +228,7 @@ describe('receber mensagem de atendimento', () => {
       evento({ conteudo: { tipo: 'texto', texto: 'saldo' } }),
     );
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
-      texto: expect.stringContaining('Aguarde um atendente'),
+      texto: expect.stringContaining('Nossa equipe vai conferir'),
     });
     expect(JSON.stringify(persistencia.mensagens)).not.toContain('secreto');
     expect(persistencia.conversas.get('loja-teste:contato-teste')?.estado).toBe(
@@ -249,7 +249,7 @@ describe('receber mensagem de atendimento', () => {
     );
     expect(persistencia.mensagens[0]).toMatchObject({
       contatoId: '123456789@lid',
-      conteudo: { texto: expect.stringContaining('Bom dia!\n1 - Cardápio fresquinho') },
+      conteudo: { texto: expect.stringContaining('Bom dia!\n\n*1 - Cardápio fresquinho*') },
     });
     expect(persistencia.processamentos).toHaveLength(0);
   });
@@ -265,11 +265,11 @@ describe('receber mensagem de atendimento', () => {
     );
     expect(persistencia.processamentos).toHaveLength(0);
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
-      texto: expect.stringContaining('telefone verificado'),
+      texto: expect.stringContaining('localizar sua conta com segurança'),
     });
   });
 
-  it.each(['1', '3', 'menu'])(
+  it.each(['1', '3'])(
     'mantém a automação suspensa durante atendimento humano: %s',
     async (texto) => {
       const persistencia = new PersistenciaAtendimentoTeste();
@@ -378,7 +378,7 @@ describe('receber mensagem de atendimento', () => {
     });
   });
 
-  it('encaminha conversa ativa para classificação durável', async () => {
+  it('encaminha dúvida ativa sem criar rascunho de compra nem pausar a conversa', async () => {
     const persistencia = new PersistenciaAtendimentoTeste();
     persistencia.conversas.set('loja-teste:contato-teste', {
       estado: 'automatica',
@@ -390,11 +390,11 @@ describe('receber mensagem de atendimento', () => {
       evento({ conteudo: { tipo: 'texto', texto: 'Vocês têm banana?' } }),
     );
 
-    expect(resultado).toEqual({ ok: true, value: 'encaminhado_para_intencao' });
-    expect(persistencia.processamentos[0]?.motivo).toBe('classificar_intencao');
+    expect(resultado).toEqual({ ok: true, value: 'orientacao_enfileirada' });
+    expect(persistencia.processamentos).toHaveLength(0);
     expect(persistencia.mensagens).toHaveLength(1);
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
-      texto: expect.stringContaining('MENU'),
+      texto: expect.stringContaining('informações publicadas'),
     });
   });
 
@@ -411,7 +411,7 @@ describe('receber mensagem de atendimento', () => {
     ).resolves.toEqual({ ok: true, value: 'handoff_enfileirado' });
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
       tipo: 'texto',
-      texto: expect.stringContaining('atendente'),
+      texto: expect.stringContaining('Nossa equipe'),
     });
     expect(persistencia.conversas.get('loja-teste:contato-teste')?.estado).toBe(
       'aguardando_humano',
@@ -462,7 +462,7 @@ describe('receber mensagem de atendimento', () => {
     ).resolves.toEqual({ ok: true, value: 'aguardando_ferramenta' });
     expect(persistencia.processamentos[0]).toMatchObject({ motivo: 'consultar_ultimas_compras' });
     expect(persistencia.mensagens[0]?.conteudo).toMatchObject({
-      texto: expect.stringContaining('ainda não está disponível'),
+      texto: expect.stringContaining('conferir as informações mais recentes'),
     });
     expect(persistencia.conversas.get('loja-teste:5531999999999')?.estado).toBe(
       'aguardando_humano',

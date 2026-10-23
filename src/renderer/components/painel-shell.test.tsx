@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PainelShell } from './painel-shell';
+import { criarPerfilLoja } from '@contracts/perfil-loja';
 
 function abrirConfiguracoes(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
@@ -30,8 +31,10 @@ describe('PainelShell', () => {
       'Atendimento',
       'Clique no botão abaixo. O QR Code será gerado nesta tela para leitura pelo celular.',
     ],
-    ['Campanhas', 'Campanhas serão organizadas por objetivo, com controle antes de cada envio.'],
-    ['Cardápio', 'Produtos e cardápio serão consultados quando a fonte de dados estiver pronta.'],
+    [
+      'Campanhas',
+      'Escreva, selecione os clientes, confira um teste no seu celular e libere a campanha.',
+    ],
     ['Cobranças', 'Informações de cobrança serão apresentadas para apoio à administração.'],
   ])('altera a seção ativa para %s pela navegação acessível', (label, description) => {
     render(<PainelShell version="0.1.0" />);
@@ -87,67 +90,130 @@ describe('PainelShell', () => {
   });
 });
 
-describe('Identidade local do PainelShell', () => {
-  it('carrega a identidade operacional persistida ao iniciar', async () => {
-    vi.spyOn(window.painel.atendimento, 'configuracao').mockResolvedValueOnce({
-      ok: true,
-      valor: { configurada: true, nomeLoja: 'Loja Real' },
-    });
-
-    render(<PainelShell version="0.1.0" />);
-
-    await waitFor(() => {
-      expect(screen.getByRole('banner', { name: 'Cabeçalho do painel' })).toHaveTextContent(
-        'Loja Real',
-      );
-    });
+it('carrega a identidade operacional persistida ao iniciar', async () => {
+  vi.spyOn(window.painel.loja, 'perfil').mockResolvedValueOnce({
+    ok: true,
+    valor: { perfil: criarPerfilLoja('Loja Real'), logoPreviewDataUrl: null },
   });
 
-  it('altera apenas a pré-visualização local da identidade da loja', () => {
-    render(<PainelShell version="0.1.0" />);
+  render(<PainelShell version="0.1.0" />);
 
-    abrirConfiguracoes();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Nome de exibição' }), {
-      target: { value: 'Mercado Exemplo' },
-    });
+  await waitFor(() => {
+    expect(screen.getByRole('banner', { name: 'Cabeçalho do painel' })).toHaveTextContent(
+      'Loja Real',
+    );
+  });
+});
 
-    expect(screen.getByText('Pré-visualização local')).toBeVisible();
+it('mantém rascunho local e aplica identidade ao salvar explicitamente', async () => {
+  render(<PainelShell version="0.1.0" />);
+
+  abrirConfiguracoes();
+  fireEvent.click(await screen.findByRole('button', { name: 'Aparência' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Nome de exibição' }), {
+    target: { value: 'Mercado Exemplo' },
+  });
+
+  expect(screen.getByText('Pré-visualização local')).toBeVisible();
+  expect(screen.getByRole('banner', { name: 'Cabeçalho do painel' })).toHaveTextContent('vHUB');
+  expect(screen.getByRole('complementary', { name: 'Identidade da loja' })).toHaveTextContent(
+    'vHUB',
+  );
+  expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Configurações' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(screen.getByText(/Esta alteração não salva configurações\./)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil e aparência' }));
+  await waitFor(() =>
     expect(screen.getByRole('banner', { name: 'Cabeçalho do painel' })).toHaveTextContent(
       'Mercado Exemplo',
-    );
-    expect(screen.getByRole('complementary', { name: 'Identidade da loja' })).toHaveTextContent(
-      'Mercado Exemplo',
-    );
-    expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Configurações' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(screen.getByText(/Esta alteração não salva configurações\./)).toBeVisible();
+    ),
+  );
+});
+
+it('não permite salvar identidade vazia', async () => {
+  render(<PainelShell version="0.1.0" />);
+
+  abrirConfiguracoes();
+  fireEvent.click(await screen.findByRole('button', { name: 'Aparência' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Nome de exibição' }), {
+    target: { value: '' },
   });
 
-  it('usa a marca padrão vHUB quando a pré-visualização fica vazia', () => {
-    render(<PainelShell version="0.1.0" />);
+  expect(screen.getByRole('banner', { name: 'Cabeçalho do painel' })).toHaveTextContent('vHUB');
+  expect(screen.getByRole('complementary', { name: 'Identidade da loja' })).toHaveTextContent(
+    'vHUB',
+  );
+  expect(screen.getByRole('button', { name: 'Salvar perfil e aparência' })).toBeDisabled();
+});
 
-    abrirConfiguracoes();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Nome de exibição' }), {
-      target: { value: '' },
-    });
+it('altera localmente a paleta de destaque sem mudar os créditos vHUB', async () => {
+  render(<PainelShell version="0.1.0" />);
 
-    expect(screen.getByRole('banner', { name: 'Cabeçalho do painel' })).toHaveTextContent('vHUB');
-    expect(screen.getByRole('complementary', { name: 'Identidade da loja' })).toHaveTextContent(
-      'vHUB',
-    );
+  abrirConfiguracoes();
+  fireEvent.click(await screen.findByRole('button', { name: 'Aparência' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Verde' }));
+
+  expect(screen.getByRole('radio', { name: 'Verde' })).toBeChecked();
+  expect(screen.getByLabelText('Destaque Verde')).toHaveClass('bg-emerald-700');
+  expect(screen.getByText('vHUB · Plataforma operacional')).toBeVisible();
+});
+it('não publica enquanto o perfil estiver pendente', () => {
+  vi.spyOn(window.painel.loja, 'perfil').mockImplementationOnce(() => new Promise(() => undefined));
+  const salvar = vi.spyOn(window.painel.atendimento, 'salvarConfiguracao');
+  render(<PainelShell version="0.1.0" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Cardápio' }));
+  expect(
+    screen.queryByRole('button', { name: 'Publicar cardápio do dia' }),
+  ).not.toBeInTheDocument();
+  expect(salvar).not.toHaveBeenCalled();
+});
+it('não transfere nome não salvo de Atendimento para Cardápio', async () => {
+  render(<PainelShell version="0.1.0" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Atendimento' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Menu e cardápio' }));
+  fireEvent.change(await screen.findByLabelText('Nome operacional da loja'), {
+    target: { value: 'Não salvar' },
   });
-
-  it('altera localmente a paleta de destaque sem mudar os créditos vHUB', () => {
-    render(<PainelShell version="0.1.0" />);
-
-    abrirConfiguracoes();
-    fireEvent.click(screen.getByRole('radio', { name: 'Verde' }));
-
-    expect(screen.getByRole('radio', { name: 'Verde' })).toBeChecked();
-    expect(screen.getByLabelText('Destaque Verde')).toHaveClass('bg-emerald-700');
-    expect(screen.getByText('vHUB · Plataforma operacional')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cardápio' }));
+  await screen.findByRole('button', { name: 'Publicar cardápio do dia' });
+  fireEvent.change(screen.getByLabelText('Data do cardápio'), {
+    target: { value: '2026-10-11' },
+  });
+  const salvar = vi.spyOn(window.painel.atendimento, 'salvarConfiguracao');
+  fireEvent.click(screen.getByRole('button', { name: 'Publicar cardápio do dia' }));
+  await waitFor(() => {
+    expect(salvar).toHaveBeenCalledWith(expect.objectContaining({ nomeLoja: 'vHUB' }));
+  });
+});
+it('preserva nome salvo no menu ao editar contato no perfil', async () => {
+  render(<PainelShell version="0.1.0" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Atendimento' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Menu e cardápio' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Salvar e habilitar menu' })).toBeEnabled(),
+  );
+  fireEvent.change(await screen.findByLabelText('Nome operacional da loja'), {
+    target: { value: 'Nome novo' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar e habilitar menu' }));
+  await waitFor(() =>
+    expect(screen.getByRole('banner', { name: 'Cabeçalho do painel' })).toHaveTextContent(
+      'Nome novo',
+    ),
+  );
+  abrirConfiguracoes();
+  expect(await screen.findByLabelText('Nome da loja')).toHaveValue('Nome novo');
+  fireEvent.change(screen.getByLabelText('Telefone da loja'), {
+    target: { value: '11999999999' },
+  });
+  const salvar = vi.spyOn(window.painel.loja, 'salvarPerfil');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil e aparência' }));
+  await waitFor(() => {
+    expect(salvar).toHaveBeenCalledWith(
+      expect.objectContaining({ nomeLoja: 'Nome novo', telefone: '11999999999' }),
+    );
   });
 });

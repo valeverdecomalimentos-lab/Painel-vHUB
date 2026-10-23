@@ -1,6 +1,6 @@
 # Retenção orientada por comportamento de compra
 
-- **Status:** regras e política inicial aceitas para o MVP
+- **Status:** perfil comportamental e caderno local implementados; retenção autônoma não conectada
 - **Dono:** domínio de relacionamento e retenção
 - **Evidência:** histórico Consumer e cálculos existentes no legado, analisados somente para leitura
 - **Limite:** identificar oportunidade não autoriza criar ou enviar mensagem
@@ -10,6 +10,20 @@
 Identificar clientes que podem se beneficiar de um lembrete relevante, usando o próprio histórico de
 compras como evidência. O sistema deve reduzir disparos em massa e priorizar contatos com contexto,
 produto e momento compatíveis com o comportamento observado.
+
+## Perfil implementado
+
+O [ADR-0040](../decisions/0040-perfis-comportamentais-e-campanhas-manuais.md) implementa a análise
+local de todo o histórico fechado disponível no snapshot, preservando dez compras na consulta curta.
+O modal do cliente mostra quantidade, primeira/última compra, valores conhecidos, ticket médio,
+ausência, média/mediana dos intervalos, dias/horários em São Paulo, produtos e categorias. Exclui
+registros removidos e datas inválidas/futuras; uma compra conta uma ocorrência por produto.
+
+Três compras sustentam avaliação inicial e duas ocorrências indicam recorrência. Ausência superior
+a 1,5 vez a mediana positiva gera sinal para acompanhamento, sem autorização de envio. O caderno
+oferece texto neutro para revisão/cópia somente com recorrência e catálogo/fonte verificáveis.
+Histórico e identificação não vão à IA. Campanhas promocionais são revisadas e liberadas pelo
+operador conforme o documento de Campanhas; essa tela não agenda retenção personalizada.
 
 ## Dados disponíveis no legado
 

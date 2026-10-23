@@ -99,7 +99,6 @@ describe('aviso global de validade', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it.each([
-    { data: null, aviso: 'não possui data de origem verificável' },
     { data: (ESTADO.backupImportadoEmMs ?? 0) - 49 * 60 * 60 * 1000, aviso: 'Atualize o backup' },
     { data: (ESTADO.backupImportadoEmMs ?? 0) + 60_000, aviso: 'Atualize o backup' },
   ])('avisa sobre origem remota inválida $data sem invalidar a projeção vigente', async (c) => {
@@ -109,5 +108,18 @@ describe('aviso global de validade', () => {
     });
     render(<AvisoValidadeConsumer />);
     expect(await screen.findByRole('alert')).toHaveTextContent(c.aviso);
+  });
+  it('não avisa pelo nome do Drive quando a projeção vigente já confirmou a data do backup', async () => {
+    const obter = vi.spyOn(window.painel.consumer, 'monitoramento').mockResolvedValue({
+      ok: true,
+      valor: { ...ESTADO, backupRemotoEmMs: null },
+    });
+    render(<AvisoValidadeConsumer />);
+    await waitFor(() => {
+      expect(obter).toHaveBeenCalledOnce();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
   });
 });

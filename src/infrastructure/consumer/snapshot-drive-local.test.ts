@@ -35,6 +35,45 @@ function criarBaixador(conteudos: readonly string[]): BaixadorBackupDrive {
 }
 
 describe('SnapshotDriveLocal', () => {
+  it('usa a origem interna de backup manual e preserva a data após download repetido e reinício', async () => {
+    await comDiretorio(async (diretorio) => {
+      const data = 'Fri Oct 16 00:50:00 2026';
+      const bytes = Buffer.concat([
+        Buffer.from([0, 2, 4, 11, 0, 0, 0, 8, 4, 1, 0, 0, 0, 7, 4]),
+        Buffer.from('base'),
+        Buffer.from([1, data.length]),
+        Buffer.from(data),
+        Buffer.from([0]),
+      ]);
+      const baixar: BaixadorBackupDrive = async (_link, destino) => {
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        const caminhoArquivo = join(destino, `${sha256}.backup`);
+        await writeFile(caminhoArquivo, bytes);
+        return {
+          caminhoArquivo,
+          sha256,
+          tamanhoBytes: bytes.length,
+          nomeArquivo: 'BkpManual.fbconsumer',
+          backupEm: '2026-10-17T12:00:00Z',
+        };
+      };
+      const primeiro = new SnapshotDriveLocal(diretorio, baixar);
+      const salvo = await primeiro.sincronizar(LOJA, 'https://drive.google.com/arquivo');
+      expect(salvo.backupEm).toBe('2026-10-16T03:50:00.000Z');
+      await primeiro.encerrar();
+      const novo = new SnapshotDriveLocal(diretorio, baixar);
+      try {
+        expect(await novo.sincronizar(LOJA, 'https://drive.google.com/arquivo')).toMatchObject({
+          situacao: 'duplicado',
+          backupEm: salvo.backupEm,
+          armazenadoEm: salvo.armazenadoEm,
+        });
+        expect((await novo.obterMaisRecente(LOJA)).backupEm).toBe(salvo.backupEm);
+      } finally {
+        await novo.encerrar();
+      }
+    });
+  });
   it('não renova data desconhecida ao baixar novamente bytes idênticos com nome novo', async () => {
     await comDiretorio(async (diretorio) => {
       const baixar = criarBaixador(['backup-1']);

@@ -1,3 +1,5 @@
+import { numerarOpcoesAtendimento } from './formatacao-atendimento';
+
 export type FinalidadeProativa =
   'divulgacao_promocional' | 'retencao_personalizada' | 'cobranca_assistida';
 
@@ -120,10 +122,10 @@ export function criarMenuPreferenciasMensagem(): MenuPreferenciasMensagem {
     Object.freeze({ numero: 5, rotulo: 'Voltar' }),
   ] satisfies MenuPreferenciasMensagem['opcoes']);
   const texto = [
-    'Escolha quais mensagens você não quer receber:',
-    ...opcoes.map((opcao) => `${String(opcao.numero)} - ${opcao.rotulo}`),
+    '*Escolha quais mensagens você não quer receber:*',
+    numerarOpcoesAtendimento(opcoes.map((opcao) => opcao.rotulo)),
     'O atendimento continua disponível quando você falar com a loja.',
-  ].join('\n');
+  ].join('\n\n');
   return Object.freeze({ texto, opcoes });
 }
 
@@ -135,5 +137,5 @@ export function criarConfirmacaoOptOut(escopo: EscopoOptOut): string {
     promocoes_automaticas: 'promoções e lembretes automáticos',
     todas_proativas: 'mensagens proativas',
   };
-  return `Pronto. Você não receberá mais ${descricao[escopo]}. O atendimento continua disponível quando você falar com a loja. Envie PREFERÊNCIAS para ajustar por categoria.`;
+  return `Pronto. Você não receberá mais ${descricao[escopo]}. O atendimento continua disponível quando você falar com a loja. Envie *PREFERÊNCIAS* para ajustar por categoria.`;
 }

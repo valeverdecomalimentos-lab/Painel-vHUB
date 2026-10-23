@@ -1,5 +1,11 @@
 import type { StatusWhatsapp } from '@contracts/operacoes-integracoes';
+import { WHATSAPP_STATUS_CHANNEL } from '@contracts/operacoes-integracoes';
+import { BrowserWindow } from 'electron';
 import type { StatusWhatsappWeb } from '@infrastructure/whatsapp';
+export function publicarStatus(status: StatusWhatsapp): void {
+  for (const janela of BrowserWindow.getAllWindows())
+    janela.webContents.send(WHATSAPP_STATUS_CHANNEL, status);
+}
 
 export function converterStatusWhatsapp(status: StatusWhatsappWeb): StatusWhatsapp {
   return {

@@ -1,18 +1,43 @@
 @import 'tailwindcss';
 
-/*
- * TEMA — ADR-0003.
- *
- * Estes tokens são PLACEHOLDER da paleta shadcn padrão. Eles devem ser
- * substituídos pelos tokens reais do legado (`dashboard/css/tokens.css`,
- * 433 linhas) durante a Wave 5. Aqueles tokens representam decisões visuais
- * já validadas em produção e o §4 proíbe descartá-las silenciosamente.
- */
+.janela-detalhes {
+  width: min(64rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  box-shadow: 0 24px 80px #0006;
+}
+.janela-detalhes::backdrop {
+  background: #0009;
+  backdrop-filter: blur(4px);
+}
+.slot-cardapio {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--muted);
+}
+.slot-cardapio[data-ativo='true'] {
+  border: 2px solid var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.slot-cardapio[data-ativo='true'] .text-muted-foreground {
+  color: color-mix(in srgb, var(--primary-foreground) 85%, transparent);
+}
+
+/* Tema base ADR-0003; paletas por loja preservam os tokens compartilhados. */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(1 0 0);
+  --background: #edf2f7;
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.141 0.005 285.823);
@@ -21,14 +46,34 @@
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
+  --muted-foreground: oklch(0.46 0.016 285.938);
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
+  --border: #c3cfe0;
+  --input: #b4c3d6;
   --ring: oklch(0.705 0.015 286.067);
   --radius: 0.625rem;
+  --superficie-suave: #f0f5fb;
+  --superficie-alternada: #e5edf7;
+  --superficie-cabecalho: #dbe7f5;
+  --selecao-fundo: #dbeafe;
+  --selecao-borda: #2563eb;
+  --informacao-fundo: #e5efff;
+  --informacao-texto: #163f78;
+  --informacao-borda: #3262ac;
+  --pendente-fundo: #fff2cf;
+  --pendente-texto: #704100;
+  --pendente-borda: #ae6900;
+  --aprovado-fundo: #dff4e8;
+  --aprovado-texto: #165c38;
+  --aprovado-borda: #268052;
+  --concluido-fundo: #e8edf3;
+  --concluido-texto: #334155;
+  --concluido-borda: #64748b;
+  --atencao-fundo: #ffe7e7;
+  --atencao-texto: #8c2424;
+  --atencao-borda: #bd3d3d;
 }
 
 .dark {
@@ -45,9 +90,29 @@
   --accent: oklch(0.274 0.006 286.033);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: #53677f;
+  --input: #637b97;
   --ring: oklch(0.552 0.016 285.938);
+  --superficie-suave: #222d3b;
+  --superficie-alternada: #29394d;
+  --superficie-cabecalho: #22344a;
+  --selecao-fundo: #172d4a;
+  --selecao-borda: #83adf5;
+  --informacao-fundo: #172d4a;
+  --informacao-texto: #bdd7ff;
+  --informacao-borda: #83adf5;
+  --pendente-fundo: #3c2a14;
+  --pendente-texto: #ffe0a3;
+  --pendente-borda: #d4a850;
+  --aprovado-fundo: #152f25;
+  --aprovado-texto: #c0f3d3;
+  --aprovado-borda: #75ba90;
+  --concluido-fundo: #2a3443;
+  --concluido-texto: #dee5ee;
+  --concluido-borda: #8498ad;
+  --atencao-fundo: #432326;
+  --atencao-texto: #ffd2d5;
+  --atencao-borda: #e4909a;
 }
 
 @theme inline {
@@ -78,5 +143,190 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  fieldset {
+    min-width: 0;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    @apply transition-colors;
+  }
+  button {
+    @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+[data-paleta='verde'] {
+  --primary: oklch(0.44 0.12 160);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.55 0.12 160);
+}
+[data-paleta='azul'] {
+  --primary: oklch(0.44 0.12 245);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.55 0.12 245);
+}
+
+@layer components {
+  .campo-formulario {
+    @apply grid gap-2 text-sm font-medium;
+  }
+  .entrada-formulario {
+    @apply w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground;
+  }
+  .botao-primario {
+    @apply rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm hover:opacity-90;
+  }
+  .botao-secundario {
+    @apply rounded-lg border border-input bg-card px-4 py-2.5 text-sm font-medium hover:bg-muted;
+  }
+  .barra-abas {
+    @apply flex flex-wrap gap-1 rounded-xl border bg-card p-1.5 shadow-sm;
+  }
+  .botao-aba {
+    @apply rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground;
+  }
+  .painel-operacional {
+    background: var(--superficie-suave);
+  }
+  .cabecalho-operacional {
+    @apply rounded-xl border p-5 shadow-sm;
+    background: var(--superficie-cabecalho);
+  }
+  .cartao-cliente {
+    @apply flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-xl border-2 p-4 shadow-sm;
+    background: var(--card);
+  }
+  .cartao-cliente:nth-child(even) {
+    background: var(--superficie-alternada);
+  }
+  .cartao-cliente[data-selecionado='true'] {
+    border-color: var(--selecao-borda);
+    background: var(--selecao-fundo);
+    box-shadow: inset 5px 0 var(--selecao-borda);
+  }
+  .selo-operacional {
+    @apply inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold;
+    color: var(--informacao-texto);
+    background: var(--informacao-fundo);
+    border-color: var(--informacao-borda);
+  }
+  .perfil-cliente {
+    @apply min-w-0 space-y-5 self-start rounded-xl border-2 p-5 shadow-md;
+    background: var(--card);
+    border-color: var(--selecao-borda);
+  }
+  .bloco-perfil {
+    @apply min-w-0 rounded-lg border p-4;
+    background: var(--superficie-suave);
+  }
+  .bloco-perfil h3 {
+    @apply mb-3 border-b pb-2;
+  }
+  .registro-perfil {
+    @apply break-words rounded-lg border p-3;
+    background: var(--card);
+  }
+  .cartao-pedido {
+    @apply min-w-0 rounded-2xl p-5 shadow-sm;
+    --tom-fundo: var(--informacao-fundo);
+    --tom-texto: var(--informacao-texto);
+    --tom-borda: var(--informacao-borda);
+    border: 1px solid var(--tom-borda);
+    border-inline-start-width: 3px;
+    background: var(--card);
+  }
+  .cartao-pedido[data-situacao='aguardando_revisao'] {
+    --tom-fundo: var(--pendente-fundo);
+    --tom-texto: var(--pendente-texto);
+    --tom-borda: var(--pendente-borda);
+  }
+  .cartao-pedido[data-situacao='aprovado'] {
+    --tom-fundo: var(--aprovado-fundo);
+    --tom-texto: var(--aprovado-texto);
+    --tom-borda: var(--aprovado-borda);
+  }
+  .cartao-pedido[data-situacao='concluido'] {
+    --tom-fundo: var(--concluido-fundo);
+    --tom-texto: var(--concluido-texto);
+    --tom-borda: var(--concluido-borda);
+  }
+  .cartao-pedido[data-situacao='cancelado'] {
+    --tom-fundo: var(--atencao-fundo);
+    --tom-texto: var(--atencao-texto);
+    --tom-borda: var(--atencao-borda);
+  }
+  .cabecalho-pedido {
+    @apply mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-t-lg p-5;
+    margin: -1.25rem -1.25rem 1rem;
+    background: var(--tom-fundo);
+    border-bottom: 1px solid var(--tom-borda);
+  }
+  .selo-pedido {
+    color: var(--tom-texto);
+    background: var(--tom-fundo);
+    border-color: var(--tom-borda);
+  }
+  .tabela-operacional thead {
+    background: var(--superficie-cabecalho);
+    color: var(--foreground);
+  }
+  .filtro-pedidos {
+    @apply rounded-full border border-transparent px-4 py-2 text-sm font-medium text-muted-foreground;
+  }
+  .filtro-pedidos[aria-pressed='true'] {
+    @apply border-border bg-card text-foreground shadow-sm;
+  }
+  .resumo-cozinha {
+    @apply mt-4 space-y-3;
+  }
+  .itens-cozinha {
+    @apply grid gap-x-5 sm:grid-cols-2;
+  }
+  .item-cozinha {
+    @apply flex min-w-0 gap-3 border-b border-border py-3;
+  }
+  .quantidade-cozinha {
+    @apply flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-lg font-semibold;
+  }
+  .dados-entrega-cozinha {
+    @apply flex min-w-0 flex-wrap gap-x-5 gap-y-2 rounded-xl bg-muted/50 p-3 text-sm;
+  }
+  .nota-cozinha {
+    @apply mt-2 rounded-lg border p-3 font-semibold;
+    color: var(--atencao-texto);
+    background: var(--atencao-fundo);
+    border-color: var(--atencao-borda);
+  }
+  .acoes-pedido-cozinha {
+    @apply mt-4 flex flex-wrap items-start justify-between gap-3 border-t border-border pt-4;
+  }
+  .acoes-pedido-cozinha > div {
+    @apply mt-0;
+  }
+  .mais-acoes-pedido {
+    @apply min-w-0 max-w-full;
+  }
+  .mais-acoes-pedido > summary {
+    @apply cursor-pointer rounded-md px-3 py-2 text-sm font-medium text-muted-foreground;
+  }
+  .conteudo-acoes-pedido {
+    @apply mt-3 flex min-w-0 flex-col items-stretch gap-2 rounded-xl border border-border bg-muted/30 p-3;
+  }
+  .conteudo-acoes-pedido section,
+  .conteudo-acoes-pedido > div {
+    @apply mt-0;
+  }
+  .tabela-operacional tbody tr:nth-child(even) {
+    background: var(--superficie-alternada);
+  }
+  .painel-operacional :focus-visible,
+  .cartao-cliente :focus-visible {
+    outline-color: var(--selecao-borda);
   }
 }

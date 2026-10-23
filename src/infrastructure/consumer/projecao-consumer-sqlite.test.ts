@@ -76,6 +76,89 @@ afterEach(async () => {
 });
 
 describe('ProjecaoConsumerSqlite', () => {
+  it('completa DATAINSERT omitido do mesmo backup sem renovar snapshot ou financeiro', async () => {
+    const projecao = await criarProjecao();
+    try {
+      const entrada = { ...criarEntrada(), backupEmMs: Date.UTC(2026, 9, 5) };
+      const antes = await projecao.importar(entrada);
+      const contatos = entrada.extracao.grupos.contatos!.map((c) => ({
+        ...c,
+        telefonePrincipal: null,
+        telefoneRecados: null,
+        criadoEm: '2026-09-01T10:00:00',
+      }));
+      const completo = {
+        ...entrada,
+        extracao: { ...entrada.extracao, grupos: { ...entrada.extracao.grupos, contatos } },
+      };
+      expect(await projecao.importar(completo)).toMatchObject({
+        idempotente: true,
+        snapshot: antes.snapshot,
+        contatosComplementados: 1,
+      });
+      expect((await projecao.listarRegistros(antes.snapshot.id, 'contatos'))[0]).toMatchObject({
+        ...entrada.extracao.grupos.contatos![0],
+        criadoEm: '2026-09-01T10:00:00',
+      });
+      await expect(
+        projecao.importar({
+          ...completo,
+          extracao: {
+            ...completo.extracao,
+            grupos: {
+              ...completo.extracao.grupos,
+              contatos: contatos.map((c) => ({ ...c, criadoEm: '2026-09-02T10:00:00' })),
+            },
+          },
+        }),
+      ).rejects.toThrow('já confirmado');
+    } finally {
+      projecao.fechar();
+    }
+  });
+  it('completa endereço depois do telefone preservando sidecar anterior e data do backup', async () => {
+    const projecao = await criarProjecao();
+    try {
+      const origem = { ...criarEntrada(), backupEmMs: Date.UTC(2026, 9, 11) };
+      const primeiro = await projecao.importar(origem);
+      const telefone = (origem.extracao.grupos.contatos ?? []).map((c) => ({
+        ...c,
+        telefonePrincipal: '5511999999999',
+        telefoneRecados: null,
+      }));
+      const importar = (contatos: NonNullable<typeof origem.extracao.grupos.contatos>) =>
+        projecao.importar({
+          ...origem,
+          backupEmMs: Date.now(),
+          extracao: { ...origem.extracao, grupos: { ...origem.extracao.grupos, contatos } },
+        });
+      await importar(telefone);
+      const completos = telefone.map((c) => ({
+        ...c,
+        endereco: 'Rua Sintética',
+        numero: '10',
+        bairro: 'Centro',
+      }));
+      expect(await importar(completos)).toMatchObject({
+        idempotente: true,
+        contatosComplementados: 1,
+        snapshot: primeiro.snapshot,
+      });
+      expect((await projecao.listarRegistros(primeiro.snapshot.id, 'contatos'))[0]).toMatchObject(
+        completos[0]!,
+      );
+      expect(await importar(completos)).toMatchObject({ contatosComplementados: 0 });
+      await expect(
+        importar(completos.map((c) => ({ ...c, endereco: 'Rua Divergente' }))),
+      ).rejects.toThrow('já confirmado');
+      expect(
+        (await projecao.listarRegistros(primeiro.snapshot.id, 'contatos'))[0]?.['endereco'],
+      ).toBe('Rua Sintética');
+      expect((await projecao.obterAtual(origem.lojaId))?.backupEmMs).toBe(origem.backupEmMs);
+    } finally {
+      projecao.fechar();
+    }
+  });
   it('completa telefones do mesmo backup sem alterar origem, registros base ou financeiro', async () => {
     const projecao = await criarProjecao();
     try {

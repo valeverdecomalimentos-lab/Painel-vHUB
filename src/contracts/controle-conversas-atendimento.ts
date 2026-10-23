@@ -1,13 +1,19 @@
 import type { ResultadoOperacao } from './operacoes-integracoes';
+import {
+  validarIdentidadeContato,
+  type IdentidadeContatoAtendimento,
+} from './identidade-contato-atendimento';
 
 export const ATENDIMENTO_CONVERSAS_SUSPENSAS = 'atendimento:conversas:suspensas';
 export const ATENDIMENTO_RETOMAR_BOT = 'atendimento:conversas:retomar-bot';
+export const ATENDIMENTO_ASSUMIR = 'atendimento:conversas:assumir';
 
 export type ConversaSuspensaAtendimento = Readonly<{
   contatoId: string;
   estado: 'aguardando_humano' | 'humana';
   ultimaInteracaoEmMs: number;
   ultimaEntradaEmMs: number;
+  identidade?: IdentidadeContatoAtendimento;
 }>;
 export type EntradaRetomadaBot = Readonly<{
   contatoId: string;
@@ -15,10 +21,15 @@ export type EntradaRetomadaBot = Readonly<{
   confirmado: true;
 }>;
 export type ComprovanteRetomadaBot = Readonly<{ retomadaEmMs: number }>;
+export type ComprovanteAssuncaoAtendimento = Readonly<{ assumidaEmMs: number }>;
 
 export interface ControleConversasAtendimento {
   listarConversasSuspensas(lojaId: string): Promise<readonly ConversaSuspensaAtendimento[]>;
   retomarConversa(lojaId: string, entrada: EntradaRetomadaBot): Promise<ComprovanteRetomadaBot>;
+  assumirConversa(
+    lojaId: string,
+    entrada: EntradaRetomadaBot,
+  ): Promise<ComprovanteAssuncaoAtendimento>;
 }
 
 export function validarEntradaRetomadaBot(valor: unknown): EntradaRetomadaBot {
@@ -44,7 +55,7 @@ export function validarResultadoConversasSuspensas(
       throw new Error('Lista de conversas inválida.');
     return itens.map((item): ConversaSuspensaAtendimento => {
       if (
-        !registroExato(item, ['contatoId', 'estado', 'ultimaInteracaoEmMs', 'ultimaEntradaEmMs']) ||
+        !registroConversa(item) ||
         !contatoValido(item['contatoId']) ||
         (item['estado'] !== 'aguardando_humano' && item['estado'] !== 'humana') ||
         !instanteValido(item['ultimaInteracaoEmMs']) ||
@@ -56,9 +67,23 @@ export function validarResultadoConversasSuspensas(
         estado: item['estado'],
         ultimaInteracaoEmMs: item['ultimaInteracaoEmMs'],
         ultimaEntradaEmMs: item['ultimaEntradaEmMs'],
+        ...(item['identidade'] === undefined
+          ? {}
+          : { identidade: validarIdentidadeContato(item['identidade']) }),
       };
     });
   });
+}
+
+function registroConversa(valor: unknown): valor is Record<string, unknown> {
+  const obrigatorias = ['contatoId', 'estado', 'ultimaInteracaoEmMs', 'ultimaEntradaEmMs'];
+  return (
+    typeof valor === 'object' &&
+    valor !== null &&
+    !Array.isArray(valor) &&
+    obrigatorias.every((c) => Object.hasOwn(valor, c)) &&
+    Object.keys(valor).every((c) => [...obrigatorias, 'identidade'].includes(c))
+  );
 }
 
 export function validarResultadoRetomadaBot(
@@ -68,6 +93,16 @@ export function validarResultadoRetomadaBot(
     if (!registroExato(item, ['retomadaEmMs']) || !instanteValido(item['retomadaEmMs']))
       throw new Error('Comprovante de retomada inválido.');
     return { retomadaEmMs: item['retomadaEmMs'] };
+  });
+}
+
+export function validarResultadoAssuncaoAtendimento(
+  valor: unknown,
+): ResultadoOperacao<ComprovanteAssuncaoAtendimento> {
+  return validarResultado(valor, (item) => {
+    if (!registroExato(item, ['assumidaEmMs']) || !instanteValido(item['assumidaEmMs']))
+      throw new Error('Comprovante de atendimento inválido.');
+    return { assumidaEmMs: item['assumidaEmMs'] };
   });
 }
 

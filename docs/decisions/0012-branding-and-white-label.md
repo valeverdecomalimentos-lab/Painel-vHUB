@@ -13,6 +13,11 @@ Em 2026-09-30, o proprietário confirmou `build/icon.ico` como o ícone oficial 
 uso. Como o contêiner ICO tem 32×32, o empacotador usa a fonte `build/icon.png` (377×377) do mesmo
 ativo, preservando o desenho e gerando o ícone Windows compatível.
 
+O ICO oficial é o favicon do renderer. A janela Electron usa o PNG em alta resolução; no pacote,
+esse ativo acompanha o renderer. O executável Windows continua usando `build/icon.png` como fonte
+para o electron-builder gerar um ICO multirresolução. `release/.icon-ico` é cache de build, não
+caminho de origem nem dependência de runtime.
+
 ## Problem
 
 Quais elementos permanecem identificados como vHUB e quais podem ser personalizados pela loja?

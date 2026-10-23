@@ -2,6 +2,11 @@
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { MensagemSaidaAtendimento } from '@contracts/index';
+import type { SaidaCampanha } from '@contracts/operacao-campanhas';
+type SaidaWhatsapp = Pick<
+  MensagemSaidaAtendimento,
+  'contatoId' | 'conteudo' | 'sessaoCanalId' | 'validaAteEmMs'
+>;
 import {
   criarClienteReal,
   gerarQrDataUrlReal,
@@ -15,6 +20,8 @@ import type {
 } from './cliente-whatsapp-controlado';
 import {
   normalizarMensagemRecebida,
+  normalizarMensagemHumana,
+  type MensagemWhatsappHumana,
   type MensagemWhatsappRecebida,
 } from './mensagem-recebida-whatsapp';
 import { limitarTempo } from './tempo-limite-whatsapp';
@@ -81,6 +88,9 @@ export class AdapterWhatsappWeb {
   private readonly diretorioMidias: string | undefined;
   private readonly observadores = new Set<(status: StatusWhatsappWeb) => void>();
   private readonly observadoresMensagem = new Set<(mensagem: MensagemWhatsappRecebida) => void>();
+  private readonly observadoresHumanos = new Set<
+    (mensagem: MensagemWhatsappHumana) => Promise<void>
+  >();
   private readonly contatosLidRecebidos = new Set<string>();
   private readonly tempoLimiteInicializacaoMs: number;
   private readonly tempoLimiteEnvioMs: number;
@@ -137,6 +147,15 @@ export class AdapterWhatsappWeb {
   observarMensagens(observador: (mensagem: MensagemWhatsappRecebida) => void): () => void {
     this.observadoresMensagem.add(observador);
     return () => this.observadoresMensagem.delete(observador);
+  }
+  observarMensagensHumanas(
+    observador: (mensagem: MensagemWhatsappHumana) => Promise<void>,
+  ): () => void {
+    this.observadoresHumanos.add(observador);
+    return () => this.observadoresHumanos.delete(observador);
+  }
+  async aguardarIntervencoesHumanas(): Promise<void> {
+    await this.cliente?.aguardarIntervencoesHumanas?.();
   }
 
   async obterTelefoneVerificado(contatoId: string): Promise<string | null> {
@@ -209,7 +228,13 @@ export class AdapterWhatsappWeb {
       if (!this.sessaoAtual(cliente, geracao) || this.consultarStatus().estado !== 'pronto') {
         throw new FalhaWhatsappWeb('CANAL_INDISPONIVEL', 'A sessão mudou antes do envio.');
       }
-      const identificadorExterno = await this.enviarTexto(cliente, geracao, registrado, mensagem);
+      const identificadorExterno = await this.enviarTexto(cliente, geracao, registrado, {
+        texto: mensagem,
+      });
+      await cliente.notificarEnvioManual?.(
+        registrado,
+        `manual:${identificadorExterno ?? randomUUID()}`,
+      );
       return {
         resultado: 'aceito_pelo_adapter',
         aceitoEmMs: this.dependencias.agora(),
@@ -222,18 +247,29 @@ export class AdapterWhatsappWeb {
 
   async enviarMensagemAtendimento(
     mensagem: MensagemSaidaAtendimento,
+    verificarVigencia?: () => Promise<boolean>,
   ): Promise<ComprovanteEnvioManualWhatsapp> {
-    if (
-      mensagem.conteudo.tipo === 'texto' &&
-      !mensagem.contatoId.endsWith('@lid') &&
-      mensagem.validaAteEmMs === undefined &&
-      mensagem.sessaoCanalId === undefined
-    ) {
-      return this.enviarMensagemManual({
-        telefone: mensagem.contatoId,
-        mensagem: mensagem.conteudo.texto,
-      });
-    }
+    return this.enviarSaida(mensagem, verificarVigencia);
+  }
+
+  async enviarMensagemCampanha(entrada: SaidaCampanha, verificar: () => Promise<boolean>) {
+    return this.enviarSaida(
+      {
+        contatoId: entrada.contatoId,
+        sessaoCanalId: entrada.sessaoId,
+        validaAteEmMs: entrada.validaAteEmMs,
+        conteudo: entrada.arquivoId
+          ? { tipo: 'imagem', arquivoId: entrada.arquivoId, legenda: entrada.texto }
+          : { tipo: 'texto', texto: entrada.texto },
+      },
+      verificar,
+    );
+  }
+
+  private async enviarSaida(
+    mensagem: SaidaWhatsapp,
+    verificarVigencia?: () => Promise<boolean>,
+  ): Promise<ComprovanteEnvioManualWhatsapp> {
     if (!this.cliente || this.estado !== 'pronto') {
       throw new FalhaWhatsappWeb('CANAL_INDISPONIVEL', 'O WhatsApp ainda não está pronto.');
     }
@@ -256,7 +292,7 @@ export class AdapterWhatsappWeb {
         cliente,
         geracao,
         destinatario,
-        mensagem,
+        { mensagem, verificarVigencia },
       );
       return {
         resultado: 'aceito_pelo_adapter',
@@ -268,7 +304,7 @@ export class AdapterWhatsappWeb {
     }
   }
 
-  private validarPrazoMensagem(mensagem: MensagemSaidaAtendimento): void {
+  private validarPrazoMensagem(mensagem: SaidaWhatsapp): void {
     if (
       mensagem.sessaoCanalId !== undefined &&
       mensagem.sessaoCanalId !== this.obterIdentificadorSessao()
@@ -285,8 +321,12 @@ export class AdapterWhatsappWeb {
     cliente: ClienteWhatsappWeb,
     geracao: number,
     destinatario: string,
-    mensagem: MensagemSaidaAtendimento,
+    entrada: Readonly<{
+      mensagem: SaidaWhatsapp;
+      verificarVigencia?: (() => Promise<boolean>) | undefined;
+    }>,
   ): Promise<string | undefined> {
+    const { mensagem, verificarVigencia } = entrada;
     const { conteudo } = mensagem;
     if (conteudo.tipo === 'texto') {
       const texto = conteudo.texto.trim();
@@ -296,15 +336,20 @@ export class AdapterWhatsappWeb {
           'A mensagem deve ter entre 1 e 4096 caracteres.',
         );
       }
+      await this.validarVigencia(verificarVigencia);
       this.validarSessaoParaEnvio(cliente, geracao);
       this.validarPrazoMensagem(mensagem);
-      return this.enviarTexto(cliente, geracao, destinatario, texto);
+      return this.enviarTexto(cliente, geracao, destinatario, {
+        texto,
+        verificar: () => this.verificarEnvioAtual(cliente, geracao, entrada),
+      });
     }
     const midia = await carregarMidiaCardapio(this.diretorioMidias, conteudo.arquivoId).catch(
       () => {
         throw new FalhaWhatsappWeb('MIDIA_INVALIDA', 'A imagem do cardápio não está disponível.');
       },
     );
+    await this.validarVigencia(verificarVigencia);
     this.validarSessaoParaEnvio(cliente, geracao);
     this.validarPrazoMensagem(mensagem);
     return enviarMidiaWhatsapp({
@@ -313,6 +358,7 @@ export class AdapterWhatsappWeb {
       legenda: conteudo.legenda ?? '',
       limiteMs: this.tempoLimiteEnvioMs,
       midia,
+      verificarVigencia: () => this.verificarEnvioAtual(cliente, geracao, entrada),
     }).catch(() => {
       this.falharSessao(
         cliente,
@@ -330,6 +376,10 @@ export class AdapterWhatsappWeb {
     if (!this.sessaoAtual(cliente, geracao) || this.consultarStatus().estado !== 'pronto') {
       throw new FalhaWhatsappWeb('CANAL_INDISPONIVEL', 'A sessão mudou antes do envio.');
     }
+  }
+  private async validarVigencia(verificar?: () => Promise<boolean>): Promise<void> {
+    if (verificar && !(await verificar()))
+      throw new FalhaWhatsappWeb('MENSAGEM_INVALIDA', 'O atendimento mudou antes do envio.');
   }
 
   async encerrar(): Promise<void> {
@@ -416,8 +466,26 @@ export class AdapterWhatsappWeb {
     cliente.aoReceberMensagem((mensagem) => {
       this.registrarMensagemRecebida(cliente, geracao, mensagem);
     });
+    cliente.aoEnviarMensagemHumana?.(async (mensagem) => {
+      if (!this.sessaoAtual(cliente, geracao)) return;
+      const normalizada = normalizarMensagemHumana(mensagem);
+      if (!normalizada) throw new Error('Intervenção humana inválida.');
+      for (const observador of this.observadoresHumanos) await observador(normalizada);
+    });
   }
 
+  private async verificarEnvioAtual(
+    cliente: ClienteWhatsappWeb,
+    geracao: number,
+    entrada: Readonly<{
+      mensagem: SaidaWhatsapp;
+      verificarVigencia?: (() => Promise<boolean>) | undefined;
+    }>,
+  ): Promise<void> {
+    await this.validarVigencia(entrada.verificarVigencia);
+    this.validarSessaoParaEnvio(cliente, geracao);
+    this.validarPrazoMensagem(entrada.mensagem);
+  }
   private async processarQr(
     cliente: ClienteWhatsappWeb,
     geracao: number,
@@ -479,11 +547,17 @@ export class AdapterWhatsappWeb {
     cliente: ClienteWhatsappWeb,
     geracao: number,
     destinatario: string,
-    mensagem: string,
+    entrada: Readonly<{ texto: string; verificar?: () => Promise<void> }>,
   ): Promise<string | undefined> {
     try {
       return await limitarTempo(
-        cliente.enviarTexto(destinatario, mensagem, OPÇÕES_ENVIO_SEGURO),
+        cliente.enviarTexto(destinatario, entrada.texto, {
+          ...OPÇÕES_ENVIO_SEGURO,
+          verificarVigencia: async () => {
+            await entrada.verificar?.();
+            this.validarSessaoParaEnvio(cliente, geracao);
+          },
+        }),
         this.tempoLimiteEnvioMs,
       );
     } catch {

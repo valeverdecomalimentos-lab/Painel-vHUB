@@ -3,6 +3,7 @@ import type { ControleConversasAtendimento } from '@contracts/controle-conversas
 import {
   ATENDIMENTO_CONVERSAS_SUSPENSAS,
   ATENDIMENTO_RETOMAR_BOT,
+  ATENDIMENTO_ASSUMIR,
 } from '@contracts/controle-conversas-atendimento';
 import { registrarControleConversas } from './registrar-controle-conversas';
 
@@ -20,6 +21,7 @@ vi.mock('pino', () => ({ default: () => ({ warn: cenario.avisar }) }));
 const controle = {
   listarConversasSuspensas: vi.fn().mockResolvedValue([]),
   retomarConversa: vi.fn().mockResolvedValue({ retomadaEmMs: 3000 }),
+  assumirConversa: vi.fn().mockResolvedValue({ assumidaEmMs: 3000 }),
 } satisfies ControleConversasAtendimento;
 const contexto = { lojaAtiva: vi.fn().mockResolvedValue('loja-local'), validarAtivo: vi.fn() };
 const entrada = { contatoId: '5511999999999', ultimaInteracaoEmMs: 1000, confirmado: true };
@@ -27,6 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   controle.listarConversasSuspensas.mockResolvedValue([]);
   controle.retomarConversa.mockResolvedValue({ retomadaEmMs: 3000 });
+  controle.assumirConversa.mockResolvedValue({ assumidaEmMs: 3000 });
   contexto.lojaAtiva.mockResolvedValue('loja-local');
   contexto.validarAtivo.mockReset();
   cenario.handlers.clear();
@@ -80,4 +83,15 @@ it('sanitiza erro e log sem expor telefone ou detalhes internos', async () => {
   });
   expect(JSON.stringify([resultado, cenario.avisar.mock.calls])).not.toContain('SEGREDO-SINTETICO');
   expect(JSON.stringify(cenario.avisar.mock.calls)).not.toContain(entrada.contatoId);
+});
+it('assumir usa loja do main e valida confirmação individual antes da escrita', async () => {
+  expect(
+    await cenario.handlers.get(ATENDIMENTO_ASSUMIR)?.(null, { ...entrada, confirmado: false }),
+  ).toMatchObject({ ok: false });
+  expect(controle.assumirConversa).not.toHaveBeenCalled();
+  expect(await cenario.handlers.get(ATENDIMENTO_ASSUMIR)?.(null, entrada)).toEqual({
+    ok: true,
+    valor: { assumidaEmMs: 3000 },
+  });
+  expect(controle.assumirConversa).toHaveBeenCalledExactlyOnceWith('loja-local', entrada);
 });

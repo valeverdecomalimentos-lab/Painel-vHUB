@@ -45,7 +45,7 @@ function Cabecalho({
         ? 'Nenhum snapshot Consumer foi importado nesta loja.'
         : `${String(lista.registros.length)} produtos · importado em ${formatarData(lista.snapshot.importadoEm)} · checksum ${lista.snapshot.checksumAbreviado}…`;
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div className="cabecalho-operacional">
       <h2 className="text-xl font-semibold">Produtos e estoque</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Catálogo reutilizável pelo atendimento, cardápio, campanhas e sugestões de venda.
@@ -76,8 +76,8 @@ function TabelaProdutos({
     );
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-border text-muted-foreground">
+      <table className="tabela-operacional w-full text-left text-sm">
+        <thead className="border-b border-border">
           <tr>
             <th className="p-3">Produto</th>
             <th className="p-3">Categoria</th>
@@ -91,7 +91,7 @@ function TabelaProdutos({
             <tr className="border-b border-border last:border-0" key={produto.id}>
               <td className="p-3 font-medium">
                 {produto.nome}
-                <span className="ml-2 text-xs text-muted-foreground">#{produto.id}</span>
+                <span className="ml-2 text-xs">#{produto.id}</span>
               </td>
               <td className="p-3">{produto.categoria ?? 'Sem categoria'}</td>
               <td className="p-3">{formatarMoeda(produto.precoVenda)}</td>

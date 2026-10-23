@@ -1,0 +1,338 @@
+[12:12, 13/10/2026] Marcia: Cardápio dessa terça-feira (13/10)?
+[12:12, 13/10/2026] Alimente-se Bem !: Olá boa tarde !
+
+Escolha uma das opções abaixo.
+
+1 - Cardápio do dia
+2 - Delivery e produtos
+3 - Tirar dúvidas ou falar com atendente
+4 - .
+
+Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+[12:13, 13/10/2026] Marcia: 1 e 2.
+[12:13, 13/10/2026] Alimente-se Bem !: Estou aqui para ajudar. Você pode escrever o que deseja ou navegar pelas opções.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[12:13, 13/10/2026] Marcia: 1
+[12:13, 13/10/2026] Alimente-se Bem !: Cardápio publicado para hoje. A loja confirmará as opções e disponibilidade.
+
+Para pedir, envie o número ou escreva o nome do prato.
+
+ATENDENTE chama a loja.
+MENU encerra o rascunho e volta às opções.
+[12:18, 13/10/2026] Marcia: Meu celular é: 21 993274243.  A opção é  quentinha isca de linguado e acompanhamento. Delivery.  Endereço é: rua Frederico Silva Souto  Barra de São João. Rua atrás do ginásio poliesportivo, casa perto do Ki Delicia ( muro branco e amarelo).
+[12:18, 13/10/2026] Alimente-se Bem !: Não consegui aplicar todas as escolhas e observações com segurança. Não vou escolher parcialmente; seu rascunho anterior está preservado. Aguarde um atendente para conferir a mensagem completa, todos os itens e observações.
+[12:23, 13/10/2026] Alimente-se Bem !: A loja precisa conferir esta solicitação. Não vou confirmar valores, disponibilidade, preparo ou adequação alimentar sem um atendente.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[12:37, 13/10/2026] Alimente-se Bem !: Qual a forma de pagamento ?
+[12:40, 13/10/2026] Marcia: Débito (cartão). Você vem agora?  Posso ligar quando eu chegar daqui a 20 minutos.
+[12:40, 13/10/2026] Alimente-se Bem !: A loja precisa conferir esta solicitação. Não vou confirmar valores, disponibilidade, preparo ou adequação alimentar sem um atendente.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[12:41, 13/10/2026] Alimente-se Bem !: A senhora nao esta em casa ?
+[12:41, 13/10/2026] Alimente-se Bem !: Posso esperar a senhora avisar
+[12:42, 13/10/2026] Marcia: Estou em casa. Mas se for demorar terei que sair. Posso esperar 10 minutos.
+[12:42, 13/10/2026] Alimente-se Bem !: A loja precisa conferir esta solicitação. Não vou confirmar valores, disponibilidade, preparo ou adequação alimentar sem um atendente.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[12:45, 13/10/2026] Alimente-se Bem !: Está indo agora então
+[12:46, 13/10/2026] Marcia: Muito obrigada. Estou aguardando.
+[12:46, 13/10/2026] Alimente-se Bem !: A loja precisa conferir esta solicitação. Não vou confirmar valores, disponibilidade, preparo ou adequação alimentar sem um atendente.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[12:54, 13/10/2026] Marcia: Cadê você?  Tenho que sair agora.
+[12:54, 13/10/2026] Alimente-se Bem !: A loja precisa conferir esta solicitação. Não vou confirmar valores, disponibilidade, preparo ou adequação alimentar sem um atendente.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[12:55, 13/10/2026] Alimente-se Bem !: Hue ele ja foi
+[12:57, 13/10/2026] Alimente-se Bem !: Ele esta ae na rua
+
+
+
+
+[11:03, 13/10/2026] Alimente-se Bem !: Olá boa tarde !
+
+Escolha uma das opções abaixo.
+
+1 - Cardápio do dia
+2 - Delivery e produtos
+3 - Tirar dúvidas ou falar com atendente
+4 - .
+
+Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+[11:03, 13/10/2026] Norma De Oliveira Alves 🥰: B dia, 1
+[11:03, 13/10/2026] Alimente-se Bem !: Estou aqui para ajudar. Você pode escrever o que deseja ou navegar pelas opções.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[11:05, 13/10/2026] Norma De Oliveira Alves 🥰: 1
+[11:05, 13/10/2026] Alimente-se Bem !: Cardápio publicado para hoje. A loja confirmará as opções e disponibilidade.
+
+Para pedir, envie o número ou escreva o nome do prato.
+
+ATENDENTE chama a loja.
+MENU encerra o rascunho e volta às opções.
+[11:06, 13/10/2026] Norma De Oliveira Alves 🥰: Osca de linguado..
+[11:06, 13/10/2026] Alimente-se Bem !: Prato: Isca de Peixe - Linguado
+
+Informe quantidade e formato.
+Exemplo: 1 QT (uma quentinha).
+
+Também aceita EX e RF.
+[11:07, 13/10/2026] Norma De Oliveira Alves 🥰: Isca, digo
+[11:07, 13/10/2026] Alimente-se Bem !: Prato: Isca de Peixe - Linguado
+
+Informe quantidade e formato.
+Exemplo: 1 QT (uma quentinha).
+
+Também aceita EX e RF.
+[11:07, 13/10/2026] Norma De Oliveira Alves 🥰: Quentinha
+[11:07, 13/10/2026] Alimente-se Bem !: Prato: Isca de Peixe - Linguado
+
+Informe quantidade e formato.
+Exemplo: 1 QT (uma quentinha).
+
+Também aceita EX e RF.
+[11:09, 13/10/2026] Norma De Oliveira Alves 🥰: Salada de legumes.
+[11:09, 13/10/2026] Alimente-se Bem !: Prato: Isca de Peixe - Linguado
+
+Informe quantidade e formato.
+Exemplo: 1 QT (uma quentinha).
+
+Também aceita EX e RF.
+[11:10, 13/10/2026] Alimente-se Bem !: A tia faltou falar a quantidade de quantinah por exemplo " 1 QT"
+[11:11, 13/10/2026] Norma De Oliveira Alves 🥰: Uma pessoa..
+[11:11, 13/10/2026] Alimente-se Bem !: Prato: Isca de Peixe - Linguado
+
+Informe quantidade e formato.
+Exemplo: 1 QT (uma quentinha).
+
+Também aceita EX e RF.
+[11:13, 13/10/2026] Alimente-se Bem !: sim e 1 quentinha entao ne
+[11:24, 13/10/2026] Norma De Oliveira Alves 🥰: Sim.
+[11:24, 13/10/2026] Alimente-se Bem !: Prato: Isca de Peixe - Linguado
+
+Informe quantidade e formato.
+Exemplo: 1 QT (uma quentinha).
+
+Também aceita EX e RF.
+[12:16, 13/10/2026] Alimente-se Bem !: Qual a forma de pagamento ?
+
+
+
+
+
+
+[11:18, 13/10/2026] +55 22 99834-0739: Oi
+[11:18, 13/10/2026] Alimente-se Bem !: Olá boa tarde !
+
+Escolha uma das opções abaixo.
+
+1 - Cardápio do dia
+2 - Delivery e produtos
+3 - Tirar dúvidas ou falar com atendente
+4 - .
+
+Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+[11:19, 13/10/2026] +55 22 99834-0739: 1
+[11:19, 13/10/2026] Alimente-se Bem !: Cardápio publicado para hoje. A loja confirmará as opções e disponibilidade.
+
+Para pedir, envie o número ou escreva o nome do prato.
+
+ATENDENTE chama a loja.
+MENU encerra o rascunho e volta às opções.
+[11:19, 13/10/2026] +55 22 99834-0739: Bisneta suina
+[11:19, 13/10/2026] Alimente-se Bem !: Prato: Bisteca Suina
+
+Informe quantidade e formato.
+Exemplo: 1 QT (uma quentinha).
+
+Também aceita EX e RF.
+[11:19, 13/10/2026] +55 22 99834-0739: 1 quentinha
+[11:20, 13/10/2026] Alimente-se Bem !: Escolha a guarnição
+
+1 - Batata frita
+2 - Aipim Frito
+3 - Purê de Batata
+
+Envie o número ou o nome.
+A salada será escolhida em seguida.
+[11:20, 13/10/2026] +55 22 99834-0739: 1
+[11:20, 13/10/2026] Alimente-se Bem !: Escolha a salada
+
+1 - Salada Verde
+2 - Salada Mista
+3 - Vinagrete
+
+Envie o número ou o nome.
+[11:20, 13/10/2026] +55 22 99834-0739: 2
+[11:20, 13/10/2026] Alimente-se Bem !: Alguma observação para este prato?
+
+Pode escrever "sem feijão" ou "feijão separado".
+
+1 - Continuar · FINALIZAR
+2 - Adicionar prato · MAIS
+
+SEM OBSERVAÇÕES também continua.
+[11:26, 13/10/2026] Alimente-se Bem !: Você ainda está aguardando a loja. Posso ajudar a conferir o cardápio e suas escolhas enquanto um atendente continua o atendimento.
+
+O rascunho com Bisteca Suina está preservado.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+
+
+
+
+
+
+
+
+
+[09:11, 13/10/2026] Alimente-se Bem !: Olá boa tarde !
+
+Escolha uma das opções abaixo.
+
+1 - Cardápio do dia
+2 - Delivery e produtos
+3 - Tirar dúvidas ou falar com atendente
+4 - Outros: finanças, PIX e mais opções
+
+Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+[09:11, 13/10/2026] Alimente-se Bem !: Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+[09:11, 13/10/2026] Alimente-se Bem !: Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+[09:11, 13/10/2026] Alimente-se Bem !: Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+[10:02, 13/10/2026] Sandra Maria: 2
+[10:02, 13/10/2026] Alimente-se Bem !: Vale Verde - Alimente-se bem !
+
+Seu pedido é de qual setor?
+
+1 - Restaurante
+2 - Hortifruti e produtos
+
+Envie o número ou escreva RESTAURANTE ou HORTIFRUTI.
+
+ATENDENTE chama a loja.
+[10:02, 13/10/2026] Sandra Maria: 2
+[10:02, 13/10/2026] Alimente-se Bem !: Produtos do hortifruti
+
+Envie produto e quantidade/unidade, um por linha:
+Banana: 2 kg
+Abacaxi: 1 un
+
+Pode perguntar "tem banana?". A loja conferirá estoque e preço.
+
+LISTA: com a lista completa corrige os produtos. ATENDENTE chama a loja.
+[10:04, 13/10/2026] Sandra Maria: 6 bananas  repolho pequeno 6 laranjas  salsa
+[10:04, 13/10/2026] Alimente-se Bem !: Anotei sua lista. Informe quantidade/unidade em todos os produtos, até 30 linhas.
+
+Para corrigir, envie LISTA: com a lista completa; não vou presumir quantidades.
+
+Produtos do hortifruti
+
+Envie produto e quantidade/unidade, um por linha:
+Banana: 2 kg
+Abacaxi: 1 un
+
+Pode perguntar "tem banana?". A loja conferirá estoque e preço.
+
+LISTA: com a lista completa corrige os produtos. ATENDENTE chama a loja.
+[10:10, 13/10/2026] Sandra Maria: O repolho é  1
+[10:10, 13/10/2026] Alimente-se Bem !: Estou aqui para ajudar. Você pode escrever o que deseja ou navegar pelas opções.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[10:10, 13/10/2026] Alimente-se Bem !: Oo tia
+[10:10, 13/10/2026] Alimente-se Bem !: Eu ja tinha feito a sua compra
+[10:11, 13/10/2026] Sandra Maria: Desculpa
+[10:11, 13/10/2026] Alimente-se Bem !: Estou aqui para ajudar. Você pode escrever o que deseja ou navegar pelas opções.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[10:17, 13/10/2026] Alimente-se Bem !: Sem problemas tia
+[10:17, 13/10/2026] Alimente-se Bem !: Ae com tempo a senhora aprende ir pedindo pelo bot mas pode até ligar caso nao consiga ta bom
+
+
+
+[10:37, 13/10/2026] Eloisa Chicoria: Bom dia!
+[10:37, 13/10/2026] Alimente-se Bem !: Olá boa tarde !
+
+Escolha uma das opções abaixo.
+
+1 - Cardápio do dia
+2 - Delivery e produtos
+3 - Tirar dúvidas ou falar com atendente
+4 - .
+
+Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+[10:39, 13/10/2026] Eloisa Chicoria: Eu gostaria ,se possível for: 
+6bananas prata 
+.6 bananas da terra 
+.chicória
+1abacate
+[10:39, 13/10/2026] Alimente-se Bem !: Estou aqui para ajudar. Você pode escrever o que deseja ou navegar pelas opções.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[10:40, 13/10/2026] Eloisa Chicoria: Eu já escrevi o q eu quero.
+[10:40, 13/10/2026] Alimente-se Bem !: Estou aqui para ajudar. Você pode escrever o que deseja ou navegar pelas opções.
+
+MENU reinicia as opções; depois escolha 1 para ver o cardápio. ATENDENTE pede ajuda da loja.
+[10:42, 13/10/2026] Eloisa Chicoria: Olá boa tarde !
+
+Escolha uma das opções abaixo.
+
+1 - Cardápio do dia
+2 - Delivery e produtos
+3 - Tirar dúvidas ou falar com atendente
+4 - .
+
+Dica: use o teclado numérico e envie o número da opção, ou escreva o que deseja.
+
+MENU volta ao início. ATENDENTE chama a loja.
+2
+[10:42, 13/10/2026] Alimente-se Bem !: Vale Verde - Alimente-se bem !
+
+Seu pedido é de qual setor?
+
+1 - Restaurante
+2 - Hortifruti e produtos
+
+Envie o número ou escreva RESTAURANTE ou HORTIFRUTI.
+
+ATENDENTE chama a loja.
+[10:42, 13/10/2026] Eloisa Chicoria: 2
+[10:42, 13/10/2026] Alimente-se Bem !: Produtos do hortifruti
+
+Envie produto e quantidade/unidade, um por linha:
+Banana: 2 kg
+Abacaxi: 1 un
+
+Pode perguntar "tem banana?". A loja conferirá estoque e preço.
+
+LISTA: com a lista completa corrige os produtos. ATENDENTE chama a loja.
+[10:49, 13/10/2026] Alimente-se Bem !: Anotei sua lista. Informe quantidade/unidade em todos os produtos, até 30 linhas.
+
+Para corrigir, envie LISTA: com a lista completa; não vou presumir quantidades.
+
+Produtos do hortifruti
+
+Envie produto e quantidade/unidade, um por linha:
+Banana: 2 kg
+Abacaxi: 1 un
+
+Pode perguntar "tem banana?". A loja conferirá estoque e preço.
+
+LISTA: com a lista completa corrige os produtos. ATENDENTE chama a loja.

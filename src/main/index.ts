@@ -18,6 +18,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
+    app.setAppUserModelId('com.valeverde.painelvhub');
     ipcMain.handle(APPLICATION_INFO_CHANNEL, (): ApplicationInfo => ({
       version: app.getVersion(),
     }));
@@ -38,6 +39,9 @@ function createMainWindow(): BrowserWindow {
     height: 800,
     minWidth: 1024,
     minHeight: 640,
+    icon: isDev
+      ? join(app.getAppPath(), 'build', 'icon.png')
+      : join(import.meta.dirname, '../renderer/icon.png'),
     show: false,
     autoHideMenuBar: true,
     webPreferences: {

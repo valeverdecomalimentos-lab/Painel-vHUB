@@ -30,6 +30,26 @@ describe('publicação diária do cardápio', () => {
     expect(cardapioEstaVigente(publicacao, Date.parse('2026-10-11T03:00:00.000Z'))).toBe(false);
     expect(prazoPublicacaoCardapio(publicacao)).toBe(Date.parse('2026-10-11T02:59:59.999Z'));
   });
+  it('aceita a continuação configurada e recusa texto maior que o limite', () => {
+    expect(
+      validarPublicacaoCardapio({
+        data: '2026-10-10',
+        opcoesPedidos: '',
+        mensagemAposConfirmacao: ' Temos suco natural. ',
+      }),
+    ).toEqual({
+      data: '2026-10-10',
+      opcoesPedidos: '',
+      mensagemAposConfirmacao: 'Temos suco natural.',
+    });
+    expect(() =>
+      validarPublicacaoCardapio({
+        data: '2026-10-10',
+        opcoesPedidos: '',
+        mensagemAposConfirmacao: 'a'.repeat(801),
+      }),
+    ).toThrow();
+  });
   it('publicação antiga, futura, ausente ou sem data não é servida', () => {
     const agora = Date.parse('2026-10-10T12:00:00Z');
     expect(cardapioEstaVigente(null, agora)).toBe(false);

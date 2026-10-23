@@ -68,6 +68,31 @@ ferramentas locais. Restauração, leitura de tabelas e importação Consumer pe
 
 ## Validação do artefato pela engenharia
 
+Complemento operacional de 2026-10-16, [ADR-0030](../decisions/0030-consulta-financeira-e-origem-backup-manual.md):
+consulta financeira própria autorizada na loja ativa. Novo backup foi preparado e importado pela
+restauração isolada, com os 12 grupos reconciliados em contagem e origem nativa de 16/10/2026 às
+00:55:27 (São Paulo). O perfil correto do Windows permitiu abrir o cofre sem trocar credenciais.
+Nenhuma mensagem real foi enviada. Contagens e origem não equivalem à reconciliação dos valores.
+
+Para ensaiar no celular cadastrado de forma única, solicitar SALDO e ÚLTIMAS 10 COMPRAS. O resumo
+mostra posições, tickets e datas, sem valores/itens. Responder 1–10 abre a compra escolhida; outra
+posição continua disponível após o detalhe. MENU abandona a seleção. `DETALHES ticket` também
+permanece disponível. Conferir saldo e histórico com o Consumer. Número sem
+vínculo ou compartilhado deve encaminhar à equipe sem valores. Preservar pausas humanas anteriores.
+O aplicativo usa a projeção importada; backups diários precisam ser preparados/importados para
+atualizá-la. O monitor do Drive só verifica metadados.
+
+No ensaio posterior de 2026-10-16, a consulta do aparelho foi bloqueada porque o telefone verificado
+correspondia a dois cadastros ativos, apesar da origem vigente. A mensagem foi corrigida para pedir
+conferência do cadastro em vez de atribuir a falha à atualização. Nenhum valor divulgado, cadastro
+mesclado ou telefone alterado automaticamente. A definição humana posterior está no
+[ADR-0031](../decisions/0031-cadastro-ativo-mais-recente-no-financeiro.md): ignorar excluídos e usar
+DATAINSERT mais recente comprovado e único. Sem data válida ou em empate, manter bloqueio.
+Complemento local preservou snapshot/origem/importação e liberou saldo/histórico em consulta
+interna, sem enviar mensagens. Reabrir a compilação atual, enviar MENU → 4 → 2, escolher uma
+posição existente e conferir detalhe; depois MENU → 4 → 1 para saldo. Conferir cadastro e valores
+no Consumer. Não registrar dados reais aqui; pausas humanas existentes permanecem.
+
 Gere o instalador local sem publicar uma release:
 
 ```powershell

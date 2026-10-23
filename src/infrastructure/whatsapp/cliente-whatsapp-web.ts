@@ -5,6 +5,8 @@ import * as puppeteer from 'puppeteer';
 import QRCode from 'qrcode';
 import whatsappWeb from 'whatsapp-web.js';
 import type { ClienteWhatsappWeb } from './cliente-whatsapp-controlado';
+import { OrigemSaidasWhatsapp } from './origem-saidas-whatsapp';
+import { criarObservacaoHumana } from './mensagens-humanas-whatsapp';
 
 const { Client, LocalAuth, MessageMedia } = whatsappWeb;
 const LIMITE_ENCERRAMENTO_MS = 10_000;
@@ -75,7 +77,9 @@ function criarClienteControlado(
 ): ClienteWhatsappWeb {
   let removerMonitorRejeicao: (() => void) | null = null;
   let observadorFalhaInterna: (() => void) | null = null;
+  const origem = new OrigemSaidasWhatsapp();
   return {
+    ...criarObservacaoHumana(cliente, origem, () => observadorFalhaInterna?.()),
     aoQr: (observador) => {
       cliente.on('qr', observador);
     },
@@ -110,13 +114,9 @@ function criarClienteControlado(
     },
     resolverTelefoneContato: (identificador) =>
       resolverTelefoneContatoNativo(cliente, identificador),
-    enviarTexto: async (identificador, mensagem, opcoes) => {
-      const enviada = await cliente.sendMessage(identificador, mensagem, opcoes);
-      return enviada.id.id || undefined;
-    },
-    enviarMidia: (identificador, midia, legenda, opcoes) =>
-      enviarMidiaCliente({ cliente, identificador, legenda, midia, opcoes }),
+    ...criarEnviosProgramaticos(cliente, origem),
     removerOuvintes: () => {
+      origem.encerrar();
       cliente.removeAllListeners();
     },
     encerrar: async () => {
@@ -127,6 +127,31 @@ function criarClienteControlado(
         removerMonitorRejeicao = null;
       }
     },
+  };
+}
+
+function criarEnviosProgramaticos(
+  cliente: ClienteNativoWhatsapp,
+  origem: OrigemSaidasWhatsapp,
+): Pick<ClienteWhatsappWeb, 'enviarTexto' | 'enviarMidia'> {
+  return {
+    enviarTexto: (identificador, mensagem, opcoes) =>
+      origem.enviar(async () => {
+        const enviada = await cliente.sendMessage(identificador, mensagem, {
+          linkPreview: opcoes.linkPreview,
+          sendSeen: opcoes.sendSeen,
+        });
+        return enviada.id.id || undefined;
+      }, opcoes.verificarVigencia),
+    enviarMidia: (identificador, midia, legenda, opcoes) =>
+      enviarMidiaCliente({
+        cliente,
+        origem,
+        identificador,
+        legenda,
+        midia,
+        opcoes,
+      }),
   };
 }
 
@@ -143,29 +168,31 @@ async function resolverTelefoneContatoNativo(
 
 async function enviarMidiaCliente(entrada: {
   cliente: ClienteNativoWhatsapp;
+  origem: OrigemSaidasWhatsapp;
   identificador: string;
   legenda: string;
   midia: Parameters<ClienteWhatsappWeb['enviarMidia']>[1];
   opcoes: Parameters<ClienteWhatsappWeb['enviarMidia']>[3];
 }): Promise<string | undefined> {
-  const { cliente, identificador, legenda, midia, opcoes } = entrada;
+  const { cliente, origem, identificador, legenda, midia, opcoes } = entrada;
   const conteudo = new MessageMedia(midia.mime, midia.dadosBase64, midia.nomeArquivo);
   if (!cliente.pupPage) throw new Error('O navegador do WhatsApp está indisponível.');
   await cliente.pupPage.evaluate(aplicarCompatibilidadeMidia);
+  const enviar = (documento = false) =>
+    origem.enviar(async () => {
+      const enviada = await cliente.sendMessage(identificador, conteudo, {
+        linkPreview: opcoes.linkPreview,
+        sendSeen: opcoes.sendSeen,
+        caption: legenda,
+        ...(documento ? { sendMediaAsDocument: true } : {}),
+      });
+      return enviada.id.id || undefined;
+    }, opcoes.verificarVigencia);
   try {
-    const enviada = await cliente.sendMessage(identificador, conteudo, {
-      ...opcoes,
-      caption: legenda,
-    });
-    return enviada.id.id || undefined;
+    return await enviar();
   } catch (erro) {
     if (!/Data passed to getter must include an id property/i.test(String(erro))) throw erro;
-    const enviada = await cliente.sendMessage(identificador, conteudo, {
-      ...opcoes,
-      caption: legenda,
-      sendMediaAsDocument: true,
-    });
-    return enviada.id.id || undefined;
+    return enviar(true);
   }
 }
 

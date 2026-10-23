@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarClienteReal, monitorarRejeicaoInternaWhatsapp } from './cliente-whatsapp-web';
+import type { MensagemHumanaClienteWhatsapp } from './cliente-whatsapp-controlado';
 
 const cenario = vi.hoisted(() => ({
   criar: vi.fn<(opcoes: { puppeteer: { signal: AbortSignal } }) => void>(),
@@ -323,5 +324,159 @@ describe('ciclo de vida do cliente WhatsApp real', () => {
     expect(sinal?.aborted).toBe(true);
     expect(cenario.encerrar).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('intervenção humana na sessão nativa', () => {
+  function mensagem(id: string, to = '5511999999999@c.us') {
+    return {
+      fromMe: true,
+      from: '5511888888888@c.us',
+      to,
+      timestamp: 1,
+      id: { id, _serialized: `true_${to}_${id}` },
+      body: 'Texto pessoal que não deve ser publicado',
+    };
+  }
+  function prepararHumano() {
+    const cliente = criarClienteReal(CONFIGURACAO);
+    const receber = vi.fn<(mensagem: MensagemHumanaClienteWhatsapp) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    const falhar = vi.fn();
+    cliente.aoFalhaInterna(falhar);
+    cliente.aoEnviarMensagemHumana?.(receber);
+    cenario.resolverContato.mockResolvedValue([{ pn: '5511999999999@c.us', lid: '12345678@lid' }]);
+    return { cliente, receber, falhar };
+  }
+  it.each(['5511999999999@c.us', '12345678@lid'])(
+    'usa destinatário %s, verifica PN/LID atuais e publica só metadado',
+    async (destino) => {
+      const { cliente, receber } = prepararHumano();
+      cenario.eventos.get('message_create')?.(mensagem('humano', destino));
+      await cliente.aguardarIntervencoesHumanas?.();
+      expect(receber).toHaveBeenCalledTimes(2);
+      expect(receber.mock.calls.map((c) => c[0])).toEqual([
+        expect.objectContaining({ destinatario: '5511999999999@c.us' }),
+        expect.objectContaining({ destinatario: '12345678@lid' }),
+      ]);
+      expect(JSON.stringify(receber.mock.calls)).not.toContain('Texto pessoal');
+      expect(cenario.resolverContato).toHaveBeenCalledWith([destino]);
+    },
+  );
+  it('SDK echo antes/depois do retorno não é publicado como humano', async () => {
+    const { cliente, receber } = prepararHumano();
+    cenario.enviar.mockImplementationOnce(() => {
+      cenario.eventos.get('message_create')?.(mensagem('bot'));
+      return Promise.resolve({ id: { id: 'bot' } });
+    });
+    expect(
+      await cliente.enviarTexto('5511999999999@c.us', 'Menu', {
+        linkPreview: false,
+        sendSeen: false,
+      }),
+    ).toBe('bot');
+    cenario.eventos.get('message_create')?.(mensagem('bot'));
+    await cliente.aguardarIntervencoesHumanas?.();
+    expect(receber).not.toHaveBeenCalled();
+  });
+  it.each(['123@g.us', 'status@broadcast', '5511999999999@newsletter'])(
+    'não pausa destino coletivo %s',
+    async (to) => {
+      const { cliente, receber } = prepararHumano();
+      cenario.eventos.get('message_create')?.(mensagem('grupo', to));
+      await cliente.aguardarIntervencoesHumanas?.();
+      expect(receber).not.toHaveBeenCalled();
+      expect(cenario.resolverContato).not.toHaveBeenCalled();
+    },
+  );
+  it('recebida não é intervenção humana da loja', async () => {
+    const { cliente, receber } = prepararHumano();
+    cenario.eventos.get('message_create')?.({ ...mensagem('cliente'), fromMe: false });
+    await cliente.aguardarIntervencoesHumanas?.();
+    expect(receber).not.toHaveBeenCalled();
+  });
+  it.each([
+    { pares: [] },
+    { pares: [{ pn: '5511777777777@c.us', lid: '22222222@lid' }] },
+    {
+      pares: [
+        { pn: '5511999999999@c.us', lid: '12345678@lid' },
+        { pn: '5511999999999@c.us', lid: '87654321@lid' },
+      ],
+    },
+  ])('associação ausente/divergente/ambígua não autoriza enviar depois', async ({ pares }) => {
+    const { cliente, receber, falhar } = prepararHumano();
+    cenario.resolverContato.mockResolvedValue(pares);
+    cenario.eventos.get('message_create')?.(mensagem('humano'));
+    await expect(cliente.aguardarIntervencoesHumanas?.()).rejects.toThrow();
+    await expect(
+      cliente.enviarTexto('5511999999999@c.us', 'Menu', { linkPreview: false, sendSeen: false }),
+    ).rejects.toThrow();
+    expect(cenario.enviar).not.toHaveBeenCalled();
+    expect(receber).not.toHaveBeenCalled();
+    expect(falhar).toHaveBeenCalledOnce();
+  });
+  it('intervenção durante preparo da imagem é registrada antes do gate e bloqueia SDK', async () => {
+    const { cliente, receber } = prepararHumano();
+    cenario.avaliarPagina.mockImplementationOnce(() => {
+      cenario.eventos.get('message_create')?.(mensagem('humano'));
+      return Promise.resolve();
+    });
+    const verificar = vi.fn(() => {
+      expect(receber).toHaveBeenCalledTimes(2);
+      return Promise.reject(new Error('pausa ativa'));
+    });
+    await expect(
+      cliente.enviarMidia(
+        '5511999999999@c.us',
+        {
+          mime: 'image/png',
+          dadosBase64: 'YQ==',
+          nomeArquivo: 'sintetico.png',
+        },
+        'Cardápio',
+        { linkPreview: false, sendSeen: false, verificarVigencia: verificar },
+      ),
+    ).rejects.toThrow('pausa ativa');
+    expect(cenario.enviar).not.toHaveBeenCalled();
+  });
+  it('fallback da mídia reconfere intervenção antes de enviar como documento', async () => {
+    const { cliente, receber } = prepararHumano();
+    cenario.enviar.mockImplementationOnce(() => {
+      cenario.eventos.get('message_create')?.(mensagem('humano'));
+      return Promise.reject(new Error('Data passed to getter must include an id property'));
+    });
+    const verificar = vi.fn(() =>
+      receber.mock.calls.length ? Promise.reject(new Error('pausa ativa')) : Promise.resolve(),
+    );
+    await expect(
+      cliente.enviarMidia(
+        '5511999999999@c.us',
+        {
+          mime: 'image/png',
+          dadosBase64: 'YQ==',
+          nomeArquivo: 'sintetico.png',
+        },
+        'Cardápio',
+        { linkPreview: false, sendSeen: false, verificarVigencia: verificar },
+      ),
+    ).rejects.toThrow('pausa ativa');
+    expect(cenario.enviar).toHaveBeenCalledOnce();
+    expect(receber).toHaveBeenCalledTimes(2);
+  });
+  it('reconfere vigência depois de registrar intervenção, sem vazar callback às opções SDK', async () => {
+    const { cliente } = prepararHumano();
+    cenario.eventos.get('message_create')?.(mensagem('humano'));
+    const verificar = vi.fn(() => Promise.reject(new Error('pausa ativa')));
+    await expect(
+      cliente.enviarTexto('5511999999999@c.us', 'Menu', {
+        linkPreview: false,
+        sendSeen: false,
+        verificarVigencia: verificar,
+      }),
+    ).rejects.toThrow('pausa ativa');
+    expect(verificar).toHaveBeenCalledOnce();
+    expect(cenario.enviar).not.toHaveBeenCalled();
   });
 });

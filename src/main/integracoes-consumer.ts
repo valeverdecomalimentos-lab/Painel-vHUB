@@ -14,7 +14,6 @@ import {
   INTERVALO_VERIFICACAO_CONSUMER_MS,
 } from '@domains/consumer/validade-backup-consumer';
 import { MonitorBackupConsumer } from '@infrastructure/consumer/monitor-backup-consumer';
-import { horarioDoNome } from '@infrastructure/consumer/google-drive-publico';
 import { ipcMain } from 'electron';
 import {
   CONSUMER_CREDENCIAL_OBTER_CHANNEL,
@@ -45,7 +44,6 @@ import {
 import {
   consultarBackupDrivePublico,
   diagnosticarFirebird,
-  ExtratorConsumerIsolado,
   ProjecaoConsumerSqlite,
   RestauradorConsumerIsolado,
   SnapshotDriveLocal,
@@ -53,18 +51,17 @@ import {
   validarDownloadBackupDrivePublico,
 } from '@infrastructure/consumer';
 import { CofreCredenciaisConsumer } from '@infrastructure/configuracao';
+import { importarSnapshotConsumer } from './importar-snapshot-consumer';
+import { lerFonteConsumerCampanhas } from '@infrastructure/consumer/fonte-consumer-campanhas';
 
-type ContextoConsumer = Readonly<{
-  notificar?: (mensagem: string) => void;
-  falha: <T>(erro: unknown, codigo: string, mensagem: string) => ResultadoOperacao<T>;
-  lojaAtiva: () => Promise<string>;
-  sucesso: <T>(valor: T) => ResultadoOperacao<T>;
-  validarAtivo: () => void;
-}>;
+import type { ContextoConsumer } from './contexto-consumer';
 
 const logConsumer = pino({ name: 'integracoes-consumer' });
 
 export class IntegracoesConsumer {
+  async fonteCampanhas(loja: string) {
+    return lerFonteConsumerCampanhas(this.projecao, this.visao, loja);
+  }
   private readonly monitor: MonitorBackupConsumer;
   private temporizador: ReturnType<typeof setInterval> | null = null;
   private verificacao: Promise<void> | null = null;
@@ -97,7 +94,20 @@ export class IntegracoesConsumer {
     this.recuperacao = this.snapshots.recuperar();
     void this.recuperacao.catch(() => undefined);
   }
-
+  obterNomesPorTelefones(lojaId: string, telefones: readonly string[]) {
+    this.contexto.validarAtivo();
+    return this.visao.obterNomesPorTelefones(lojaId, telefones);
+  }
+  async consultarCatalogoAtendimento(lojaId: string, termo: string) {
+    this.contexto.validarAtivo();
+    if (lojaId !== (await this.contexto.lojaAtiva())) return undefined;
+    return this.visao.consultarNomesProdutos(lojaId, termo, Date.now());
+  }
+  async obterEnderecoPorTelefone(lojaId: string, telefone: string) {
+    this.contexto.validarAtivo();
+    if (lojaId !== (await this.contexto.lojaAtiva())) return undefined;
+    return this.visao.obterEnderecoPorTelefone(lojaId, telefone, Date.now());
+  }
   registrar(): void {
     ipcMain.handle(MONITOR_CONSUMER_OBTER, () => this.executar(() => this.estadoMonitor()));
     ipcMain.handle(MONITOR_CONSUMER_SALVAR, (_evento, valor: unknown) =>
@@ -115,11 +125,9 @@ export class IntegracoesConsumer {
         return this.estadoMonitor();
       }),
     );
-    this.temporizador = setInterval(() => {
-      void this.verificarFonteSegura();
-    }, 60_000);
+    this.temporizador = setInterval(() => void this.verificarFonteSegura(), 60_000);
     this.temporizador.unref();
-    void this.verificarFonteSegura();
+    void this.atualizarFonteNaAbertura();
     ipcMain.handle(CONSUMER_CREDENCIAL_OBTER_CHANNEL, () => this.obterCredencial());
     ipcMain.handle(CONSUMER_CREDENCIAL_SALVAR_CHANNEL, (_evento, valor: unknown) =>
       this.salvarCredencial(valor),
@@ -142,7 +150,6 @@ export class IntegracoesConsumer {
       this.obterPerfilCliente(valor),
     );
   }
-
   async encerrar(): Promise<void> {
     this.encerrando = true;
     if (this.temporizador !== null) clearInterval(this.temporizador);
@@ -205,48 +212,56 @@ export class IntegracoesConsumer {
   private importar(): Promise<ResultadoOperacao<SnapshotConsumerImportado>> {
     return this.executarExclusiva(async () => {
       const lojaId = await this.contexto.lojaAtiva();
+      return this.importarSnapshot(lojaId, await this.cofre.obter(lojaId));
+    });
+  }
+
+  private async atualizarFonteNaAbertura(): Promise<void> {
+    try {
+      await this.recuperarSnapshots();
+      const lojaId = await this.contexto.lojaAtiva();
+      const configuracao = await this.monitor.obter(lojaId);
       const credenciais = await this.cofre.obter(lojaId);
-      if (credenciais.length === 0)
-        throw new Error('Configure a credencial Firebird protegida antes de importar o Consumer.');
-      const backup = await this.snapshots.obterMaisRecente(lojaId);
-      const cancelamento = this.novoCancelamento();
-      const extracao = await this.restaurador.comBancoRestaurado(
-        backup,
-        cancelamento,
-        (banco) =>
-          new ExtratorConsumerIsolado().extrair({
-            ...(banco.credencial === undefined
-              ? {}
-              : {
-                  ambiente: {
-                    ...process.env,
-                    ISC_PASSWORD: banco.credencial.senha,
-                    ISC_USER: banco.credencial.usuario,
-                  },
-                }),
-            destino: banco.destino,
-            isql: banco.ferramentas.isql,
-            sinal: cancelamento,
-          }),
-        credenciais,
-      );
-      const resultado = await this.projecao.importar({
-        backupEmMs: backup.backupEm
-          ? Date.parse(backup.backupEm)
-          : (horarioDoNome(backup.nomeArquivo)?.instante ?? null),
-        checksum: backup.sha256,
-        extracao,
-        extraidoEmMs: Date.now(),
-        lojaId,
-        origem: 'snapshot-drive-local',
+      const link = configuracao.link;
+      if (!link || credenciais.length === 0) {
+        await this.verificarFonteSegura();
+        return;
+      }
+      const resultado = await this.executarExclusiva(async () => {
+        const conferirFonteAtual = async (): Promise<void> => {
+          const atual = await this.monitor.obter(lojaId);
+          if (atual.link !== link || lojaId !== (await this.contexto.lojaAtiva()))
+            throw new Error('A fonte Consumer mudou durante a atualização.');
+        };
+        await conferirFonteAtual();
+        await this.snapshots.sincronizar(lojaId, link);
+        await conferirFonteAtual();
+        await this.importarSnapshot(lojaId, credenciais, conferirFonteAtual);
+        await this.monitor.verificar(lojaId, true);
       });
-      return {
-        contatosComplementados: resultado.contatosComplementados ?? 0,
-        checksum: resultado.snapshot.checksum,
-        idempotente: resultado.idempotente,
-        importadoEm: new Date(resultado.snapshot.importadoEmMs).toISOString(),
-        snapshotId: resultado.snapshot.id,
-      };
+      if (!resultado.ok) throw new Error('Atualização Consumer indisponível.');
+      this.notificarEstadoMonitor(await this.estadoMonitor());
+    } catch {
+      if (!this.encerrando)
+        this.notificar(
+          'Não foi possível atualizar os dados Consumer na abertura. A última base válida foi mantida.',
+        );
+    }
+  }
+
+  private async importarSnapshot(
+    lojaId: string,
+    credenciais: readonly Readonly<{ usuario: string; senha: string }>[],
+    validarAtualidade?: () => Promise<void>,
+  ): Promise<SnapshotConsumerImportado> {
+    return importarSnapshotConsumer({
+      credenciais,
+      lojaId,
+      novoCancelamento: () => this.novoCancelamento(),
+      projecao: this.projecao,
+      restaurador: this.restaurador,
+      snapshots: this.snapshots,
+      ...(validarAtualidade === undefined ? {} : { validarAtualidade }),
     });
   }
 
@@ -270,13 +285,11 @@ export class IntegracoesConsumer {
 
   private async estadoMonitor(): Promise<EstadoMonitorConsumer> {
     const lojaId = await this.contexto.lojaAtiva();
-    const estado = await this.monitor.obter(lojaId);
     const snapshot = await this.projecao.obterAtual(lojaId);
-    const backupImportadoEmMs = snapshot?.backupEmMs ?? null;
     return {
-      ...estado,
-      backupImportadoEmMs,
-      validade: avaliarValidadeBackupConsumer(backupImportadoEmMs, Date.now()),
+      ...(await this.monitor.obter(lojaId)),
+      backupImportadoEmMs: snapshot?.backupEmMs ?? null,
+      validade: avaliarValidadeBackupConsumer(snapshot?.backupEmMs ?? null, Date.now()),
     };
   }
 
@@ -319,10 +332,12 @@ export class IntegracoesConsumer {
 
   private notificarEstadoMonitor(estado: EstadoMonitorConsumer): void {
     if (estado.erro !== null) this.notificar(estado.erro);
-    else if (
-      estado.backupRemotoEmMs === null ||
-      avaliarValidadeBackupConsumer(estado.backupRemotoEmMs, Date.now()) !== 'vigente'
-    )
+    else if (estado.backupRemotoEmMs === null) {
+      if (estado.validade !== 'vigente')
+        this.notificar(
+          'O nome do backup no Drive não informa a data de origem. Baixe e importe para verificar a data gravada no arquivo.',
+        );
+    } else if (avaliarValidadeBackupConsumer(estado.backupRemotoEmMs, Date.now()) !== 'vigente')
       this.notificar(
         'Atualize o backup Consumer no Drive. Dados com mais de 48 horas ou sem data verificável ficam bloqueados para consultas financeiras.',
       );
@@ -396,13 +411,11 @@ export class IntegracoesConsumer {
     }
   }
 
-  private async recuperarSnapshots(): Promise<void> {
-    try {
-      await this.recuperacao;
-    } catch {
+  private recuperarSnapshots(): Promise<void> {
+    return this.recuperacao.catch(async () => {
       this.recuperacao = this.snapshots.recuperar();
       await this.recuperacao;
-    }
+    });
   }
 
   private novoCancelamento(): AbortSignal {

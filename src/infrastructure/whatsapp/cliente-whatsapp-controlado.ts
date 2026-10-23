@@ -1,4 +1,8 @@
-export type OpcoesEnvioSeguro = Readonly<{ linkPreview: false; sendSeen: false }>;
+export type OpcoesEnvioSeguro = Readonly<{
+  linkPreview: false;
+  sendSeen: false;
+  verificarVigencia?: () => Promise<void>;
+}>;
 export type MidiaWhatsapp = Readonly<{ dadosBase64: string; mime: string; nomeArquivo: string }>;
 
 export type MensagemRecebidaClienteWhatsapp = Readonly<{
@@ -11,6 +15,11 @@ export type MensagemRecebidaClienteWhatsapp = Readonly<{
 }>;
 
 export interface ClienteWhatsappWeb {
+  aoEnviarMensagemHumana?(
+    observador: (mensagem: MensagemHumanaClienteWhatsapp) => Promise<void>,
+  ): void;
+  aguardarIntervencoesHumanas?(): Promise<void>;
+  notificarEnvioManual?(destinatario: string, correlacao: string): Promise<void>;
   aoQr(observador: (qr: string) => void): void;
   aoPronto(observador: () => void): void;
   aoFalharAutenticacao(observador: () => void): void;
@@ -35,3 +44,8 @@ export interface ClienteWhatsappWeb {
   removerOuvintes(): void;
   encerrar(): Promise<void>;
 }
+export type MensagemHumanaClienteWhatsapp = Readonly<{
+  destinatario: string;
+  correlacao: string;
+  emitidaEmSegundos: number;
+}>;

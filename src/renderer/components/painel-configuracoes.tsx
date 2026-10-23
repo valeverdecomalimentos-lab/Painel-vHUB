@@ -1,27 +1,56 @@
-import type { PaletaDestaque } from './previsualizacao-identidade';
-import { PrevisualizacaoIdentidade } from './previsualizacao-identidade';
+import { useState } from 'react';
+import type { EstadoPerfilLoja } from '@contracts/perfil-loja';
 import { ConfiguracaoIa } from './configuracao-ia';
-import { ConfiguracaoAtendimento } from './configuracao-atendimento';
+import { ConfiguracaoIaPedidoEditor } from './configuracao-ia-pedido';
+import { PainelConsumer } from './painel-consumer';
+import { EditorPerfilLoja } from './editor-perfil-loja';
 
 type PainelConfiguracoesProps = Readonly<{
-  erroConfiguracaoAtendimento: string | null;
-  nomeLoja: string;
-  nomeLojaExibido: string;
-  paletaDestaque: PaletaDestaque;
-  onChangeNomeLoja: (nome: string) => void;
-  onChangePaletaDestaque: (paleta: PaletaDestaque) => void;
+  loja: EstadoPerfilLoja;
+  onSalvo: (estado: EstadoPerfilLoja) => void;
 }>;
 
 export function PainelConfiguracoes(props: PainelConfiguracoesProps): React.JSX.Element {
+  const [aba, setAba] = useState('perfil');
+  const abas = [
+    ['perfil', 'Perfil da loja'],
+    ['aparencia', 'Aparência'],
+    ['ia', 'Inteligência artificial'],
+    ['consumer', 'Consumer e backup'],
+  ] as const;
   return (
-    <div className="grid w-full max-w-5xl gap-5 lg:grid-cols-2">
-      <PrevisualizacaoIdentidade {...props} />
-      <ConfiguracaoAtendimento
-        erroCarregamento={props.erroConfiguracaoAtendimento}
-        nomeLoja={props.nomeLoja}
-        onChangeNomeLoja={props.onChangeNomeLoja}
-      />
-      <ConfiguracaoIa />
+    <div className="w-full space-y-5">
+      <nav aria-label="Seções das configurações" className="barra-abas">
+        {abas.map(([id, titulo]) => (
+          <button
+            key={id}
+            aria-pressed={aba === id}
+            className="botao-aba"
+            type="button"
+            onClick={() => {
+              setAba(id);
+            }}
+          >
+            {titulo}
+          </button>
+        ))}
+      </nav>
+      <div hidden={aba !== 'perfil' && aba !== 'aparencia'}>
+        <EditorPerfilLoja
+          inicial={props.loja}
+          onSalvo={props.onSalvo}
+          aba={aba === 'aparencia' ? 'aparencia' : 'perfil'}
+        />
+      </div>
+      <div hidden={aba !== 'ia'}>
+        <ConfiguracaoIa />
+        <div className="mt-4">
+          <ConfiguracaoIaPedidoEditor />
+        </div>
+      </div>
+      <div hidden={aba !== 'consumer'}>
+        <PainelConsumer />
+      </div>
     </div>
   );
 }

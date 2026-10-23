@@ -26,7 +26,7 @@ export default defineConfig({
   },
 
   preload: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin({ exclude: ['zod'] })],
     resolve: {
       alias: {
         '@shared': resolve('src/shared'),
@@ -47,6 +47,7 @@ export default defineConfig({
 
   renderer: {
     root: resolve('src/renderer'),
+    publicDir: resolve('build'),
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

@@ -2,10 +2,87 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import type { PainelApi } from '@contracts/painel-api';
+import { criarPerfilLoja } from '@contracts/perfil-loja';
+import { configuracaoIaPedidoInicial } from '@contracts/ia-pedido';
+
+interface DialogoTeste {
+  showModal: () => void;
+  close: () => void;
+  setAttribute: (nome: string, valor: string) => void;
+  removeAttribute: (nome: string) => void;
+}
+const dialogos = (globalThis as unknown as { HTMLDialogElement: { prototype: DialogoTeste } })
+  .HTMLDialogElement;
+dialogos.prototype.showModal = function () {
+  this.setAttribute('open', '');
+};
+dialogos.prototype.close = function () {
+  this.removeAttribute('open');
+};
 
 const apiTeste: PainelApi = {
+  campanhas: {
+    consultar: () =>
+      Promise.resolve({
+        ok: true,
+        valor: {
+          destinatarios: [],
+          campanhas: [],
+          fonte: 'Nenhum snapshot importado',
+          operadorAtual: 'Operador sintético',
+          fonteVigente: false,
+          whatsappPronto: false,
+        },
+      }),
+    preparar: () =>
+      Promise.resolve({ ok: false, erro: { codigo: 'TESTE', mensagem: 'Sem público de teste.' } }),
+    testar: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Canal de teste indisponível.' },
+      }),
+    comandar: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Campanha de teste ausente.' },
+      }),
+  },
+  pedidos: {
+    previa: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Prévia de teste ausente.' },
+      }),
+    editar: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Pedido de teste ausente.' },
+      }),
+    historico: () => Promise.resolve({ ok: true, valor: [] }),
+    listar: () => Promise.resolve({ ok: true, valor: [] }),
+    revisar: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Pedido de teste ausente.' },
+      }),
+    imprimir: () => Promise.resolve({ ok: true, valor: { estado: 'cancelada' } }),
+  },
+  loja: {
+    impressoras: () => Promise.resolve({ ok: true, valor: [] }),
+    perfil: () =>
+      Promise.resolve({ ok: true, valor: { perfil: criarPerfilLoja(), logoPreviewDataUrl: null } }),
+    salvarPerfil: (perfil) =>
+      Promise.resolve({ ok: true, valor: { perfil, logoPreviewDataUrl: null } }),
+    importarLogo: () => Promise.resolve({ ok: true, valor: null }),
+    imprimirCardapio: () => Promise.resolve({ ok: true, valor: { estado: 'cancelada' } }),
+  },
   applicationInfo: () => Promise.resolve({ version: '0.1.0' }),
   atendimento: {
+    assumirAtendimento: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Conversa não configurada.' },
+      }),
     conversasSuspensas: () => Promise.resolve({ ok: true, valor: [] }),
     retomarBot: () =>
       Promise.resolve({
@@ -19,6 +96,10 @@ const apiTeste: PainelApi = {
     importarImagemCardapio: () => Promise.resolve({ ok: true, valor: null }),
   },
   configuracaoIa: {
+    pedido: () => Promise.resolve({ ok: true, valor: configuracaoIaPedidoInicial() }),
+    salvarPedido: (valor) => Promise.resolve({ ok: true, valor }),
+    testarPedido: () => Promise.resolve({ ok: true, valor: { disponivel: false } }),
+    modelosGemini: () => Promise.resolve({ ok: true, valor: [] }),
     status: () =>
       Promise.resolve({
         ok: true,

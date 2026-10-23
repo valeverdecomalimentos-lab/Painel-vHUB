@@ -9,11 +9,91 @@ import type {
   ReferenciaSnapshotConsumer,
 } from '@contracts/operacoes-integracoes';
 import type { ProjecaoConsumerSqlite, SnapshotConsumerProjetado } from './projecao-consumer-sqlite';
+import {
+  avaliarValidadeBackupConsumer,
+  VALIDADE_BACKUP_CONSUMER_MS,
+} from '@domains/consumer/validade-backup-consumer';
+import { montarEnderecoContatoConsumer } from './endereco-contato-consumer';
+import { normalizarPedido } from '@domains/atendimento/pedido-assistido';
+import { selecionarCadastroRecente } from '@domains/consumer/selecionar-cadastro-recente';
+import { analisarComportamentoCliente } from '@domains/retencao/perfil-comportamental-cliente';
 
 type RegistroConsumer = Readonly<Record<string, boolean | number | string | null>>;
 
 export class VisaoConsumerProjetada {
   constructor(private readonly projecao: ProjecaoConsumerSqlite) {}
+
+  async consultarNomesProdutos(lojaId: string, termo: string, agora: number) {
+    if (!termo.trim() || termo.length > 80) return undefined;
+    const atual = await this.projecao.obterAtual(lojaId);
+    if (!atual || avaliarValidadeBackupConsumer(atual.backupEmMs, agora) !== 'vigente')
+      return undefined;
+    const produtos = (await this.projecao.listarRegistros(atual.id, 'produtos'))
+      .map((p) => converterProduto(p, new Map()))
+      .filter(produtoVisivel);
+    const busca = normalizarPedido(termo);
+    const nomes = produtos
+      .filter(
+        (p) =>
+          normalizarPedido(p.nome) === busca || normalizarPedido(p.nome).startsWith(`${busca} `),
+      )
+      .sort(compararPorNome)
+      .slice(0, 5)
+      .map((p) => p.nome);
+    return { nomes, validaAteEmMs: (atual.backupEmMs ?? 0) + VALIDADE_BACKUP_CONSUMER_MS };
+  }
+
+  async obterEnderecoPorTelefone(lojaId: string, telefone: string, agora: number) {
+    if (!/^\d{8,15}$/.test(telefone)) return undefined;
+    const atual = await this.projecao.obterAtual(lojaId);
+    if (!atual || avaliarValidadeBackupConsumer(atual.backupEmMs, agora) !== 'vigente')
+      return undefined;
+    const contatos = await this.projecao.listarRegistros(atual.id, 'contatos');
+    const correspondencias = contatos.filter((registro) => {
+      const cliente = converterCliente(registro);
+      return (
+        clienteVisivel(cliente) &&
+        [cliente.celular, cliente.telefonePrincipal ?? null, cliente.whatsappId].some(
+          (v) => normalizarTelefone(v) === telefone,
+        )
+      );
+    });
+    const cliente = selecionarCadastroRecente(
+      correspondencias.map(converterCliente),
+      atual.backupEmMs,
+    );
+    const registro = cliente
+      ? correspondencias.find((c) => numero(c, 'id') === cliente.id)
+      : undefined;
+    const endereco = registro ? montarEnderecoContatoConsumer(registro) : undefined;
+    return endereco
+      ? { endereco, validaAteEmMs: (atual.backupEmMs ?? 0) + VALIDADE_BACKUP_CONSUMER_MS }
+      : undefined;
+  }
+
+  async obterNomesPorTelefones(
+    lojaId: string,
+    telefones: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const atual = await this.projecao.obterAtual(lojaId);
+    if (!atual) return new Map();
+    const clientes = (await this.projecao.listarRegistros(atual.id, 'contatos'))
+      .map(converterCliente)
+      .filter(clienteVisivel);
+    const nomes = new Map<string, string>();
+    for (const telefone of new Set(telefones)) {
+      const normalizado = normalizarTelefone(telefone);
+      if (!normalizado) continue;
+      const correspondencias = clientes.filter((c) =>
+        [c.celular, c.telefonePrincipal ?? null, c.whatsappId].some(
+          (v) => normalizarTelefone(v) === normalizado,
+        ),
+      );
+      const nome = correspondencias.length === 1 ? correspondencias[0]?.nome.trim() : undefined;
+      if (nome && nome !== 'Cliente sem nome') nomes.set(telefone, nome);
+    }
+    return nomes;
+  }
 
   async obterPerfilPorTelefone(
     lojaId: string,
@@ -30,8 +110,8 @@ export class VisaoConsumerProjetada {
         (v) => normalizarTelefone(v) === telefone,
       ),
     );
-    if (correspondencias.length !== 1) return undefined;
-    return this.obterPerfilNoSnapshot(atual, correspondencias[0]?.id ?? -1);
+    const cliente = selecionarCadastroRecente(correspondencias, atual.backupEmMs);
+    return cliente ? this.obterPerfilNoSnapshot(atual, cliente.id) : undefined;
   }
 
   async listarClientes(lojaId: string): Promise<ListaProjetadaConsumer<ClienteConsumer>> {
@@ -76,12 +156,13 @@ export class VisaoConsumerProjetada {
     atual: SnapshotConsumerProjetado,
     clienteId: number,
   ): Promise<PerfilClienteConsumer | undefined> {
-    const [contatos, pedidos, itens, produtos, conta] = await Promise.all([
+    const [contatos, pedidos, itens, produtos, conta, categorias] = await Promise.all([
       this.projecao.listarRegistros(atual.id, 'contatos'),
       this.projecao.listarRegistros(atual.id, 'pedidos'),
       this.projecao.listarRegistros(atual.id, 'itensPedido'),
       this.projecao.listarRegistros(atual.id, 'produtos'),
       this.projecao.listarRegistros(atual.id, 'contaCorrente'),
+      this.projecao.listarRegistros(atual.id, 'categorias'),
     ]);
     const cliente = contatos
       .map(converterCliente)
@@ -94,15 +175,23 @@ export class VisaoConsumerProjetada {
           texto(pedido, 'excluidoEm') === null &&
           texto(pedido, 'fechadoEm') !== null,
       )
-      .sort(compararPedidos)
-      .slice(0, 10);
+      .sort(compararPedidos);
     const produtosPorId = new Map(
       produtos.map((produto) => [numero(produto, 'id'), texto(produto, 'nome')]),
     );
     const itensPorPedido = agruparItens(itens, produtosPorId);
+    const compras = pedidosCliente.map((pedido) => converterCompra(pedido, itensPorPedido));
+    const categoriasPorId = new Map(
+      categorias.map((c) => [numero(c, 'id'), texto(c, 'descricao')]),
+    );
     return {
       cliente,
-      compras: pedidosCliente.map((pedido) => converterCompra(pedido, itensPorPedido)),
+      comportamento: analisarComportamentoCliente({
+        compras,
+        produtos: produtos.map((p) => converterProduto(p, categoriasPorId)),
+        agoraMs: Date.now(),
+      }),
+      compras: compras.slice(0, 10),
       movimentacoesConta: conta
         .filter((movimento) => numero(movimento, 'clienteId') === clienteId)
         .sort(compararPorData)
@@ -132,7 +221,9 @@ function converterSnapshot(snapshot: SnapshotConsumerProjetado): ReferenciaSnaps
 
 function converterCliente(registro: RegistroConsumer): ClienteConsumer {
   return {
+    endereco: montarEnderecoContatoConsumer(registro) ?? null,
     ativo: texto(registro, 'excluidoEm') === null,
+    criadoEm: texto(registro, 'criadoEm'),
     celular: texto(registro, 'celular'),
     telefonePrincipal: texto(registro, 'telefonePrincipal'),
     telefoneRecados: texto(registro, 'telefoneRecados'),
@@ -160,7 +251,11 @@ function converterProduto(
 }
 
 function clienteVisivel(cliente: ClienteConsumer): boolean {
-  return cliente.ativo && !cliente.nome.toLocaleLowerCase('pt-BR').includes('excluido');
+  const nome = cliente.nome
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-BR');
+  return cliente.ativo && !nome.includes('excluido');
 }
 
 function produtoVisivel(produto: ProdutoConsumer): boolean {

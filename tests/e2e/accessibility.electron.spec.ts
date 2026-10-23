@@ -30,7 +30,7 @@ test.afterAll(async () => {
   await encerrarApp(app);
 });
 
-test('a janela principal não tem violação de acessibilidade séria ou crítica', async () => {
+async function verificarAcessibilidade(): Promise<void> {
   const window = await app.firstWindow();
   await window.waitForSelector('#root');
 
@@ -57,4 +57,20 @@ test('a janela principal não tem violação de acessibilidade séria ou crític
     .join('\n');
 
   expect(blocking, `Violações de acessibilidade:\n${report}`).toHaveLength(0);
+}
+test(
+  'a janela principal não tem violação de acessibilidade séria ou crítica',
+  verificarAcessibilidade,
+);
+
+test('perfil, aparência e slots do cardápio não têm violação séria ou crítica', async () => {
+  const window = await app.firstWindow();
+  await window.getByRole('button', { name: 'Configurações', exact: true }).click();
+  await expect(window.getByLabel('Nome da loja', { exact: true })).toBeVisible();
+  await verificarAcessibilidade();
+  await window.getByRole('button', { name: 'Aparência', exact: true }).click();
+  await verificarAcessibilidade();
+  await window.getByRole('button', { name: 'Cardápio', exact: true }).click();
+  await window.getByRole('button', { name: 'Adicionar prato' }).click();
+  await verificarAcessibilidade();
 });

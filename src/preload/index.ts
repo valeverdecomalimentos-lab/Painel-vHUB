@@ -1,10 +1,52 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { apiCampanhas } from './api-campanhas';
+import { PEDIDO_PREVIA, validarPreviaPedido } from '@contracts/previa-pedido';
+import { IA_MODELOS_GEMINI_LISTAR, validarModelosGemini } from '@contracts/modelos-ia';
+import {
+  PEDIDO_EDITAR,
+  PEDIDO_HISTORICO,
+  validarConsultaPedidos,
+  validarEntradaEdicaoPedido,
+  validarHistoricoPedido,
+  validarReferenciaPedido,
+} from '@contracts/gestao-pedidos-atendimento';
+import {
+  PEDIDOS_LISTAR,
+  PEDIDO_REVISAR,
+  PEDIDO_IMPRIMIR,
+  validarEntradaRevisaoPedido,
+  validarEntradaImpressaoPedido,
+  validarResultadoPedidos,
+  validarResultadoPedido,
+  validarResultadoPedidoOperacao,
+} from '@contracts/pedidos-atendimento';
+import {
+  IA_PEDIDO_OBTER,
+  IA_PEDIDO_SALVAR,
+  IA_PEDIDO_TESTAR,
+  validarConfiguracaoIaPedido,
+  validarTesteIaPedido,
+} from '@contracts/ia-pedido';
+import {
+  PERFIL_LOJA_OBTER,
+  PERFIL_LOJA_SALVAR,
+  PERFIL_LOJA_IMPORTAR_LOGO,
+  CARDAPIO_IMPRIMIR,
+  IMPRESSORAS_LISTAR,
+  validarResultadoImpressoras,
+  validarPerfilLoja,
+  validarResultadoPerfilLoja,
+  validarResultadoLogoLoja,
+  validarResultadoImpressao,
+} from '@contracts/perfil-loja';
 import {
   ATENDIMENTO_CONVERSAS_SUSPENSAS,
   ATENDIMENTO_RETOMAR_BOT,
+  ATENDIMENTO_ASSUMIR,
   validarEntradaRetomadaBot,
   validarResultadoConversasSuspensas,
   validarResultadoRetomadaBot,
+  validarResultadoAssuncaoAtendimento,
 } from '@contracts/controle-conversas-atendimento';
 import {
   MONITOR_CONSUMER_OBTER,
@@ -72,9 +114,105 @@ import type {
 import { invocarIpcComLimite } from './invocar-ipc-com-limite';
 
 const api: PainelApi = {
+  campanhas: apiCampanhas,
+  pedidos: {
+    previa: async (referencia) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(PEDIDO_PREVIA, validarReferenciaPedido(referencia)),
+          'Atualize o pedido para conferir a prévia.',
+        ),
+        validarPreviaPedido,
+      ),
+    listar: async (consulta) =>
+      validarResultadoPedidos(
+        await invocarIpcComLimite(
+          consulta === undefined
+            ? ipcRenderer.invoke(PEDIDOS_LISTAR)
+            : ipcRenderer.invoke(PEDIDOS_LISTAR, validarConsultaPedidos(consulta)),
+          'Atualize a lista de pedidos.',
+        ),
+      ),
+    editar: async (entrada) =>
+      validarResultadoPedido(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(PEDIDO_EDITAR, validarEntradaEdicaoPedido(entrada)),
+          'Confira a revisão antes de repetir a edição.',
+        ),
+      ),
+    historico: async (referencia) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(PEDIDO_HISTORICO, validarReferenciaPedido(referencia)),
+          'Atualize a linha do tempo.',
+        ),
+        validarHistoricoPedido,
+      ),
+    revisar: async (entrada) =>
+      validarResultadoPedido(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(PEDIDO_REVISAR, validarEntradaRevisaoPedido(entrada)),
+          'Confira o pedido antes de repetir.',
+        ),
+      ),
+    imprimir: async (entrada) =>
+      validarResultadoImpressao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(PEDIDO_IMPRIMIR, validarEntradaImpressaoPedido(entrada)),
+          'Confira a fila da impressora antes de repetir.',
+          120000,
+        ),
+      ),
+  },
+  loja: {
+    impressoras: async () =>
+      validarResultadoImpressoras(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(IMPRESSORAS_LISTAR),
+          'Não foi possível consultar as impressoras agora.',
+        ),
+      ),
+    perfil: async () =>
+      validarResultadoPerfilLoja(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(PERFIL_LOJA_OBTER),
+          'A consulta do perfil excedeu o tempo limite.',
+        ),
+      ),
+    salvarPerfil: async (entrada) =>
+      validarResultadoPerfilLoja(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(PERFIL_LOJA_SALVAR, validarPerfilLoja(entrada)),
+          'O salvamento do perfil excedeu o tempo limite. Confira antes de repetir.',
+        ),
+      ),
+    importarLogo: async () =>
+      validarResultadoLogoLoja(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(PERFIL_LOJA_IMPORTAR_LOGO),
+          'A seleção da logo excedeu o tempo limite.',
+          120000,
+        ),
+      ),
+    imprimirCardapio: async () =>
+      validarResultadoImpressao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CARDAPIO_IMPRIMIR),
+          'A impressão excedeu o tempo limite. Confira a fila da impressora antes de repetir.',
+          120000,
+        ),
+      ),
+  },
   applicationInfo: async () =>
     assertApplicationInfo(await ipcRenderer.invoke(APPLICATION_INFO_CHANNEL)),
   atendimento: {
+    assumirAtendimento: async (entrada) =>
+      validarResultadoAssuncaoAtendimento(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(ATENDIMENTO_ASSUMIR, validarEntradaRetomadaBot(entrada)),
+          'Confira o estado da conversa antes de assumir novamente.',
+        ),
+      ),
     conversasSuspensas: async () =>
       validarResultadoConversasSuspensas(
         await invocarIpcComLimite(
@@ -111,6 +249,40 @@ const api: PainelApi = {
       >,
   },
   configuracaoIa: {
+    modelosGemini: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(IA_MODELOS_GEMINI_LISTAR),
+          'A consulta de modelos excedeu o prazo.',
+          10000,
+        ),
+        validarModelosGemini,
+      ),
+    pedido: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(IA_PEDIDO_OBTER),
+          'A consulta IA excedeu o prazo.',
+        ),
+        validarConfiguracaoIaPedido,
+      ),
+    salvarPedido: async (entrada) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(IA_PEDIDO_SALVAR, validarConfiguracaoIaPedido(entrada)),
+          'Confira a configuração IA antes de repetir.',
+        ),
+        validarConfiguracaoIaPedido,
+      ),
+    testarPedido: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(IA_PEDIDO_TESTAR),
+          'O teste IA excedeu o prazo.',
+          20000,
+        ),
+        validarTesteIaPedido,
+      ),
     status: async () =>
       ipcRenderer.invoke(IA_STATUS_CHANNEL) as Promise<ResultadoOperacao<EstadoConfiguracaoIa>>,
     salvar: async (entrada) =>

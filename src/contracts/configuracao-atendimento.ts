@@ -3,6 +3,7 @@ export { dataOperacionalAtendimento } from '../domains/atendimento/publicacao-ca
 export type { PublicacaoCardapio } from '../domains/atendimento/publicacao-cardapio';
 import {
   validarPublicacaoCardapio,
+  textoCardapioPublicado,
   type PublicacaoCardapio,
 } from '../domains/atendimento/publicacao-cardapio';
 import {
@@ -96,9 +97,16 @@ export function validarEntradaConfiguracaoAtendimento(
   if (cardapioNormalizado !== undefined && cardapioNormalizado.length > 1_024)
     throw new Error('Cardápio diário inválido.');
   obterPreviaMenuAtendimento({ ...personalizacao, nomeLoja: nomeNormalizado });
+  const publicacao = extrairPublicacao(valor);
+  if (publicacao.publicacaoCardapio)
+    textoCardapioPublicado(
+      publicacao.publicacaoCardapio,
+      cardapioNormalizado ?? '',
+      !!cardapioImagem,
+    );
   return {
     ...personalizacao,
-    ...extrairPublicacao(valor),
+    ...publicacao,
     ...(cardapioNormalizado === undefined ? {} : { cardapioTexto: cardapioNormalizado }),
     ...(cardapioImagem === undefined ? {} : { cardapioImagem }),
     nomeLoja: nomeNormalizado,

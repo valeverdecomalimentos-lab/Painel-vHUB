@@ -31,6 +31,7 @@ const cenario = vi.hoisted(() => ({
   observar: vi.fn(),
   pararObservacao: vi.fn(),
   pararMensagens: vi.fn(),
+  aguardarHumanas: vi.fn<() => Promise<void>>(),
   enviarAtendimento: vi.fn<
     (mensagem: MensagemSaidaAtendimento) => Promise<{
       resultado: 'aceito_pelo_adapter';
@@ -86,6 +87,7 @@ vi.mock('@infrastructure/whatsapp', async (importOriginal) => {
       override enviarMensagemAtendimento = vi.fn((mensagem: MensagemSaidaAtendimento) =>
         cenario.enviarAtendimento(mensagem),
       );
+      override aguardarIntervencoesHumanas = () => cenario.aguardarHumanas();
     },
   };
 });
@@ -104,6 +106,7 @@ beforeEach(() => {
   cenario.opcoes.length = 0;
   cenario.iniciar.mockResolvedValue(STATUS);
   cenario.encerrar.mockResolvedValue();
+  cenario.aguardarHumanas.mockReset().mockResolvedValue();
   cenario.enviarAtendimento.mockResolvedValue({
     resultado: 'aceito_pelo_adapter',
     aceitoEmMs: 1_000,
@@ -308,6 +311,23 @@ describe('exclusão de comandos WhatsApp no processo principal', () => {
     expect(cenario.encerrar).toHaveBeenCalledOnce();
   });
 
+  it('falha da barreira humana ainda encerra navegador e propaga erro no fechamento', async () => {
+    const integracoes = await preparar();
+    await invocar(WHATSAPP_INICIAR_CHANNEL);
+    cenario.aguardarHumanas.mockRejectedValue(new Error('falha sintética de registro'));
+    await expect(integracoes.encerrarIntegracoes()).rejects.toThrow();
+    expect(cenario.encerrar).toHaveBeenCalledOnce();
+    cenario.encerrarIntegracoes = null;
+  });
+  it('falha da barreira humana não impede desconectar e tentar nova sessão manual', async () => {
+    await preparar();
+    await invocar(WHATSAPP_INICIAR_CHANNEL);
+    cenario.aguardarHumanas.mockRejectedValueOnce(new Error('falha sintética de registro'));
+    expect(await invocar(WHATSAPP_DESCONECTAR_CHANNEL)).toMatchObject({ ok: false });
+    expect(cenario.encerrar).toHaveBeenCalledOnce();
+    expect(await invocar(WHATSAPP_INICIAR_CHANNEL)).toMatchObject({ ok: true });
+    expect(cenario.iniciar).toHaveBeenCalledTimes(2);
+  });
   it('usa a loja ativa persistida e ignora identificador vindo do renderer', async () => {
     await preparar();
     expect(await invocar(WHATSAPP_INICIAR_CHANNEL, '../invalida')).toMatchObject({ ok: true });

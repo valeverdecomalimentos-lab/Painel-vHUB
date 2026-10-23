@@ -44,8 +44,8 @@ export function ConfiguracaoIa(): React.JSX.Element {
         </div>
       )}
       <p className="mt-4 text-xs leading-5 text-muted-foreground">
-        Salvar a chave prepara o provedor. O atendimento por IA será habilitado quando o teste de
-        conexão, limites e fallback estiver disponível.
+        Para usar a chave em pedidos, configure provedor, modelo e limites abaixo e execute o teste
+        sintético.
       </p>
       {mensagem === null ? null : (
         <p className="mt-3 text-sm" role="status">

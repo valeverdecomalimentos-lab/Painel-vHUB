@@ -280,15 +280,32 @@ describe('decisão de conversa', () => {
 
   it.each([
     ['1.', 'cardapio'],
+    ['B dia,1', 'cardapio'],
+    ['Bom dia 2', 'delivery'],
+    ['Olá! 3', 'duvidas_atendente'],
     ['delivery?', 'delivery'],
     ['Atendente!', 'duvidas_atendente'],
     ['PIX', 'outros'],
+    ['quero o cardápio', 'cardapio'],
+    ['me mostre o cardápio por favor', 'cardapio'],
+    ['quero fazer um pedido', 'delivery'],
+    ['quero falar com atendente', 'duvidas_atendente'],
   ] as const)('resolve %s como %s', (mensagem, esperado) => {
     expect(resolverOpcaoMenu(mensagem)).toBe(esperado);
   });
 
   it('aceita sinônimo de opção configurado pela loja', () => {
     expect(resolverOpcaoMenu('almoço', { cardapio: ['almoco'] })).toBe('cardapio');
+  });
+  it('destaca comandos e explica navegação pelo teclado sem alterar dados configurados', () => {
+    const r = criarMenuAtendimento({ nomeLoja: 'Loja' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.texto).toContain('*1 - Cardápio do dia*\n*2 - Delivery e produtos*');
+    expect(r.value.texto).toContain('teclado numérico');
+    expect(r.value.texto).toContain('*MENU*');
+    expect(r.value.texto).toContain('*ATENDENTE*');
+    expect(r.value.opcoes[0]?.rotulo).toBe('Cardápio do dia');
   });
 
   it('não escolhe opção quando sinônimos configurados colidem', () => {
@@ -303,6 +320,8 @@ describe('decisão de conversa', () => {
 
   it('não resolve uma intenção desconhecida por inferência', () => {
     expect(resolverOpcaoMenu('quero uma coisa diferente')).toBeUndefined();
+    expect(resolverOpcaoMenu('1e2')).toBeUndefined();
+    expect(resolverOpcaoMenu('Bom dia, 1 e 2')).toBeUndefined();
   });
 });
 

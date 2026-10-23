@@ -87,7 +87,10 @@ export function registrarTesteCampanha(
     ...campanha,
     estado: 'pronta',
     autorizacaoTeste: Object.freeze({
-      ...entrada,
+      id: entrada.id,
+      telefone: entrada.telefone,
+      hashConteudo: entrada.hashConteudo,
+      hashSelecao: entrada.hashSelecao,
       expiraEmMs: entrada.agoraMs + DURACAO_AUTORIZACAO_TESTE_MS,
     }),
     versao: campanha.versao + 1,
@@ -102,7 +105,7 @@ export function iniciarCampanha(
   if (
     campanha.estado !== 'pronta' ||
     teste === undefined ||
-    teste.expiraEmMs < entrada.agoraMs ||
+    teste.expiraEmMs <= entrada.agoraMs ||
     teste.hashConteudo !== entrada.hashConteudo ||
     teste.hashSelecao !== entrada.hashSelecao
   ) {

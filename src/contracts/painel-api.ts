@@ -1,8 +1,30 @@
 import type { ApplicationInfo } from './application-info';
+import type { ApiCampanhas } from './campanhas';
+import type { PreviaPedido } from './previa-pedido';
+import type {
+  PedidoAtendimentoOperacional,
+  EntradaImpressaoPedido,
+  EntradaRevisaoPedido,
+} from './pedidos-atendimento';
+import type {
+  ConsultaPedidosAtendimento,
+  EntradaEdicaoPedido,
+  MovimentoPedidoAtendimento,
+} from './gestao-pedidos-atendimento';
+import type { ConfiguracaoIaPedido } from './ia-pedido';
+import type { ModeloGemini } from './modelos-ia';
+import type { ResultadoTesteIa } from './diagnostico-ia';
+import type {
+  PerfilLoja,
+  EstadoPerfilLoja,
+  ResultadoImpressaoCardapio,
+  ImpressoraDisponivel,
+} from './perfil-loja';
 import type {
   ConversaSuspensaAtendimento,
   EntradaRetomadaBot,
   ComprovanteRetomadaBot,
+  ComprovanteAssuncaoAtendimento,
 } from './controle-conversas-atendimento';
 import type { ConfiguracaoMonitorConsumer, EstadoMonitorConsumer } from './monitoramento-consumer';
 import type { EntradaCredencialIa, EstadoConfiguracaoIa, ProvedorIa } from './configuracao-ia';
@@ -33,10 +55,41 @@ import type {
 } from './operacoes-integracoes';
 
 export type PainelApi = Readonly<{
+  campanhas: ApiCampanhas;
+  pedidos: Readonly<{
+    previa: (
+      referencia: Readonly<{ id: string; revisao: number }>,
+    ) => Promise<ResultadoOperacao<PreviaPedido>>;
+    listar: (
+      consulta?: ConsultaPedidosAtendimento,
+    ) => Promise<ResultadoOperacao<readonly PedidoAtendimentoOperacional[]>>;
+    editar: (
+      entrada: EntradaEdicaoPedido,
+    ) => Promise<ResultadoOperacao<PedidoAtendimentoOperacional>>;
+    historico: (
+      referencia: Readonly<{ id: string; revisao: number }>,
+    ) => Promise<ResultadoOperacao<readonly MovimentoPedidoAtendimento[]>>;
+    revisar: (
+      entrada: EntradaRevisaoPedido,
+    ) => Promise<ResultadoOperacao<PedidoAtendimentoOperacional>>;
+    imprimir: (
+      entrada: EntradaImpressaoPedido,
+    ) => Promise<ResultadoOperacao<ResultadoImpressaoCardapio>>;
+  }>;
   applicationInfo: () => Promise<ApplicationInfo>;
+  loja: Readonly<{
+    impressoras: () => Promise<ResultadoOperacao<readonly ImpressoraDisponivel[]>>;
+    perfil: () => Promise<ResultadoOperacao<EstadoPerfilLoja>>;
+    salvarPerfil: (entrada: PerfilLoja) => Promise<ResultadoOperacao<EstadoPerfilLoja>>;
+    importarLogo: () => Promise<ResultadoOperacao<ImagemCardapioImportada | null>>;
+    imprimirCardapio: () => Promise<ResultadoOperacao<ResultadoImpressaoCardapio>>;
+  }>;
   atendimento: Readonly<{
     conversasSuspensas: () => Promise<ResultadoOperacao<readonly ConversaSuspensaAtendimento[]>>;
     retomarBot: (entrada: EntradaRetomadaBot) => Promise<ResultadoOperacao<ComprovanteRetomadaBot>>;
+    assumirAtendimento: (
+      entrada: EntradaRetomadaBot,
+    ) => Promise<ResultadoOperacao<ComprovanteAssuncaoAtendimento>>;
     configuracao: () => Promise<ResultadoOperacao<EstadoConfiguracaoAtendimento>>;
     importarImagemCardapio: () => Promise<ResultadoOperacao<ImagemCardapioImportada | null>>;
     salvarConfiguracao: (
@@ -44,6 +97,12 @@ export type PainelApi = Readonly<{
     ) => Promise<ResultadoOperacao<EstadoConfiguracaoAtendimento>>;
   }>;
   configuracaoIa: Readonly<{
+    pedido: () => Promise<ResultadoOperacao<ConfiguracaoIaPedido>>;
+    salvarPedido: (
+      entrada: ConfiguracaoIaPedido,
+    ) => Promise<ResultadoOperacao<ConfiguracaoIaPedido>>;
+    testarPedido: () => Promise<ResultadoOperacao<ResultadoTesteIa>>;
+    modelosGemini: () => Promise<ResultadoOperacao<readonly ModeloGemini[]>>;
     status: () => Promise<ResultadoOperacao<EstadoConfiguracaoIa>>;
     salvar: (entrada: EntradaCredencialIa) => Promise<ResultadoOperacao<EstadoConfiguracaoIa>>;
     remover: (provedor: ProvedorIa) => Promise<ResultadoOperacao<EstadoConfiguracaoIa>>;

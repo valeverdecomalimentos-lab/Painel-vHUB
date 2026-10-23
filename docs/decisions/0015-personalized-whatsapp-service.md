@@ -136,6 +136,11 @@ O legado fornece sessão, QR e envio, mas não atendimento de entrada comprovado
 em modo sombra, registra mensagens sintéticas e só responde no número real após testes de deduplicação,
 loop, handoff, opt-out, ferramenta, fallback e isolamento entre lojas.
 
+Complemento de 2026-10-16: o
+[ADR-0031](0031-cadastro-ativo-mais-recente-no-financeiro.md) refina somente a unicidade financeira:
+excluídos são ignorados; duplicados ativos usam criação DATAINSERT mais recente comprovada e única.
+Ausência, invalidade ou empate mantém bloqueio. Demais gates e usos de identidade permanecem.
+
 ## Condições para reabrir
 
 1. novo provedor de IA ou canal exigir capacidade incompatível;

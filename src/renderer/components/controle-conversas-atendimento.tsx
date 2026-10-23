@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ConversaSuspensaAtendimento } from '@contracts/controle-conversas-atendimento';
+import { rotuloContatoAtendimento } from '@contracts/identidade-contato-atendimento';
 
 function useControleConversas() {
   const [conversas, definirConversas] = useState<readonly ConversaSuspensaAtendimento[]>([]);
   const [selecionada, selecionar] = useState<ConversaSuspensaAtendimento | null>(null);
+  const [acao, definirAcao] = useState<'retomar' | 'assumir'>('retomar');
   const [ocupado, definirOcupado] = useState(true);
   const [mensagem, definirMensagem] = useState<string | null>(null);
   const [consultada, definirConsultada] = useState(false);
@@ -33,6 +35,8 @@ function useControleConversas() {
     definirConversas,
     selecionada,
     selecionar,
+    acao,
+    definirAcao,
     ocupado,
     definirOcupado,
     mensagem,
@@ -63,14 +67,20 @@ async function retomar(editor: EditorConversas): Promise<void> {
   if (!editor.selecionada) return;
   editor.definirOcupado(true);
   try {
-    const r = await window.painel.atendimento.retomarBot({
+    const entrada = {
       contatoId: editor.selecionada.contatoId,
       ultimaInteracaoEmMs: editor.selecionada.ultimaInteracaoEmMs,
-      confirmado: true,
-    });
+      confirmado: true as const,
+    };
+    const r =
+      editor.acao === 'assumir'
+        ? await window.painel.atendimento.assumirAtendimento(entrada)
+        : await window.painel.atendimento.retomarBot(entrada);
     editor.definirMensagem(
       r.ok
-        ? 'Bot retomado. A próxima mensagem do cliente receberá saudação e menu. Nenhuma mensagem foi enviada agora.'
+        ? editor.acao === 'assumir'
+          ? 'Atendimento assumido. A ajuda de espera e a IA foram pausadas para este contato. O cliente ainda pode usar MENU.'
+          : 'Bot retomado. A próxima mensagem do cliente receberá saudação e menu. Nenhuma mensagem foi enviada agora.'
         : r.erro.mensagem,
     );
     editor.selecionar(null);
@@ -90,8 +100,10 @@ export function ControleConversasAtendimento(): React.JSX.Element {
     <section className="rounded-lg border border-border p-4" aria-label="Conversas suspensas">
       <h2 className="text-lg font-semibold">Conversas aguardando atendimento humano</h2>
       <p className="mt-2 text-sm">
-        Reconectar o WhatsApp não libera essas conversas. Retome uma por vez após encerrar o
-        atendimento humano; histórico e preferências serão preservados.
+        Assuma a conversa antes de atender para pausar a ajuda automática. O cliente pode enviar
+        MENU para reiniciar as etapas sem apagar pedidos confirmados. A IA habilitada oferece uma
+        ajuda após cinco minutos de espera; responder diretamente pelo celular não marca a conversa
+        como assumida.
       </p>
       <button
         className="mt-3 rounded border px-3 py-2"
@@ -129,9 +141,12 @@ function ListaConversas({ editor }: Readonly<{ editor: EditorConversas }>): Reac
           {editor.conversas.map((c) => (
             <li key={c.contatoId} className="rounded border p-3 text-sm">
               <p>
-                {descreverContato(c.contatoId)} ·{' '}
+                {descreverContato(c)} ·{' '}
                 {c.estado === 'humana' ? 'Atendimento humano' : 'Aguardando atendente'}
               </p>
+              {c.identidade?.nome && c.identidade.telefone ? (
+                <p>WhatsApp: {c.identidade.telefone}</p>
+              ) : null}
               <p>
                 Última entrada:{' '}
                 {new Intl.DateTimeFormat('pt-BR', {
@@ -142,12 +157,26 @@ function ListaConversas({ editor }: Readonly<{ editor: EditorConversas }>): Reac
               <button
                 className="mt-2 rounded border px-3 py-2"
                 onClick={() => {
+                  editor.definirAcao('retomar');
                   editor.selecionar(c);
                 }}
                 type="button"
               >
                 Retomar bot
               </button>
+              {c.estado === 'aguardando_humano' ? (
+                <button
+                  className="ml-3 rounded border px-3 py-2"
+                  type="button"
+                  disabled={editor.ocupado}
+                  onClick={() => {
+                    editor.definirAcao('assumir');
+                    editor.selecionar(c);
+                  }}
+                >
+                  Assumir atendimento
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -161,10 +190,15 @@ function ConfirmacaoRetomada({
 }: Readonly<{ editor: EditorConversas }>): React.JSX.Element | null {
   const { selecionada } = editor;
   return selecionada === null ? null : (
-    <div className="mt-3 rounded border p-3" role="group" aria-label="Confirmar retomada">
+    <div
+      className="mt-3 rounded border p-3"
+      role="group"
+      aria-label={editor.acao === 'assumir' ? 'Confirmar atendimento' : 'Confirmar retomada'}
+    >
       <p>
-        Retomar somente {descreverContato(selecionada.contatoId)}? O bot voltará na próxima mensagem
-        do cliente, sem confirmar pedidos nem reenviar mensagens antigas.
+        {editor.acao === 'assumir'
+          ? `Assumir somente ${descreverContato(selecionada)}? A ajuda de espera e a IA serão pausadas; MENU continua disponível ao cliente.`
+          : `Retomar somente ${descreverContato(selecionada)}? O bot voltará na próxima mensagem do cliente, sem confirmar pedidos nem reenviar mensagens antigas.`}
       </p>
       <button
         className="mt-2 rounded border px-3 py-2"
@@ -174,7 +208,7 @@ function ConfirmacaoRetomada({
         }}
         type="button"
       >
-        Confirmar retomada do bot
+        {editor.acao === 'assumir' ? 'Confirmar atendimento humano' : 'Confirmar retomada do bot'}
       </button>
       <button
         className="ml-3 rounded border px-3 py-2"
@@ -190,8 +224,6 @@ function ConfirmacaoRetomada({
   );
 }
 
-function descreverContato(contatoId: string): string {
-  return contatoId.endsWith('@lid')
-    ? `Conversa WhatsApp ${contatoId.slice(0, -4)}`
-    : `Telefone ${contatoId}`;
+function descreverContato(conversa: ConversaSuspensaAtendimento): string {
+  return rotuloContatoAtendimento(conversa.contatoId, conversa.identidade);
 }

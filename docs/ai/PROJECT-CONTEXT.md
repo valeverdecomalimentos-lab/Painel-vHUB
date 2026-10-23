@@ -1,9 +1,35 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-10-10. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-10-23. Não substitui o Códice, os ADRs nem os documentos proprietários.
 
 ## 1. Estado em uma frase
+
+O [ADR-0040](../decisions/0040-perfis-comportamentais-e-campanhas-manuais.md) implementa perfil
+comportamental local sobre o histórico disponível e caderno de lembretes para revisão. Campanhas
+promocionais têm seleção, texto/imagem, teste, confirmação e fila SQLite separada com pausa,
+cancelamento, recuperação, preferências PN/LID e relatório. Não dependem da IA. Piloto comercial
+real e retenção autônoma continuam pendentes; nenhuma campanha foi enviada nesta tarefa.
+
+O [ADR-0039](../decisions/0039-pedido-natural-incremental-e-pagamento-na-retirada.md) corrige entrada
+natural e acumulação: quantidade antes do prato, recusa de acompanhamento como observação,
+endereço/PIX locais fora da ordem e pergunta somente do que falta. Novos QT permitem retirada
+sem perguntar pagamento. IA opcional e roteiro local compartilham validação; piloto real permanece pendente.
+
+O [ADR-0038](../decisions/0038-ia-em-duvidas-e-pedidos-sem-duplicacao.md) amplia interpretação de
+pedidos difíceis e dúvidas sobre informações públicas da loja, preservando roteiro local,
+campos ausentes e vínculo de endereço fora da IA. Hortifruti imprime uma única versão validada
+ou o original. Perfil público participa da revalidação; ensaio real do novo fluxo permanece pendente.
+
+O [ADR-0037](../decisions/0037-cozinha-apos-montagem-e-varias-quentinhas.md) separa a fila Para cozinha
+dos rascunhos em montagem, reduz ações visíveis e retira a linha do tempo da interface preservando
+histórico. MAIS permite montar várias quentinhas distintas na mesma comanda, inclusive no pagamento,
+com escolhas anteriores preservadas e fluxo local sem IA.
+
+O [ADR-0036](../decisions/0036-previa-recebida-producao-e-operacao-compacta.md) atualiza o fluxo do
+restaurante: montagem completa recebe a prévia e a continuação sem confirmação adicional; impressão
+manual da comanda aciona um único aviso de produção. Solicitações antes/depois do corte são preservadas
+e restrições exigem atendente. Pratos/clientes usam cartões e janelas; novos pedidos têm alerta do Windows.
 
 O Painel vHUB está em **implementação incremental**: Discovery, arquitetura e decisões D-01 a D-10
 foram concluídos. Domínio puro, contratos e fakes estão autorizados; integrações reais exigem os
@@ -11,11 +37,73 @@ testes e gates definidos nos documentos proprietários.
 
 Entregável ativo: [piloto com duas contas próprias](../operations/piloto-whatsapp-dois-celulares.md)
 no aplicativo. O proprietário confirmou entrada automática e cardápio com imagem/legenda.
+O [ADR-0033](../decisions/0033-quentinha-delivery-e-troco.md) simplifica novos pedidos do restaurante
+para QT de tamanho único, entrega/retirada e dinheiro/troco ou maquininha. Política por publicação,
+histórico preservado e declaração de troco local; piloto no celular e papel pendente.
+O [ADR-0034](../decisions/0034-atualizacao-automatica-consumer-e-rascunho.md) autoriza reutilizar a
+pasta Drive e a credencial Firebird protegida já salvas para tentar atualizar o backup na abertura,
+sem acessar o Firebird de produção. Falha conserva a projeção fechada. Endereço usa o mesmo telefone
+verificado e cadastro ativo mais recente; rascunho com conteúdo pode ser impresso manualmente, marcado
+como tal, sem enviar, aprovar ou retomar bot.
+O [ADR-0035](../decisions/0035-continuacao-configuravel-apos-confirmacao.md) permite uma continuação
+diária opcional no mesmo retorno reativo a CONFIRMAR, para oferta ou recado controlado pela loja. Não
+cria item, preço, disponibilidade, impressão, preparo, campanha ou envio posterior; a revisão humana permanece.
+O [ADR-0032](../decisions/0032-liberacao-manual-de-pedido-e-escolhas-agrupadas.md) autoriza a equipe
+a liberar rascunhos com conteúdo para impressão manual, mesmo com dados pendentes ou sem confirmação
+final do cliente. Liberação auditada pausa o bot; edição invalida autorização. Comanda distingue
+origem humana e ausências. Escolhas agrupadas incluem modalidade/pagamento com validação literal,
+regras locais e IA opcional; não há ativação automática de IA, envio ou impressão neste incremento.
 Consulta financeira própria, publicação diária e monitor de backup estão implementados para o
 próximo ensaio. Retomada individual auditada e complementação de telefones Consumer estão
 implementadas; a complementação foi validada localmente sem regravar a base fechada. Reconciliação
-financeira contra o legado, pedidos estruturados, IA, impressão, campanhas e
-substituição integral do legado ainda não estão concluídos.
+financeira contra o legado, piloto de campanhas e substituição integral ainda não estão concluídos.
+Consulta própria por WhatsApp foi reiterada pelo proprietário no
+[ADR-0030](../decisions/0030-consulta-financeira-e-origem-backup-manual.md), incluindo origem nativa
+de backup manual. Novo backup foi importado localmente com origem vigente; o piloto de consulta
+no aparelho e a reconciliação de valores continuam pendentes. Não há escuta do Firebird de produção.
+O mesmo ADR inclui resumo numerado só com ticket/data e escolha de 1 a 10 para detalhar a própria
+compra, preservando correspondência durável, identidade, sessão, origem e navegação normal fora da lista.
+O ensaio posterior encontrou duplicidade ativa com origem vigente. O proprietário definiu ignorar
+excluídos e usar o DATAINSERT mais recente comprovado e único, conforme
+[ADR-0031](../decisions/0031-cadastro-ativo-mais-recente-no-financeiro.md). Data ausente/inválida ou
+empate mantém bloqueio. Complemento local idempotente preservou snapshot/origem/importação;
+consultas internas de saldo e histórico passaram sem enviar mensagens. Ensaio no celular pendente.
+Montagem contextual de refeições, IA opcional limitada e comanda manual após revisão humana estão
+implementadas para piloto no [ADR-0019](../decisions/0019-pedidos-contextuais-ia-e-comanda.md).
+Cardápio corrigido em 2026-10-16: nomes/números ativos não desaparecem ao exceder a legenda da
+imagem; compactação e resposta única em texto no caso extremo estão no dono de Pedidos assistidos.
+Identificação administrativa, edição humana com nova revisão, conclusão e histórico de pedidos
+estão no [ADR-0020](../decisions/0020-identificacao-e-gestao-humana-pedidos.md), sem integrar Firebase.
+Seu complemento de 2026-10-12 permite encerrar e retomar o bot individualmente na confirmação
+de conclusão/cancelamento; reconexão/atualização não liberam pausas anteriores.
+O [ADR-0023](../decisions/0023-reinicio-menu-e-continuidade-ia.md) permite MENU explícito do cliente
+nessas pausas, mantendo pedidos confirmados/histórico. Uma ajuda após cinco minutos e respostas
+às novas entradas usam IA estruturada/configurada ou orientação local. Assumir, aprovar/editar
+pausam a ajuda; resposta direta no celular passa pela janela do ADR-0028, sem Assumir permanente.
+O [ADR-0024](../decisions/0024-retomada-segura-rascunho-abandonado.md) protege abandono nas etapas:
+saudação/expiração oferecem Continuar/Recomeçar/Atendente, sem cancelar nem confirmar implicitamente.
+Escolha durável e publicação são reconferidas; não há novo disparo de abandono.
+O [ADR-0025](../decisions/0025-hortifruti-simplificado-sem-ia.md) simplifica hortifruti sem IA:
+lista, modalidade, endereço necessário e pagamento encaminham resumo, mantendo aprovação da loja
+antes da impressão manual. Restaurante conserva seu roteiro e confirmação.
+O [ADR-0026](../decisions/0026-pedido-livre-hortifruti-e-menos-perguntas.md) aceita pedido livre literal
+no hortifruti, preserva solicitação anterior ao setor e encurta perguntas opcionais de refeições.
+Não inferir quantidade/unidade: a loja confere os dados; restaurante conserva CONFIRMAR explícito.
+O [ADR-0027](../decisions/0027-ia-tradutora-de-pedidos.md) admite organização literal opcional do
+hortifruti por IA limitada, sem inventar fatos e mantendo caminho automático sem IA. O
+[ADR-0028](../decisions/0028-pausa-por-mensagem-do-atendente.md) pausa dez minutos por resposta direta
+da equipe, renovável e persistida por contato, sem replay. Linguagem ao cliente foi naturalizada,
+sem expor detalhes internos nem prometer produção/entrega ou pagamento já confirmados.
+Após impressão anterior aprovada pelo proprietário, comanda compacta/prévia, endereço cadastrado
+e escolha de pagamento estão no [ADR-0021](../decisions/0021-comanda-cozinha-endereco-e-pagamento.md).
+Escolhas agrupadas validadas, alternativas individuais e pedidos de hortifruti separados estão no
+[ADR-0022](../decisions/0022-pedidos-dinamicos-restaurante-e-hortifruti.md); disponibilidade exige pessoa.
+Complemento de navegação por número/texto e mensagens WhatsApp espaçadas está em
+[Pedidos assistidos](../domains/pedidos-assistidos.md), sem liberar conversas suspensas automaticamente.
+Perfil persistido com logo/contatos, configurações por assunto, slots diários e impressão manual
+do cardápio estão no [ADR-0018](../decisions/0018-identidade-loja-e-cardapio-estruturado.md).
+Impressora opcional salva/trocável por loja e eliminação da seleção repetida, mantendo clique manual,
+estão no [ADR-0029](../decisions/0029-impressora-salva-por-loja.md).
 
 Checkpoint operacional: [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md).
 Decisões registradas: [`DECISION-REGISTER.md`](DECISION-REGISTER.md).
@@ -166,19 +254,21 @@ versionado. RepoWise mantém fatos regeneráveis do código em `.repowise/`, que
 - `docs/00-DISCOVERY-REPORT.md`: concluído;
 - `docs/01-TECHNOLOGY-DECISION.md`: concluído;
 - arquitetura alvo, dados, integrações, IA, segurança, update e migração: documentados;
-- ADRs 0001 a 0017: aceitos; retomada e telefones estão no ADR-0017;
+- ADRs 0001 a 0040: aceitos; donos descrevem atendimento, pedidos, impressão e consulta financeira própria com origem verificável;
 - shell Electron, domínio de atendimento, contratos e recepção transacional: implementados e
   testados;
 - preferência e opt-out por finalidade: implementados no domínio;
 - conexão real assistida do WhatsApp e diagnóstico/download temporário Consumer: disponíveis para
   piloto; entrega e restauração de sessão aguardam observação nos celulares;
-- cofre local e interface para chaves Gemini/OpenAI: implementados; teste de provedor e geração de
-  resposta ainda não conectados;
+- cofre local Gemini/OpenAI e interpretação de pedidos: conectados por configuração explícita,
+  limites persistidos e teste sintético; servidor IA local compatível também configurável, sem chave;
+- catálogo Gemini sob demanda e diagnóstico sanitizado: implementados; um ensaio real de pedido
+  sintético respondeu, sem validar todas as contas ou o ciclo completo no WhatsApp;
 - Serena 1.7.0: health check semântico concluído;
 - RepoWise 0.43.0: índice estrutural inicial gerado localmente, sem modelo e sem custo;
 - Memory MCP: grafo versionado e portátil por caminho relativo;
 - importação explícita de backup isolado e financeiro próprio: implementados; reconciliação real pendente;
-- IA, campanhas e acesso ao Firebird de produção: não habilitados.
+- IA de pedidos inicia desligada; campanhas exigem teste/confirmação; Firebird de produção não habilitado.
 
 Comandos essenciais:
 
@@ -208,10 +298,10 @@ separe a causa e não formate, apague ou reverta alterações de outra pessoa.
 
 1. ensaiar financeiro próprio, validade de origem e publicação diária no piloto;
 2. reconciliar os grupos Consumer contra backup real autorizado;
-3. implementar coleta de pedidos, revisão humana e resumo de produção/impressão;
-4. implementar memória limitada e orçamento antes dos adapters Gemini/OpenAI;
+3. separar/republicar alternativas antigas, importar origem vigente e ensaiar pedidos dos dois setores no aparelho/papel;
+4. configurar/testar BYOK e limites de IA no piloto, sem atribuir autoridade comercial ao modelo;
 5. ensaiar reset/reconexão e restauração de sessão;
-6. implementar campanhas separadamente com seleção, teste, confirmação e recuperação durável.
+6. ensaiar campanha promocional com teste concreto, seleção conferida e acompanhamento dos resultados.
 
 ## 13. Manutenção deste arquivo
 

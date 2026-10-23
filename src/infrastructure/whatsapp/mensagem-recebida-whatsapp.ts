@@ -1,4 +1,19 @@
-import type { MensagemRecebidaClienteWhatsapp } from './cliente-whatsapp-controlado';
+import type {
+  MensagemRecebidaClienteWhatsapp,
+  MensagemHumanaClienteWhatsapp,
+} from './cliente-whatsapp-controlado';
+
+export type MensagemWhatsappHumana = Readonly<{
+  contatoId: string;
+  correlacao: string;
+}>;
+export function normalizarMensagemHumana(
+  mensagem: MensagemHumanaClienteWhatsapp,
+): MensagemWhatsappHumana | null {
+  const contatoId = identificarContato(mensagem.destinatario);
+  if (!contatoId || !mensagem.correlacao.trim() || mensagem.correlacao.length > 160) return null;
+  return { contatoId, correlacao: mensagem.correlacao };
+}
 
 export type MensagemWhatsappRecebida = Readonly<{
   contatoId: string;
@@ -10,6 +25,8 @@ export type MensagemWhatsappRecebida = Readonly<{
       }>;
   correlacao: string;
   recebidaEmMs: number;
+  observadaEmMs?: number;
+  sequenciaRecepcao?: number;
 }>;
 
 const LIMITE_MENSAGEM = 4_096;

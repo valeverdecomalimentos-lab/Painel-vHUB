@@ -37,13 +37,18 @@ export function enviarMidiaWhatsapp(entrada: {
   legenda: string;
   limiteMs: number;
   midia: MidiaWhatsapp;
+  verificarVigencia?: () => Promise<void>;
 }): Promise<string | undefined> {
   return limitarTempo(
     entrada.cliente.enviarMidia(
       entrada.destinatario,
       entrada.midia,
       entrada.legenda,
-      Object.freeze({ linkPreview: false, sendSeen: false }),
+      Object.freeze({
+        linkPreview: false,
+        sendSeen: false,
+        ...(entrada.verificarVigencia ? { verificarVigencia: entrada.verificarVigencia } : {}),
+      }),
     ),
     entrada.limiteMs,
   );

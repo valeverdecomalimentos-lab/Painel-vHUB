@@ -6,7 +6,11 @@ import type {
 import {
   cardapioEstaVigente,
   prazoPublicacaoCardapio,
+  textoCardapioPublicado,
 } from '@domains/atendimento/publicacao-cardapio';
+import { descreverPratosCardapio } from '@domains/atendimento/pratos-cardapio';
+import { iniciarPedidoAtendimento } from './iniciar-pedido-atendimento';
+import { instanteRecepcaoAtendimento } from '@contracts/canal-mensageria';
 
 export async function enfileirarCardapioAtendimento(
   transacao: TransacaoAtendimento,
@@ -16,12 +20,20 @@ export async function enfileirarCardapioAtendimento(
 ): Promise<'encaminhado_para_intencao'> {
   const publicacao = configuracao.publicacaoCardapio;
   const vigente = cardapioEstaVigente(publicacao, agoraEmMs);
-  const texto = vigente
-    ? configuracao.cardapioTexto?.trim()
-      ? configuracao.cardapioTexto
-      : 'Cardápio do dia'
-    : 'O cardápio de hoje ainda não foi publicado. Aguarde a atualização da loja ou envie 3 para falar com um atendente.';
-  const imagem = vigente ? configuracao.cardapioImagem : null;
+  const pedido = await iniciarPedidoAtendimento(transacao, evento, configuracao, agoraEmMs);
+  const orientacao = pedido
+    ? 'Para pedir, envie o número ou escreva o nome do prato.\n\n*ATENDENTE* chama nossa equipe.\n*MENU* cancela o pedido que estávamos montando e volta ao início.'
+    : '';
+  const texto =
+    vigente && publicacao
+      ? textoCardapioPublicado(
+          publicacao,
+          configuracao.cardapioTexto ?? '',
+          !!configuracao.cardapioImagem,
+          { destacar: true, orientacao },
+        )
+      : 'O cardápio de hoje ainda não foi publicado.\n\nAguarde a atualização da loja ou envie *ATENDENTE* para falar com a equipe.';
+  const imagem = vigente && texto.length <= 1024 ? configuracao.cardapioImagem : null;
   await transacao.enfileirarMensagem({
     versao: 1,
     idempotencia: `${evento.lojaId}:${evento.correlacao}:cardapio`,
@@ -37,7 +49,7 @@ export async function enfileirarCardapioAtendimento(
   });
   await transacao.salvarConversa(evento.lojaId, evento.contatoId, {
     estado: 'automatica',
-    ultimaInteracaoEmMs: evento.recebidaEmMs,
+    ultimaInteracaoEmMs: instanteRecepcaoAtendimento(evento),
   });
   await transacao.concluirEvento(evento.lojaId, evento.correlacao, 'encaminhado_para_intencao');
   return 'encaminhado_para_intencao';
@@ -48,13 +60,16 @@ export function orientarPedidoDoDia(
   agoraEmMs: number,
 ): Readonly<{ texto: string; validaAteEmMs?: number }> {
   const publicacao = configuracao.publicacaoCardapio;
-  const opcoes = cardapioEstaVigente(publicacao, agoraEmMs) ? publicacao?.opcoesPedidos : null;
+  const opcoes =
+    cardapioEstaVigente(publicacao, agoraEmMs) && publicacao
+      ? descreverPratosCardapio(publicacao.pratos ?? [])
+      : null;
   const texto = [
     'Informe os itens, quantidades (unidades ou kg), tamanhos e sabores desejados, e se é entrega, retirada ou consumo na loja.',
     opcoes
       ? `Opções publicadas para hoje:\n${opcoes}`
       : 'As opções de pedidos de hoje ainda não foram publicadas. A loja precisa confirmar pratos e acompanhamentos.',
-    'Seu pedido ainda não está confirmado. Preço final, disponibilidade, acompanhamentos e entrega exigem confirmação de um atendente. Envie 1 para ver o cardápio ou 3 para falar com a loja.',
+    'Seu pedido ainda não está confirmado. Preço final, disponibilidade, acompanhamentos e entrega exigem confirmação de um atendente.\n\nEnvie *1* para ver o cardápio ou *ATENDENTE* para falar com a loja.',
   ].join('\n\n');
   return {
     texto,

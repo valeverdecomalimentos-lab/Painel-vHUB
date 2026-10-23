@@ -9,8 +9,27 @@ import { describe, expect, it, vi } from 'vitest';
 import { AtendimentoWhatsapp } from './atendimento-whatsapp';
 import { dataOperacionalAtendimento } from '@domains/atendimento/publicacao-cardapio';
 import type { ConsultaFinanceiraAtendimento } from '@contracts/consulta-financeira-atendimento';
+import type { MensagemWhatsappHumana } from '@infrastructure/whatsapp/mensagem-recebida-whatsapp';
+import { OrigemSaidasWhatsapp } from '@infrastructure/whatsapp/origem-saidas-whatsapp';
 
 class CanalWhatsappTeste {
+  readonly origem = new OrigemSaidasWhatsapp();
+  private humano: ((mensagem: MensagemWhatsappHumana) => Promise<void>) | null = null;
+  observarMensagensHumanas(receber: (mensagem: MensagemWhatsappHumana) => Promise<void>) {
+    this.humano = receber;
+    return () => {
+      this.humano = null;
+    };
+  }
+  aguardarIntervencoesHumanas() {
+    return this.origem.aguardar();
+  }
+  emitirHumana(mensagem: MensagemWhatsappHumana) {
+    return this.origem.observar(
+      mensagem.correlacao,
+      () => this.humano?.(mensagem) ?? Promise.resolve(),
+    );
+  }
   readonly enviarMensagemAtendimento = vi.fn((_mensagem: MensagemSaidaAtendimento) =>
     Promise.resolve({ identificadorExterno: 'saida-1' }),
   );
@@ -110,6 +129,78 @@ it('não responde à entrada anterior à retomada que aguardava outro envio na f
 });
 
 describe('AtendimentoWhatsapp', () => {
+  it('preserva falha do aviso de produção e libera a fila para a próxima mensagem', async () => {
+    await comAtendimento(async (atendimento, canal, persistencia, registrarFalha) => {
+      vi.spyOn(persistencia, 'reservarMensagem').mockRejectedValueOnce(new Error('Aviso falhou'));
+      await expect(
+        atendimento.enviarAvisoProducao(canal, 'loja-teste', 'aviso-producao'),
+      ).rejects.toThrow('Aviso falhou');
+      atendimento.observar(canal, 'loja-teste');
+      canal.emitir(MENSAGEM);
+      await atendimento.encerrar();
+      expect(registrarFalha).toHaveBeenCalledWith('FALHA_PROCESSAMENTO_ATENDIMENTO');
+      expect(canal.enviarMensagemAtendimento).toHaveBeenCalledOnce();
+    });
+  });
+  it('encerra só depois de persistir intervenção retida durante envio em andamento', async () => {
+    await comAtendimento(async (atendimento, canal, persistencia) => {
+      let liberar!: (valor: string) => void;
+      const pendente = new Promise<string>((resolve) => {
+        liberar = resolve;
+      });
+      canal.enviarMensagemAtendimento.mockImplementationOnce(() =>
+        canal.origem.enviar(() => pendente).then(() => ({ identificadorExterno: 'bot' })),
+      );
+      atendimento.observar(canal, 'loja-teste');
+      canal.emitir(MENSAGEM);
+      await vi.waitFor(() => {
+        expect(canal.enviarMensagemAtendimento).toHaveBeenCalledOnce();
+      });
+      await canal.emitirHumana({ contatoId: MENSAGEM.contatoId, correlacao: 'humano' });
+      const encerramento = atendimento.encerrar();
+      liberar('bot');
+      await encerramento;
+      expect(
+        await persistencia.executar((t) =>
+          t.automacaoTemporariamentePausada!('loja-teste', MENSAGEM.contatoId),
+        ),
+      ).toMatchObject({ value: true });
+    });
+  });
+  it('observa intervenção durante consulta em voo e bloqueia resultado antes da resposta', async () => {
+    let liberar!: () => void;
+    const consulta = vi.fn(
+      () =>
+        new Promise<{ texto: string; exigeHumano: boolean }>((resolve) => {
+          liberar = () => {
+            resolve({ texto: 'Saldo sintético', exigeHumano: false });
+          };
+        }),
+    );
+    await comAtendimento(
+      async (atendimento, canal, persistencia) => {
+        atendimento.observar(canal, 'loja-teste');
+        canal.emitir({ ...MENSAGEM, conteudo: { tipo: 'texto', texto: 'saldo' } });
+        await vi.waitFor(() => {
+          expect(consulta).toHaveBeenCalledOnce();
+        });
+        const registrar = vi.spyOn(persistencia, 'registrarMensagemHumana');
+        const intervencao = canal.emitirHumana({
+          contatoId: MENSAGEM.contatoId,
+          correlacao: 'humano',
+        });
+        await vi.waitFor(() => {
+          expect(registrar).toHaveBeenCalledOnce();
+        });
+        liberar();
+        await intervencao;
+        await atendimento.encerrar();
+        expect(canal.enviarMensagemAtendimento).not.toHaveBeenCalled();
+      },
+      undefined,
+      consulta,
+    );
+  });
   it('retomada manual preserva o handoff e responde só à próxima entrada com saudação/menu', async () => {
     await comAtendimento(async (atendimento, canal, persistencia) => {
       await persistencia.executar((t) =>
@@ -236,6 +327,7 @@ describe('AtendimentoWhatsapp', () => {
             texto: expect.stringContaining('1 -'),
           }),
         }),
+        expect.any(Function),
       );
     });
   });
@@ -342,6 +434,49 @@ describe('AtendimentoWhatsapp', () => {
 
       expect(registrarFalha).toHaveBeenCalledWith('FILA_ATENDIMENTO_CHEIA');
       expect(canal.enviarMensagemAtendimento).toHaveBeenCalledOnce();
+    }, 1);
+  });
+  it('conserva PARAR mesmo com fila cheia e não libera divulgação após mensagem posterior', async () => {
+    await comAtendimento(async (atendimento, canal, persistencia, registrarFalha) => {
+      const conclusoes = vi.spyOn(persistencia, 'concluirMensagem');
+      let concluir: ((valor: { identificadorExterno: string }) => void) | undefined;
+      canal.enviarMensagemAtendimento.mockReturnValueOnce(
+        new Promise((resolve) => {
+          concluir = resolve;
+        }),
+      );
+      atendimento.observar(canal, 'loja-teste');
+      canal.emitir(MENSAGEM);
+      await vi.waitFor(() => {
+        expect(canal.enviarMensagemAtendimento).toHaveBeenCalledOnce();
+      });
+      canal.emitir({
+        ...MENSAGEM,
+        correlacao: 'recusa-na-saturacao',
+        conteudo: { tipo: 'texto', texto: 'PARAR' },
+      });
+      await vi.waitFor(async () => {
+        expect((await persistencia.bloqueiosCampanhas('loja-teste')).has(MENSAGEM.contatoId)).toBe(
+          true,
+        );
+      });
+      expect(registrarFalha).toHaveBeenCalledWith('FILA_ATENDIMENTO_CHEIA');
+      concluir?.({ identificadorExterno: 'saida-1' });
+      await vi.waitFor(() => {
+        expect(conclusoes).toHaveBeenCalledOnce();
+      });
+      canal.emitir({
+        ...MENSAGEM,
+        correlacao: 'entrada-apos-recusa',
+        conteudo: { tipo: 'texto', texto: 'MENU' },
+      });
+      await vi.waitFor(() => {
+        expect(canal.enviarMensagemAtendimento).toHaveBeenCalledTimes(2);
+      });
+      await atendimento.encerrar();
+      expect((await persistencia.bloqueiosCampanhas('loja-teste')).has(MENSAGEM.contatoId)).toBe(
+        true,
+      );
     }, 1);
   });
 });

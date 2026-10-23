@@ -1,4 +1,8 @@
+import { gravarConfiguracaoAtendimento } from './configuracoes-atendimento-sqlite';
 import { DatabaseSync } from 'node:sqlite';
+import type { RecusaProativaRecebida } from '@contracts/recusa-proativa';
+import { registrarRecusaProativa } from './recusas-proativas-sqlite';
+import { obterBloqueiosCampanhas } from './bloqueios-campanhas-sqlite';
 import type {
   ConfiguracaoAtendimentoLoja,
   FilaSaidaAtendimento,
@@ -8,33 +12,43 @@ import type {
   TransacaoAtendimento,
 } from '@contracts/index';
 import { err, ok, type Result } from '@shared/result';
-import { validarSchemaAtendimento } from './schema-atendimento-sqlite';
+import {
+  validarSchemaAtendimento,
+  validarRetencaoAtendimento as validarRetencao,
+} from './schema-atendimento-sqlite';
 import type {
   ControleConversasAtendimento,
   EntradaRetomadaBot,
 } from '@contracts/controle-conversas-atendimento';
 import { ControleConversasAtendimentoSqlite } from './controle-conversas-atendimento-sqlite';
+import { PerfilLojaSqlite } from './perfil-loja-sqlite';
+import { PedidosAtendimentoSqlite } from './pedidos-atendimento-sqlite';
+import { IaPedidosSqlite } from './ia-pedidos-sqlite';
+import type { ConfiguracaoIaPedido } from '@contracts/ia-pedido';
+import type { EntradaRevisaoPedido } from '@contracts/pedidos-atendimento';
+import type {
+  ConsultaPedidosAtendimento,
+  EntradaEdicaoPedido,
+} from '@contracts/gestao-pedidos-atendimento';
+import { IdentidadesContatosSqlite } from './identidades-contatos-sqlite';
 import {
-  TransacaoAtendimentoSqlite,
-  validarConfiguracaoAtendimento,
-  validarMensagemSaida,
-} from './transacao-atendimento-sqlite';
+  reservarSaidaAtendimento,
+  recuperarSaidasInterrompidas,
+} from './reserva-saida-atendimento-sqlite';
+import { CiclosAtendimentoSqlite } from './ciclos-atendimento-sqlite';
+import { PausasHumanasAtendimentoSqlite } from './pausas-humanas-atendimento-sqlite';
+import { criarControleProducaoPedidos } from './producao-pedidos-sqlite';
+import type { ControleProducaoPedido } from '@contracts/producao-pedido';
+import { ListasComprasAtendimentoSqlite } from './listas-compras-atendimento-sqlite';
+import type { MensagemHumanaAtendimento } from '@contracts/pausa-humana-atendimento';
+import { ContinuidadeAtendimentoSqlite } from './continuidade-atendimento-sqlite';
+import type { ConfiguracaoPerfilLoja, PerfilLoja } from '@contracts/perfil-loja';
+import { TransacaoAtendimentoSqlite } from './transacao-atendimento-sqlite';
 
 const VERSAO_SCHEMA_ATENDIMENTO = 2;
 const DIA_EM_MS = 24 * 60 * 60 * 1_000;
 const RETENCAO_MENSAGEM_PADRAO_MS = 180 * DIA_EM_MS;
 const RETENCAO_AUDITORIA_PADRAO_MS = 365 * DIA_EM_MS;
-
-type LinhaConfiguracao = Readonly<{ configuracao_json: string }>;
-type LinhaMensagemSaida = Readonly<{
-  contato_id: string;
-  correlacao_origem: string;
-  criada_em_ms: number;
-  finalidade: string;
-  idempotencia: string;
-  loja_id: string;
-  mensagem_json: string;
-}>;
 
 export type ConfiguracaoInicialAtendimentoSqlite = Readonly<{
   configuracao: ConfiguracaoAtendimentoLoja;
@@ -47,11 +61,20 @@ type PoliticaRetencaoAtendimentoSqlite = Readonly<{
 }>;
 
 export class PersistenciaAtendimentoSqlite
-  implements PersistenciaAtendimento, FilaSaidaAtendimento, ControleConversasAtendimento
+  implements
+    PersistenciaAtendimento,
+    FilaSaidaAtendimento,
+    ControleConversasAtendimento,
+    ConfiguracaoPerfilLoja
 {
   private operacao: Promise<void> = Promise.resolve();
   private readonly banco: DatabaseSync;
   private readonly controle: ControleConversasAtendimentoSqlite;
+  private readonly perfil: PerfilLojaSqlite;
+  private readonly pedidos: PedidosAtendimentoSqlite;
+  private readonly iaPedidos: IaPedidosSqlite;
+  readonly continuidade: ContinuidadeAtendimentoSqlite;
+  readonly producao: ControleProducaoPedido;
   private readonly retencaoAuditoriaMs: number;
   private readonly retencaoMensagemMs: number;
 
@@ -69,11 +92,26 @@ export class PersistenciaAtendimentoSqlite
     this.banco = new DatabaseSync(caminhoBanco);
     try {
       this.prepararBanco();
+      new CiclosAtendimentoSqlite(this.banco).preparar();
+      new ListasComprasAtendimentoSqlite(this.banco).preparar();
+      new PausasHumanasAtendimentoSqlite(this.banco).preparar();
+      this.continuidade = new ContinuidadeAtendimentoSqlite(this.banco, (operacao) =>
+        this.serializar(operacao),
+      );
       this.controle = new ControleConversasAtendimentoSqlite(this.banco);
-      this.recuperarEnviosInterrompidos();
+      this.perfil = new PerfilLojaSqlite(this.banco);
+      this.pedidos = new PedidosAtendimentoSqlite(this.banco);
+      this.pedidos.preparar();
+      this.producao = criarControleProducaoPedidos(this.banco, (operacao) =>
+        this.serializar(operacao),
+      );
+      new IdentidadesContatosSqlite(this.banco).preparar();
+      this.iaPedidos = new IaPedidosSqlite(this.banco);
+      this.iaPedidos.preparar();
+      recuperarSaidasInterrompidas(this.banco);
       this.aplicarRetencaoOperacional();
       for (const item of configuracoesIniciais) {
-        this.gravarConfiguracao(item.lojaId, item.configuracao);
+        gravarConfiguracaoAtendimento(this.banco, item.lojaId, item.configuracao);
       }
     } catch (erro) {
       this.banco.close();
@@ -84,14 +122,103 @@ export class PersistenciaAtendimentoSqlite
   listarConversasSuspensas(lojaId: string) {
     return this.serializar(() => this.controle.listar(lojaId));
   }
+  readonly bloqueiosCampanhas = (lojaId: string) =>
+    this.serializar(() => Promise.resolve(obterBloqueiosCampanhas(this.banco, lojaId)));
+  registrarRecusaProativa(entrada: RecusaProativaRecebida): Promise<void> {
+    return this.serializar(() => {
+      registrarRecusaProativa(this.banco, entrada);
+      return Promise.resolve();
+    });
+  }
+  listarPedidos(lojaId: string, consulta?: ConsultaPedidosAtendimento) {
+    return this.serializar(() => Promise.resolve(this.pedidos.listar(lojaId, consulta)));
+  }
+  editarPedido(lojaId: string, entrada: EntradaEdicaoPedido) {
+    return this.serializar(() => Promise.resolve(this.pedidos.editar(lojaId, entrada)));
+  }
+  historicoPedido(lojaId: string, id: string) {
+    return this.serializar(() => Promise.resolve(this.pedidos.linhaDoTempo(lojaId, id)));
+  }
+  registrarTelefoneContato(
+    lojaId: string,
+    contatoId: string,
+    telefone: string,
+    agora = Date.now(),
+  ) {
+    return this.serializar(() => {
+      new IdentidadesContatosSqlite(this.banco).salvar(lojaId, contatoId, telefone, agora);
+      return Promise.resolve();
+    });
+  }
+  obterTelefoneContato(lojaId: string, contatoId: string) {
+    return this.serializar(() =>
+      Promise.resolve(new IdentidadesContatosSqlite(this.banco).obter(lojaId, contatoId)),
+    );
+  }
+  obterConfiguracaoIaPedido(lojaId: string) {
+    return this.serializar(() => Promise.resolve(this.iaPedidos.obter(lojaId)));
+  }
+  salvarConfiguracaoIaPedido(lojaId: string, config: ConfiguracaoIaPedido) {
+    return this.serializar(() => {
+      this.iaPedidos.salvar(lojaId, config);
+      return Promise.resolve();
+    });
+  }
+  reservarConsultaIaPedido(entrada: Parameters<IaPedidosSqlite['reservar']>[0]) {
+    return this.serializar(() => this.iaPedidos.reservar(entrada));
+  }
+  reservarTesteIaPedido(lojaId: string, correlacao: string) {
+    return this.serializar(() => Promise.resolve(this.iaPedidos.reservarTeste(lojaId, correlacao)));
+  }
+  obterPedido(lojaId: string, id: string) {
+    return this.serializar(() => Promise.resolve(this.pedidos.obter(lojaId, id)));
+  }
+  revisarPedido(lojaId: string, entrada: EntradaRevisaoPedido) {
+    return this.serializar(() => Promise.resolve(this.pedidos.revisar(lojaId, entrada)));
+  }
 
   retomarConversa(lojaId: string, entrada: EntradaRetomadaBot) {
     return this.serializar(() => this.controle.retomar(lojaId, entrada));
   }
+  assumirConversa(lojaId: string, entrada: EntradaRetomadaBot) {
+    return this.continuidade.assumir(lojaId, entrada);
+  }
+  registrarChegada(loja: string, contato: string, observada: number): Promise<number> {
+    return this.serializar(() =>
+      Promise.resolve(
+        new CiclosAtendimentoSqlite(this.banco).registrarChegada(loja, contato, observada),
+      ),
+    );
+  }
+
+  registrarMensagemHumana(entrada: MensagemHumanaAtendimento): Promise<void> {
+    return this.serializar(() => {
+      new PausasHumanasAtendimentoSqlite(this.banco).registrar(entrada);
+      return Promise.resolve();
+    });
+  }
 
   salvarConfiguracao(lojaId: string, configuracao: ConfiguracaoAtendimentoLoja): Promise<void> {
     return this.serializar(() => {
-      this.gravarConfiguracao(lojaId, configuracao);
+      this.banco.exec('BEGIN IMMEDIATE');
+      try {
+        gravarConfiguracaoAtendimento(this.banco, lojaId, configuracao);
+        this.perfil.atualizarNomeExistente(lojaId, configuracao.menu.nomeLoja);
+        this.banco.exec('COMMIT');
+      } catch (erro) {
+        this.reverterTransacao();
+        throw erro;
+      }
+      return Promise.resolve();
+    });
+  }
+
+  obterPerfilLoja(lojaId: string): Promise<PerfilLoja> {
+    return this.serializar(() => Promise.resolve(this.perfil.obter(lojaId)));
+  }
+  salvarPerfilLoja(lojaId: string, perfil: PerfilLoja): Promise<void> {
+    return this.serializar(() => {
+      this.perfil.salvar(lojaId, perfil);
       return Promise.resolve();
     });
   }
@@ -103,28 +230,7 @@ export class PersistenciaAtendimentoSqlite
     return this.serializar(() => {
       this.banco.exec('BEGIN IMMEDIATE');
       try {
-        const linha = this.banco
-          .prepare(
-            `SELECT idempotencia, loja_id, contato_id, correlacao_origem, finalidade,
-                  criada_em_ms, mensagem_json
-             FROM outbox_atendimento
-             WHERE loja_id = ? AND correlacao_origem = ? AND estado = 'pendente'
-             ORDER BY criada_em_ms, idempotencia LIMIT 1`,
-          )
-          .get(lojaId, correlacaoOrigem) as LinhaMensagemSaida | undefined;
-        if (linha === undefined) {
-          this.banco.exec('COMMIT');
-          return Promise.resolve(undefined);
-        }
-        const mensagem = validarMensagemSaida(linha.mensagem_json);
-        validarConsistenciaMensagemSaida(linha, mensagem);
-        const reserva = this.banco
-          .prepare(
-            `UPDATE outbox_atendimento SET estado = 'enviando', atualizada_em_ms = ?
-             WHERE idempotencia = ? AND estado = 'pendente'`,
-          )
-          .run(Date.now(), mensagem.idempotencia);
-        if (reserva.changes !== 1) throw new Error('A mensagem de saída não pôde ser reservada.');
+        const mensagem = reservarSaidaAtendimento(this.banco, lojaId, correlacaoOrigem);
         this.banco.exec('COMMIT');
         return Promise.resolve(mensagem);
       } catch (erro) {
@@ -146,28 +252,6 @@ export class PersistenciaAtendimentoSqlite
       if (atualizacao.changes !== 1) throw new Error('A mensagem de saída não estava reservada.');
       return Promise.resolve();
     });
-  }
-
-  private gravarConfiguracao(lojaId: string, configuracao: ConfiguracaoAtendimentoLoja): void {
-    const linhaAtual = this.banco
-      .prepare('SELECT configuracao_json FROM configuracoes_atendimento WHERE loja_id = ?')
-      .get(lojaId) as LinhaConfiguracao | undefined;
-    const configuracaoAtual =
-      linhaAtual === undefined
-        ? undefined
-        : validarConfiguracaoAtendimento(JSON.parse(linhaAtual.configuracao_json));
-    const configuracaoCompleta = validarConfiguracaoAtendimento({
-      ...configuracaoAtual,
-      ...configuracao,
-      menu: { ...configuracaoAtual?.menu, ...configuracao.menu },
-    });
-    this.banco
-      .prepare(
-        `INSERT INTO configuracoes_atendimento (loja_id, configuracao_json)
-         VALUES (?, ?)
-         ON CONFLICT(loja_id) DO UPDATE SET configuracao_json = excluded.configuracao_json`,
-      )
-      .run(lojaId, JSON.stringify(configuracaoCompleta));
   }
 
   executar<T>(
@@ -273,15 +357,6 @@ export class PersistenciaAtendimentoSqlite
     this.banco.exec('ALTER TABLE outbox_atendimento ADD COLUMN atualizada_em_ms INTEGER');
   }
 
-  private recuperarEnviosInterrompidos(): void {
-    this.banco
-      .prepare(
-        `UPDATE outbox_atendimento SET estado = 'indeterminada', atualizada_em_ms = ?
-         WHERE estado IN ('pendente', 'enviando')`,
-      )
-      .run(Date.now());
-  }
-
   private aplicarRetencaoOperacional(): void {
     const agoraEmMs = Date.now();
     const limiteMensagemEmMs = agoraEmMs - this.retencaoMensagemMs;
@@ -298,6 +373,12 @@ export class PersistenciaAtendimentoSqlite
         .prepare('DELETE FROM eventos_atendimento WHERE recebida_em_ms < ?')
         .run(limiteAuditoriaEmMs);
       this.controle.aplicarRetencao(limiteAuditoriaEmMs);
+      new CiclosAtendimentoSqlite(this.banco).aplicarRetencao(limiteAuditoriaEmMs);
+      new PausasHumanasAtendimentoSqlite(this.banco).aplicarRetencao(limiteAuditoriaEmMs);
+      this.perfil.aplicarRetencao(limiteAuditoriaEmMs);
+      this.pedidos.aplicarRetencao(agoraEmMs, limiteMensagemEmMs, limiteAuditoriaEmMs);
+      new IdentidadesContatosSqlite(this.banco).aplicarRetencao(limiteMensagemEmMs);
+      this.iaPedidos.aplicarRetencao(agoraEmMs);
       this.banco
         .prepare('DELETE FROM conversas_atendimento WHERE ultima_interacao_em_ms < ?')
         .run(limiteAuditoriaEmMs);
@@ -324,25 +405,4 @@ export class PersistenciaAtendimentoSqlite
     );
     return resultado;
   }
-}
-
-function validarRetencao(valor: number): number {
-  if (!Number.isSafeInteger(valor) || valor <= 0) {
-    throw new Error('Política de retenção do atendimento inválida.');
-  }
-  return valor;
-}
-
-function validarConsistenciaMensagemSaida(
-  linha: LinhaMensagemSaida,
-  mensagem: MensagemSaidaAtendimento,
-): void {
-  const consistente =
-    linha.loja_id === mensagem.lojaId &&
-    linha.correlacao_origem === mensagem.correlacaoOrigem &&
-    linha.contato_id === mensagem.contatoId &&
-    linha.idempotencia === mensagem.idempotencia &&
-    linha.finalidade === mensagem.finalidade &&
-    linha.criada_em_ms === mensagem.criadaEmMs;
-  if (!consistente) throw new Error('Mensagem de saída local inconsistente.');
 }

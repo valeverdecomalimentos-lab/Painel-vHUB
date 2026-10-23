@@ -45,15 +45,164 @@ function perfil(backupEm: string | null = new Date(AGORA).toISOString()): Perfil
   };
 }
 describe('resposta financeira determinística', () => {
-  it('lista só número e valor das dez últimas compras, sem abrir itens automaticamente', () => {
+  it('identidade ausente ou ambígua pede conferência do cadastro sem atribuir falha ao backup', () => {
+    const resposta = responderConsultaFinanceiraCliente(SOLICITACAO, undefined, AGORA);
+    expect(resposta.exigeHumano).toBe(true);
+    expect(resposta.texto).toContain('uma única conta vinculada');
+    expect(resposta.texto).not.toMatch(/recentes|atualizadas|R\$|Ticket|Compra nº/);
+    expect(resposta.validaAteEmMs).toBeUndefined();
+    expect(resposta.listaCompras).toBeUndefined();
+  });
+  it('informa saldo devedor positivo sem somar as últimas compras nem recalcular a dívida', () => {
+    const base = perfil();
+    const resposta = responderConsultaFinanceiraCliente(
+      { ...SOLICITACAO, tipo: 'saldo' },
+      { ...base, cliente: { ...base.cliente, saldoAtualContaCorrente: 35.5 } },
+      AGORA,
+    );
+    expect(resposta.exigeHumano).toBe(false);
+    expect(resposta.texto).toContain('Saldo em aberto registrado');
+    expect(resposta.texto).toMatch(/R\$\s*35,50/);
+    expect(resposta.texto).toContain('Informações atualizadas até');
+    expect(resposta.texto).not.toContain('100,00');
+  });
+  it.each([0, null])('preserva saldo %s e não inventa dívida', (saldo) => {
+    const base = perfil();
+    const resposta = responderConsultaFinanceiraCliente(
+      { ...SOLICITACAO, tipo: 'saldo' },
+      { ...base, cliente: { ...base.cliente, saldoAtualContaCorrente: saldo } },
+      AGORA,
+    );
+    expect(resposta.exigeHumano).toBe(saldo === null);
+    expect(resposta.texto).not.toContain('Saldo em aberto');
+  });
+  it('permite novas consultas em dias seguidos sem renovar origem e bloqueia após 48h', () => {
+    const cliente = perfil();
+    for (const agora of [AGORA, AGORA + 24 * 3600000, AGORA + 48 * 3600000]) {
+      const resposta = responderConsultaFinanceiraCliente(
+        { ...SOLICITACAO, tipo: 'saldo' },
+        cliente,
+        agora,
+      );
+      expect(resposta.exigeHumano).toBe(false);
+      expect(resposta.validaAteEmMs).toBe(AGORA + VALIDADE_BACKUP_CONSUMER_MS);
+    }
+    const vencida = responderConsultaFinanceiraCliente(
+      { ...SOLICITACAO, tipo: 'saldo' },
+      cliente,
+      AGORA + 48 * 3600000 + 1,
+    );
+    expect(vencida.exigeHumano).toBe(true);
+    expect(vencida.texto).not.toContain('19,90');
+  });
+  it('lista só posição, ticket e data das dez últimas compras, sem valores ou itens', () => {
     const resposta = responderConsultaFinanceiraCliente(SOLICITACAO, perfil(), AGORA);
     expect(resposta.exigeHumano).toBe(false);
-    expect(resposta.texto.match(/Compra nº/g)).toHaveLength(10);
-    expect(resposta.texto).toContain('120');
-    expect(resposta.texto).not.toContain('Compra nº 110');
+    expect(resposta.texto.match(/Ticket nº/g)).toHaveLength(10);
+    expect(resposta.texto).toContain('*1* — Ticket nº 120 — 10/10/2026');
+    expect(resposta.texto).toContain('*10* — Ticket nº 111');
+    expect(resposta.texto).toContain('*1 a 10*');
+    expect(resposta.texto).not.toContain('Ticket nº 110');
     expect(resposta.texto).not.toContain('Banana');
+    expect(resposta.texto).not.toContain('R$');
     expect(resposta.validaAteEmMs).toBe(AGORA + VALIDADE_BACKUP_CONSUMER_MS);
   });
+  it.each([1, 3, 10])(
+    'abre a posição %s da lista apresentada, sem confundir com o ticket',
+    (posicaoCompra) => {
+      const cliente = perfil();
+      const listaCompras = responderConsultaFinanceiraCliente(
+        SOLICITACAO,
+        cliente,
+        AGORA,
+      ).listaCompras!;
+      const resposta = responderConsultaFinanceiraCliente(
+        { ...SOLICITACAO, tipo: 'detalhes', posicaoCompra, listaCompras },
+        cliente,
+        AGORA,
+      );
+      expect(resposta.exigeHumano).toBe(false);
+      expect(resposta.texto).toContain(`Compra nº ${String(121 - posicaoCompra)}`);
+      expect(resposta.texto).toContain('Data: 10/10/2026');
+      expect(resposta.texto).toContain('Banana histórica');
+      expect(resposta.listaCompras).toEqual(listaCompras);
+    },
+  );
+  it.each([0, 11, 1.5])(
+    'posição inválida %s orienta sem revelar itens ou sair da lista',
+    (posicaoCompra) => {
+      const cliente = perfil();
+      const listaCompras = responderConsultaFinanceiraCliente(
+        SOLICITACAO,
+        cliente,
+        AGORA,
+      ).listaCompras!;
+      const resposta = responderConsultaFinanceiraCliente(
+        { ...SOLICITACAO, tipo: 'detalhes', posicaoCompra, listaCompras },
+        cliente,
+        AGORA,
+      );
+      expect(resposta.texto).toContain('Escolha uma compra');
+      expect(resposta.texto).not.toContain('Banana');
+      expect(resposta.listaCompras).toEqual(listaCompras);
+    },
+  );
+  it.each(['cliente', 'snapshot', 'ordem'])(
+    'exige nova lista se mudar %s sem divulgar a conta',
+    (mudanca) => {
+      const cliente = perfil();
+      const lista = responderConsultaFinanceiraCliente(SOLICITACAO, cliente, AGORA).listaCompras!;
+      const listaCompras = {
+        ...lista,
+        ...(mudanca === 'cliente' ? { clienteId: 8 } : {}),
+        ...(mudanca === 'snapshot' ? { snapshotId: 2 } : {}),
+        ...(mudanca === 'ordem' ? { compraIds: [...lista.compraIds].reverse() } : {}),
+      };
+      const resposta = responderConsultaFinanceiraCliente(
+        { ...SOLICITACAO, tipo: 'detalhes', posicaoCompra: 3, listaCompras },
+        cliente,
+        AGORA,
+      );
+      expect(resposta.texto).toContain('lista precisa ser atualizada');
+      expect(resposta.texto).not.toContain('Banana');
+      expect(resposta.listaCompras).toBeUndefined();
+    },
+  );
+  it.each(['2026-10-10', '2026-10-10T00:30:00', '2026-10-10T03:30:00Z'])(
+    'mostra a data de compra %s no fuso da loja sem mudar o dia',
+    (fechadoEm) => {
+      const cliente = perfil();
+      const resposta = responderConsultaFinanceiraCliente(
+        SOLICITACAO,
+        {
+          ...cliente,
+          compras: [{ ...cliente.compras[0]!, fechadoEm }],
+        },
+        AGORA,
+      );
+      expect(resposta.texto).toContain('Ticket nº 120 — 10/10/2026');
+      expect(resposta.texto).toContain('*1 a 1*');
+    },
+  );
+  it.each([null, 'sem data', '2026-02-30T10:00:00'])(
+    'não inventa data %s e lista vazia não mantém seleção',
+    (fechadoEm) => {
+      const cliente = perfil();
+      const resposta = responderConsultaFinanceiraCliente(
+        SOLICITACAO,
+        {
+          ...cliente,
+          compras: [{ ...cliente.compras[0]!, fechadoEm }],
+        },
+        AGORA,
+      );
+      expect(resposta.texto).toContain('data não informada');
+      expect(
+        responderConsultaFinanceiraCliente(SOLICITACAO, { ...cliente, compras: [] }, AGORA)
+          .listaCompras,
+      ).toBeUndefined();
+    },
+  );
   it('detalha valores históricos e preserva desconto, sem recalcular quantidade × preço', () => {
     const resposta = responderConsultaFinanceiraCliente(
       { ...SOLICITACAO, tipo: 'detalhes', compraId: 120 },
@@ -84,7 +233,9 @@ describe('resposta financeira determinística', () => {
       AGORA,
     );
     expect(resposta.texto).toMatch(/-R\$\s*19,90/);
-    expect(resposta.texto).toContain('conta-corrente informado pelo Consumer');
+    expect(resposta.texto).toContain('Saldo registrado na sua conta da loja');
+    expect(resposta.texto).toContain('Informações atualizadas até');
+    expect(resposta.texto).not.toMatch(/Consumer|backup|backend|\bIA\b|humano/i);
     expect(resposta.texto).not.toContain('Você deve');
   });
   it.each([
@@ -123,6 +274,7 @@ describe('resposta financeira determinística', () => {
       AGORA,
     );
     expect(resposta.exigeHumano).toBe(true);
-    expect(resposta.texto).toContain('Não vou estimar valores');
+    expect(resposta.texto).toContain('Nossa equipe vai conferir');
+    expect(resposta.texto).not.toMatch(/R\$|backup|backend|\bIA\b|humano/i);
   });
 });

@@ -6,7 +6,7 @@ import {
 } from './contrato-schema-consumer';
 import type { ExtracaoConsumer } from './extrator-consumer-isolado';
 import {
-  complementarTelefonesContatos,
+  complementarDadosContatos,
   lerComplementosContatos,
 } from './complementos-contatos-consumer';
 
@@ -70,7 +70,7 @@ export class ProjecaoConsumerSqlite {
       try {
         const existente = this.buscarPorChecksum(importacao.lojaId, importacao.checksum);
         if (existente !== undefined) {
-          const contatosComplementados = complementarTelefonesContatos(
+          const contatosComplementados = complementarDadosContatos(
             this.banco,
             existente.id,
             importacao.grupos.contatos,

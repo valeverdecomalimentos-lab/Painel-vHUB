@@ -13,9 +13,9 @@ export function EditorPublicacaoCardapio({ valor, onChange, ocupado }: Props): R
   const hoje = dataOperacionalAtendimento(Date.now());
   return (
     <fieldset className="mt-4 rounded border border-border p-3" disabled={ocupado}>
-      <legend className="px-2 text-sm font-medium">Publicação diária e pedidos</legend>
+      <legend className="px-2 text-sm font-medium">Publicação diária do cardápio</legend>
       <label className="block text-sm" htmlFor="data-cardapio">
-        Data do cardápio e das opções
+        Data do cardápio
       </label>
       <input
         className="mt-2 rounded border border-input bg-background p-2"
@@ -30,28 +30,41 @@ export function EditorPublicacaoCardapio({ valor, onChange, ocupado }: Props): R
         Horário da loja: São Paulo. Hoje: {hoje}. Só a publicação de hoje é enviada; salvar o menu
         não renova uma data antiga.
       </p>
-      <label className="mt-3 block text-sm" htmlFor="opcoes-pedidos-dia">
-        Opções e regras de pedidos do dia
-      </label>
-      <textarea
-        className="mt-2 min-h-40 w-full rounded border border-input bg-background p-2 text-sm"
-        id="opcoes-pedidos-dia"
-        maxLength={3000}
-        value={valor.opcoesPedidos}
-        onChange={(e) => {
-          onChange({ ...valor, opcoesPedidos: e.target.value });
-        }}
-        placeholder="Cadastre QT, EX e RF, os pratos e preços de hoje, quais incluem fritas ou aipim e as opções de salada. Informe unidades/kg, tamanhos e sabores. Especifique quais bebidas são para entrega ou consumo local."
-      />
       <p className="mt-2 text-xs text-muted-foreground">
-        Estas opções orientam a resposta de delivery. O pedido, o preço final e a disponibilidade
-        dependem de confirmação humana. Sem data, o cardápio não é publicado.
+        Os pratos e opções publicados orientam o delivery. A orientação da IA fica em Configurações
+        → Inteligência artificial. O pedido, o preço final e a disponibilidade dependem de
+        confirmação humana. Sem data, o cardápio não é publicado.
       </p>
       {valor.data === '' || valor.data === hoje ? null : (
         <p className="mt-2 text-sm" role="status">
           Esta publicação não é de hoje e não será enviada aos clientes agora.
         </p>
       )}
+    </fieldset>
+  );
+}
+export function EditorContinuacaoPedido({ valor, onChange, ocupado }: Props): React.JSX.Element {
+  return (
+    <fieldset className="mt-5 rounded-xl border border-border p-4" disabled={ocupado}>
+      <legend className="px-2 text-sm font-semibold">Depois da prévia do pedido</legend>
+      <label className="campo-formulario" htmlFor="mensagem-apos-confirmacao">
+        Continuação após a confirmação do pedido
+      </label>
+      <textarea
+        className="entrada-formulario min-h-24"
+        id="mensagem-apos-confirmacao"
+        maxLength={800}
+        onChange={(e) => {
+          onChange({ ...valor, mensagemAposConfirmacao: e.target.value });
+        }}
+        placeholder="Ex.: Também temos suco natural e refrigerante. Quer acrescentar algum?"
+        value={valor.mensagemAposConfirmacao ?? ''}
+      />
+      <p className="mt-2 text-xs text-muted-foreground">
+        Esta mensagem vai junto da notinha, quando o pedido é recebido automaticamente. Exemplo:
+        “Também temos suco natural e refrigerante. Quer acrescentar algum?”. Esse texto não adiciona
+        itens, não confirma preço ou disponibilidade e o pedido continua para conferência da equipe.
+      </p>
     </fieldset>
   );
 }

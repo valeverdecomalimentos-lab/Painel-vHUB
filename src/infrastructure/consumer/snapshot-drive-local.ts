@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { basename, dirname, join, resolve } from 'node:path';
 import type { SnapshotConsumerDrive } from '@contracts/operacoes-integracoes';
 import { baixarBackupDrivePublico, type BackupDriveBaixado } from './google-drive-publico';
+import { lerDataOrigemBackupFirebird } from './origem-backup-firebird';
 
 const DURACAO_RETENCAO_MS = 7 * 24 * 60 * 60 * 1_000;
 const LIMITE_SNAPSHOTS = 2;
@@ -63,7 +64,9 @@ export class SnapshotDriveLocal {
         throw new Error('Não há snapshot Consumer preparado para a loja ativa.');
       const caminhoArquivo = join(diretorio, `${snapshot.sha256}.backup`);
       await validarArquivoArmazenado(caminhoArquivo, snapshot);
-      return { ...snapshot, caminhoArquivo };
+      const backupEm =
+        (await lerDataOrigemBackupFirebird(caminhoArquivo)) ?? snapshot.backupEm ?? null;
+      return { ...snapshot, backupEm, caminhoArquivo };
     });
   }
 
@@ -82,7 +85,8 @@ export class SnapshotDriveLocal {
     const existente = manifesto.snapshots.find((snapshot) => snapshot.sha256 === baixado.sha256);
     const armazenadoEm = existente?.armazenadoEm ?? new Date(this.agora()).toISOString();
     const snapshot: RegistroSnapshot = existente ?? {
-      backupEm: baixado.backupEm ?? null,
+      backupEm:
+        (await lerDataOrigemBackupFirebird(baixado.caminhoArquivo)) ?? baixado.backupEm ?? null,
       armazenadoEm,
       nomeArquivo: baixado.nomeArquivo,
       sha256: baixado.sha256,

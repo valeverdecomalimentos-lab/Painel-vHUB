@@ -1,8 +1,44 @@
 # Registro de Decisões — Painel vHUB
 
+Em 2026-10-22, o proprietário trouxe conversa de pedido interrompido e solicitou interpretação e
+padronização com acumulação de campos, atendimento por etapas como alternativa e retirada sem
+pergunta de pagamento. O [ADR-0039](../decisions/0039-pedido-natural-incremental-e-pagamento-na-retirada.md)
+registra a política dos novos QT, quantidade antecipada, observações negativas e endereço/PIX
+locais, preservando campos anteriores, identidade, pausas humanas e dados pessoais fora do provedor.
+
+Em 2026-10-22, o proprietário reiterou interpretação de pedidos difíceis, dúvidas sobre dados
+existentes e uma única versão do hortifruti, com original e atendimento local quando faltar IA.
+O [ADR-0038](../decisions/0038-ia-em-duvidas-e-pedidos-sem-duplicacao.md) limita a IA a escolhas
+validadas e seleção de fatos públicos, preservando vínculo/endereço fora do provedor e conferências
+adicionais com atendente. Não inventar quantidade, estoque, preço ou recebimento.
+
+Em 2026-10-20, o proprietário pediu cozinha somente após a montagem, menos ações visíveis, retirada
+da linha do tempo e várias quentinhas distintas na mesma comanda. Decisão registrada no
+[ADR-0037](../decisions/0037-cozinha-apos-montagem-e-varias-quentinhas.md). Rascunhos e histórico
+permanecem preservados; impressão manual incompleta continua por escolha explícita.
+
+Complemento de 2026-10-20: proprietário autorizou receber o pedido ao mostrar a prévia, anexar a
+continuação diária e enviar aviso único de produção após a impressão manual da comanda, conforme
+[ADR-0036](../decisions/0036-previa-recebida-producao-e-operacao-compacta.md). Correções e extras são
+preservados antes/depois do corte; restrições exigem conferência humana. Alertas Windows e cartões
+compactos para pratos/clientes foram solicitados na mesma decisão.
+
+Complemento de 2026-10-16: proprietário autorizou saldo devedor e últimas dez compras vinculados
+ao número atual verificado do WhatsApp. [ADR-0030](../decisions/0030-consulta-financeira-e-origem-backup-manual.md)
+aceita origem nativa do backup manual, mantendo vínculo único, geração do canal e limite de 48 horas.
+Não autoriza consulta de terceiros nem transforma monitor do Drive em escuta do Firebird vivo.
+
+Complemento no mesmo ADR: proprietário especificou resumo numerado de 1 a 10, apenas ticket/data,
+e abertura de itens/valores pela posição escolhida. Contexto durável e limitado à lista apresentada;
+nova base/sessão exige nova consulta, sem ampliar acesso financeiro.
+
 Complemento aceito em 2026-10-10: publicação diária editável, pedidos com finalização humana,
 validade financeira de origem e acompanhamento diário de backup estão no
 [ADR-0016](../decisions/0016-validade-consumer-e-pedidos-assistidos.md).
+
+Complemento de 2026-10-11: o proprietário pediu seleção contextual de pratos, IA para escolhas e
+observações preservadas até a cozinha. O [ADR-0019](../decisions/0019-pedidos-contextuais-ia-e-comanda.md)
+mantém finalização humana, resumo determinístico e impressão manual; não autoriza produção automática.
 
 > Registro das decisões humanas que governam a arquitetura. D-01 a D-10 foram concluídas em
 > 2026-09-28; mudanças materiais exigem reabertura do ADR correspondente.
@@ -227,6 +263,12 @@ Cada alteração recebe confirmação determinística e só pode ser revertida p
 A chave do provedor é do cliente e fica armazenada localmente. Intenções de baixo risco podem usar
 modelo local ou híbrido. A indisponibilidade de IA não pode interromper as demais automações.
 
+Complemento de 2026-10-11: Gemini atual e IA local futura usam a porta limitada de pedidos do
+ADR-0019. Após falha reportada, o proprietário pediu opções de modelos válidos. A consulta do
+catálogo é explícita, com escolha/salvamento/teste separados e diagnóstico sanitizado; não escolhe
+ou habilita modelo automaticamente nem muda a política de credenciais. Ver complemento no
+[ADR-0019](../decisions/0019-pedidos-contextuais-ia-e-comanda.md).
+
 ### D-06 — Licença, ativação e offline
 
 O produto será vendido como licença vitalícia distribuída a clientes pagantes, sem ativação em runtime.
@@ -245,7 +287,10 @@ com restauração em área temporária.
 
 vHUB permanece no ícone do programa e nos créditos de rodapé. A identidade visual operacional deve
 ser configurável pela loja. Vale Verde pode ser usada somente como exemplo de configuração, jamais
-como identidade fixa. O ícone oficial `Void-Cla` continua pendente de fornecimento pelo proprietário.
+como identidade fixa. O ícone oficial `Void-Cla` foi recebido e preservado; sua fonte usada no empacotamento está registrada na matriz
+de prontidão. Complemento de 2026-10-11: o proprietário pediu perfil com logo/contatos reutilizados
+na impressão, organização por abas e catálogo diário por slots. Ver ADR-0018; impressão manual de
+cardápio não confirma pedidos nem constitui comanda de produção.
 
 ### D-09 — Regras financeiras não comprovadas
 
@@ -277,3 +322,142 @@ Git, logs ou diagnóstico; restauração informa o conteúdo.
 Pacote técnico aceito no ADR-0013: recuperação local protegida, exportação portátil apenas de
 configuração não sensível e reconexão por QR. Credenciais e sessão não são portáteis e nunca entram
 na pasta pública do Consumer.
+
+### Complemento — gestão humana de pedidos
+
+Em 2026-10-11, o proprietário pediu identificação legível, concluídos, histórico e edição humana
+de pedidos. Gestão local aceita no [ADR-0020](../decisions/0020-identificacao-e-gestao-humana-pedidos.md),
+sem nova autoridade financeira, envio automático, exclusão ou integração Firebase implícita.
+
+### Complemento — comanda e dados do pedido
+
+Em 2026-10-12, após aprovar impressão física anterior, o proprietário pediu comanda compacta,
+campos destacados, endereço cadastrado quando disponível e escolha PIX/débito/crédito/dinheiro.
+Aceito no [ADR-0021](../decisions/0021-comanda-cozinha-endereco-e-pagamento.md): endereço por
+telefone atual único e backup vigente; pagamento é só preferência, nunca prova de recebimento.
+Comanda/prévia continuam separadas do cardápio e dependem de aprovação humana.
+
+### Complemento — pedidos dinâmicos e hortifruti
+
+Em 2026-10-12, proprietário pediu menos perguntas, alternativas independentes e distinção de
+restaurante/hortifruti no delivery, mantendo confirmação humana. Aceito no
+[ADR-0022](../decisions/0022-pedidos-dinamicos-restaurante-e-hortifruti.md). Consulta própria diária
+mantém verificação do telefone/sessão e origem até 48h; não autoriza financeiro por nome nem acesso
+vivo implícito ao Firebird. Loja ativa já estava habilitada, mas a projeção local não tinha origem
+vigente comprovada; leitura diagnóstica não mudou configuração/dados nem dispensou o bloqueio.
+
+Ainda em 2026-10-12, proprietário reproduziu falha ao responder batata, pediu comandos destacados,
+guarnição/salada por etapa e navegação por números ou solicitações escritas. Complemento aceito no
+ADR-0022: resolvedor/evidência comuns, sem mudar snapshot, confirmação humana ou retomar handoff
+implicitamente. Mensagens e limites pertencem a Pedidos assistidos.
+
+### Complemento — encerrar atendimento e retomar bot
+
+Em 2026-10-12, o proprietário autorizou a opção conjunta confirmada ao concluir/cancelar um pedido.
+Complemento no ADR-0020: comando opcional, inicialmente desmarcado, com gravação atômica do pedido
+e retomada individual. Não libera outros contatos, remove supressão/preferências nem envia agora.
+Pedidos já encerrados não são retomados retroativamente; sua pausa exige a ação individual existente.
+
+### Complemento — MENU e continuidade da espera
+
+Em 2026-10-12, proprietário autorizou MENU em todos os estados de atendimento próprio e escolheu
+**uma mensagem após cinco minutos e respostas ao cliente**, sem lembretes periódicos. Aceito no
+[ADR-0023](../decisions/0023-reinicio-menu-e-continuidade-ia.md), validado em 2026-10-13. Assumir
+pausa a ajuda; MENU não apaga histórico/pedidos confirmados, cotas ou preferências. IA continua
+estruturada e não recebe financeiro/PII; telefone/snapshot financeiro mantêm seus gates.
+
+### Complemento — rascunho abandonado
+
+Em 2026-10-13, proprietário confirmou proposta de preservar rascunho ao voltar com oi/olá,
+oferecer Continuar/Recomeçar/Atendente e testar abandono em cada etapa. Aceito no
+[ADR-0024](../decisions/0024-retomada-segura-rascunho-abandonado.md), sem novos disparos automáticos.
+Não confundir decisão de continuar com confirmação final; reconferir publicação e preservar notas,
+histórico, preferência e revisão humana. Retenção permanece a existente.
+
+### Complemento — hortifruti simplificado sem IA
+
+Em 2026-10-13, proprietário pediu lista → entrega/retirada → endereço necessário → pagamento,
+sem IA nesse setor. Aceito no [ADR-0025](../decisions/0025-hortifruti-simplificado-sem-ia.md):
+forma válida com campos completos encaminha o resumo, sem observação/CONFIRMAR extras do cliente.
+Não é aprovação comercial nem pagamento recebido; revisão da loja e impressão manual permanecem.
+Restaurante conserva o roteiro. Regras e exceções pertencem ao dono de Pedidos assistidos.
+
+### Complemento — pedido livre e menos perguntas
+
+Em 2026-10-13, o proprietário pediu aceitar texto livre do hortifruti sem obrigar formato, ou
+interpretar por IA, e reduzir perguntas opcionais do restaurante. O `asa.txt` preenchido foi
+relido como evidência local; não copiar conversas/PII reais para testes, documentos ou grafo.
+Aceito no [ADR-0026](../decisions/0026-pedido-livre-hortifruti-e-menos-perguntas.md): guardar texto
+literal, aproveitar solicitação anterior ao setor e continuar modalidade/endereço/pagamento.
+Não inferir produto/quantidade/unidade; IA permanece fora do hortifruti. Restaurante aceita 1qt,
+não repete formato já informado e vai da salada à modalidade, permitindo observação sem pergunta
+obrigatória. Preservar notas e rascunhos antigos; silêncio/mídia não confirmam. Aprovação comercial
+e impressão manual permanecem humanas. Regras e exceções pertencem a Pedidos assistidos.
+
+### Complemento — tradução limitada, pausa da equipe e linguagem
+
+Proprietário autorizou manter o roteiro automático e usar IA como tradutora de mensagens difíceis,
+restrita ao publicado, e pausar a conversa por dez minutos renováveis ao responder diretamente no
+WhatsApp. Aceito nos ADRs [0027](../decisions/0027-ia-tradutora-de-pedidos.md) e
+[0028](../decisions/0028-pausa-por-mensagem-do-atendente.md), complementando somente as restrições
+indicadas dos ADRs anteriores. Lista literal continua funcionando sem IA. Publicações e efeitos
+precisam reconferir intervenção; pedidos, preferências e pausas permanentes são preservados.
+Em 2026-10-15, autorizou naturalizar mensagens sem detalhes internos, sem antecipar confirmação
+comercial, pagamento recebido, início do preparo ou entrega. Textos personalizados salvos são mantidos.
+
+### Complemento — impressora salva por loja
+
+Em 2026-10-15, proprietário pediu salvar e poder trocar impressora para eliminar seleção a cada
+impressão. Aceito no [ADR-0029](../decisions/0029-impressora-salva-por-loja.md): fila explícita por
+loja, impressão ainda manual, sem mudar padrão do Windows ou imprimir pedido na chegada.
+Modo diálogo continua removendo seleção; nome ausente/falha não troca nem repete automaticamente.
+
+### Complemento — seleção financeira por criação
+
+Decisão financeira de 2026-10-16: o proprietário determinou ignorar excluídos e escolher, em
+duplicados ativos do mesmo telefone, o cadastro mais recente. Aceita no
+[ADR-0031](../decisions/0031-cadastro-ativo-mais-recente-no-financeiro.md), somente por DATAINSERT
+comprovado e único. Ausência, invalidade ou empate mantém bloqueio. Não mesclar contas; origem,
+sessão, geração e demais gates continuam obrigatórios. Donos: Atendimento e Fonte Consumer.
+
+### Complemento — pedido incompleto e escolhas agrupadas
+
+Em 2026-10-17, proprietário autorizou impressão manual sem modalidade, pagamento ou confirmação
+final do cliente e pediu mais interpretação, com atendimento independente de IA disponível.
+Aceito no [ADR-0032](../decisions/0032-liberacao-manual-de-pedido-e-escolhas-agrupadas.md): equipe
+libera rascunho com conteúdo, com pendências visíveis e origem humana, pausa e auditoria atômicas.
+IA/local aproveitam escolhas explícitas agrupadas, recusando negação/incerteza/conflitos sem
+inventar dados ou recebimento. Não habilitar IA nem efeitos externos automaticamente.
+
+### Complemento — quentinha, entrega/retirada e troco
+
+Em 2026-10-17, proprietário esclareceu que o restaurante atende delivery/retirada de quentinhas
+de tamanho único. Aceito no [ADR-0033](../decisions/0033-quentinha-delivery-e-troco.md): pular formato,
+pedir quantidade, encaminhar reservas a pessoa e distinguir dinheiro para informação de troco.
+Demais pagamentos usam maquininha que acompanha entregas. Política configurável por publicação,
+sem converter pedidos antigos ou inferir pagamento/troco ausentes. Tamanhos futuros ficam pendentes.
+
+### Complemento — distinção visual de clientes e pedidos
+
+Em 2026-10-15, proprietário pediu separar nomes, perfis e comandas por destaque e cores porque
+o painel estava excessivamente branco. Ajuste de apresentação dentro dos ADRs 0003/0018, sem
+nova decisão arquitetural: estados também escritos, temas claro/escuro, saldos sem interpretação
+por cor e impressão térmica preservada. Regras pertencem a Identidade da loja.
+
+### Complemento — atualização Consumer e rascunho impresso
+
+Em 2026-10-19, o proprietário autorizou reutilizar a pasta Drive e a credencial Firebird protegida
+já informadas, para tentar atualizar a projeção Consumer toda vez que o vHUB abrir. Aceito no
+[ADR-0034](../decisions/0034-atualizacao-automatica-consumer-e-rascunho.md): falha conserva o último
+snapshot fechado, sem Firebird de produção ou segredo em log. Endereço segue telefone verificado e
+o cadastro ativo mais recente único. Rascunho com conteúdo pode ser impresso manualmente identificado,
+e cancelamento/conclusão usam confirmação por botão sem checkbox ou retomada automática do bot.
+
+### Complemento — perfis comportamentais e campanhas manuais
+
+Em 2026-10-23, o proprietário pediu análise do perfil de consumo e campanhas para o fim de semana.
+Aceito no [ADR-0040](../decisions/0040-perfis-comportamentais-e-campanhas-manuais.md): histórico local
+completo do snapshot para comportamento, caderno para revisão e divulgação manual com seleção,
+teste, confirmação, fila separada, recuperação e relatório. Implementa a preferência inicial
+revisada em 05/10 do ADR-0008 sem apagar recusas. Retenção autônoma não é conectada por esta tarefa;
+nenhum envio comercial foi feito durante implementação/testes.

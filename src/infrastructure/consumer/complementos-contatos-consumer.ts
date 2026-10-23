@@ -2,8 +2,20 @@ import type { DatabaseSync } from 'node:sqlite';
 
 type RegistroConsumer = Readonly<Record<string, boolean | number | string | null>>;
 const CAMPOS_TELEFONE = ['telefonePrincipal', 'telefoneRecados'] as const;
+const CAMPOS_COMPLEMENTARES = [
+  ...CAMPOS_TELEFONE,
+  'criadoEm',
+  'endereco',
+  'numero',
+  'bairro',
+  'complemento',
+  'cidade',
+  'uf',
+  'cep',
+  'referencia',
+];
 
-export function complementarTelefonesContatos(
+export function complementarDadosContatos(
   banco: DatabaseSync,
   snapshotId: number,
   contatos: readonly RegistroConsumer[],
@@ -18,35 +30,42 @@ export function complementarTelefonesContatos(
   if (anteriores.length !== contatos.length)
     throw new Error('Contagens de contatos divergentes no mesmo backup.');
   const novos = new Map(contatos.map((c) => [String(c['id']), c]));
+  const complementos = lerComplementosContatos(banco, snapshotId);
   let quantidade = 0;
   for (const anterior of anteriores) {
-    const base = JSON.parse(anterior.registro_json) as RegistroConsumer;
+    const registroBase = JSON.parse(anterior.registro_json) as RegistroConsumer;
+    const confirmado = complementos.get(anterior.chave);
+    if (
+      confirmado &&
+      Object.keys(confirmado).some(
+        (campo) => confirmado[campo] !== novos.get(anterior.chave)?.[campo],
+      )
+    )
+      throw new Error('Complemento já confirmado diverge da extração.');
+    const base = { ...registroBase, ...confirmado };
     const novo = novos.get(anterior.chave);
     if (!novo || Object.keys(base).some((campo) => base[campo] !== novo[campo]))
       throw new Error('O mesmo backup produziu dados diferentes; complemento recusado.');
-    if (CAMPOS_TELEFONE.every((campo) => Object.hasOwn(base, campo))) continue;
-    const complemento = JSON.stringify(
-      Object.fromEntries(
-        CAMPOS_TELEFONE.map((campo) => {
+    const faltantes = CAMPOS_COMPLEMENTARES.filter(
+      (campo) => !Object.hasOwn(base, campo) && Object.hasOwn(novo, campo),
+    );
+    if (!faltantes.length) continue;
+    const complemento = JSON.stringify({
+      ...complementos.get(anterior.chave),
+      ...Object.fromEntries(
+        faltantes.map((campo) => {
           const valor = novo[campo];
           if (valor !== null && typeof valor !== 'string')
-            throw new Error('Telefone Consumer inválido.');
+            throw new Error('Dado complementar Consumer inválido.');
           return [campo, valor];
         }),
       ),
-    );
-    const existente = banco
-      .prepare(
-        'SELECT registro_json FROM complementos_contatos_consumer WHERE snapshot_id = ? AND chave = ?',
-      )
-      .get(snapshotId, anterior.chave) as Readonly<{ registro_json: string }> | undefined;
-    if (existente && existente.registro_json !== complemento)
-      throw new Error('Complemento já confirmado diverge da extração.');
+    });
     quantidade += Number(
       banco
         .prepare(
           `INSERT INTO complementos_contatos_consumer (snapshot_id, chave, registro_json)
-      VALUES (?, ?, ?) ON CONFLICT (snapshot_id, chave) DO NOTHING`,
+      VALUES (?, ?, ?) ON CONFLICT (snapshot_id, chave) DO UPDATE SET registro_json = excluded.registro_json`,
         )
         .run(snapshotId, anterior.chave, complemento).changes,
     );
@@ -70,13 +89,13 @@ export function lerComplementosContatos(
         typeof registro !== 'object' ||
         registro === null ||
         Array.isArray(registro) ||
-        Object.keys(registro).length !== 2 ||
-        !CAMPOS_TELEFONE.every((c) => Object.hasOwn(registro, c))
+        !Object.keys(registro).length ||
+        !Object.keys(registro).every((c) => CAMPOS_COMPLEMENTARES.includes(c))
       )
-        throw new Error('Complemento de telefone inválido.');
+        throw new Error('Complemento de contato inválido.');
       const complemento = registro as RegistroConsumer;
       if (Object.values(complemento).some((v) => v !== null && typeof v !== 'string'))
-        throw new Error('Complemento de telefone inválido.');
+        throw new Error('Complemento de contato inválido.');
       return [l.chave, complemento];
     }),
   );

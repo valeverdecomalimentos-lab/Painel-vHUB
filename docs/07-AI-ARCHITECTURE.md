@@ -52,8 +52,9 @@ infraestrutura e nunca retorna ao preload/renderer nem entra em prompt, log ou d
 
 O primeiro incremento de configuração aceita a chave no renderer, transporta-a uma única vez pelo
 preload até o cofre e nunca devolve seu valor. `safeStorage` protege o conteúdo no perfil Windows;
-a interface recebe somente estado e data. Resolução para uso futuro permanece restrita à
-infraestrutura. Modelo, orçamento, teste do provider e chamadas reais continuam pendentes.
+a interface recebe somente estado e data. Naquela primeira fatia, modelo, orçamento, teste e
+chamadas ainda estavam pendentes. A conexão posterior de pedidos está descrita no incremento
+ADR-0019 abaixo; resolução de credencial permanece restrita à infraestrutura, sem orçamento monetário.
 
 Troca ou fallback entre modelos não repete mensagem. Se nenhum provider estiver disponível, menu,
 respostas rápidas, ferramentas determinísticas, opt-out e handoff continuam funcionando.
@@ -156,7 +157,45 @@ irrelevante, saldo, PIX, dump de clientes ou banco.
 - D-09 mantém cobrança assistida e permite consulta determinística de saldo próprio.
 - ADR-0015 define menu, catálogo, estoque zero, PIX e handoff.
 
-## Próximo uso
+## Incremento conectado e próximo uso
 
-Criar contratos de ferramentas, estado da conversa, fakes de Gemini/OpenAI e conjunto de avaliação.
-Integração real começa somente após testes determinísticos e de isolamento estarem verdes.
+O [ADR-0019](decisions/0019-pedidos-contextuais-ia-e-comanda.md) conecta interpretação opcional de
+pedidos estruturados com BYOK, modelo/contexto configurados, reserva persistida e fallback por etapas.
+Gemini é o padrão; servidor local compatível aceita somente endpoint loopback, sem chave ou troca
+automática para nuvem. A indisponibilidade do servidor não bloqueia atendimento determinístico.
+Não é agente geral com ferramentas: extrai escolhas verificadas e conserva confirmação humana.
+Donos dos parâmetros, payload e operação: [Pedidos assistidos](domains/pedidos-assistidos.md).
+O incremento registra classificação de resultado/provider, sem texto bruto; não mede custo real
+nem promete memória de conversa ou precisão da conta externa. Gemini possui catálogo sob demanda
+e diagnóstico sanitizado; um ensaio real sintético confirmou geração estruturada. Outros providers,
+ciclo completo no WhatsApp e equipamento exigem piloto; evidências no documento proprietário.
+Gestão humana do [ADR-0020](decisions/0020-identificacao-e-gestao-humana-pedidos.md) suspende automação
+ao editar e exige nova revisão. Rótulo administrativo de cliente não entra no provider nem concede
+acesso financeiro. Conclusão e histórico não geram efeitos externos.
+
+O [ADR-0023](decisions/0023-reinicio-menu-e-continuidade-ia.md) acrescenta ações estruturadas de
+resposta contextual durante espera autorizada e novas entradas. Reusa cofre, providers e orçamento,
+sem texto comercial livre do modelo. Geração, sequência local, pedido/configuração e preferências
+invalidam respostas antigas; MENU mantém histórico e Assumir pausa a ajuda. Uma mensagem após
+cinco minutos, sem lembretes periódicos nem acesso financeiro pelo provider.
+
+O [ADR-0027](decisions/0027-ia-tradutora-de-pedidos.md) acrescenta organização literal opcional do
+hortifruti, preservando original e sem inventar separação/quantidade/unidade. Em falha, o roteiro
+automático continua. O [ADR-0028](decisions/0028-pausa-por-mensagem-do-atendente.md) acrescenta
+pausa temporária por mensagem própria externa aos envios identificados do aplicativo. Ambos
+mantêm dados mínimos, cotas e autorização comercial fora do modelo; regras pertencem aos donos.
+
+O [ADR-0038](decisions/0038-ia-em-duvidas-e-pedidos-sem-duplicacao.md) amplia o seletor estruturado
+para fatos públicos cadastrados da loja e roteiro por setor, inclusive dúvidas durante montagem.
+Não é acesso geral ao programa: IDs conhecidos são resolvidos localmente, preservando o pedido e
+a pergunta pendente. Perfil público entra na assinatura reconferida até o envio. Interpretação de
+pedido admite erro próximo de opção única e SEM TROCO afirmativo sem números; valores e perfil do
+cliente ficam fora do provedor. Hortifruti mostra uma versão validada ou o original. Regras e
+limites operacionais pertencem a Pedidos assistidos; provedor real do novo fluxo exige piloto.
+
+O [ADR-0039](decisions/0039-pedido-natural-incremental-e-pagamento-na-retirada.md) acumula campos
+verificados entre mensagens e prioriza o roteiro local quando ele já compreendeu o texto. A IA
+recebe quantidade pendente, sem observações pessoais ou endereço; logradouros são bloqueados e
+endereço parcial fica apenas no pedido local. Quantidade ausente ou acompanhamento recusado não
+são inferidos. Perguntas seguintes e impressão usam os campos canônicos validados. Novos QT
+capturam pagamento opcional na retirada, sem confirmar recebimento ou alterar financeiro Consumer.

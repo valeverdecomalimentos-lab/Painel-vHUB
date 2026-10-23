@@ -107,3 +107,8 @@ function validarTabela(banco: DatabaseSync, tabela: TabelaAtendimento): void {
 function falharSchema(estado: 'corrompida' | 'incompleta' | 'incompatível'): never {
   throw new Error(`A base local de atendimento está ${estado}.`);
 }
+export function validarRetencaoAtendimento(valor: number): number {
+  if (!Number.isSafeInteger(valor) || valor <= 0)
+    throw new Error('Política de retenção do atendimento inválida.');
+  return valor;
+}

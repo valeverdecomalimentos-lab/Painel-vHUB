@@ -1,5 +1,9 @@
 import { join } from 'node:path';
-import { BrowserWindow, dialog, ipcMain, Notification } from 'electron';
+import { registrarCampanhas } from './registrar-campanhas';
+import { dialog, ipcMain } from 'electron';
+import { notificarAtualizacaoConsumer } from './notificacao-consumer';
+import { criarNotificadorPedidos } from './notificacao-pedidos';
+import { criarAvisosProducaoWhatsapp } from './avisos-producao-whatsapp';
 import pino from 'pino';
 import {
   ATENDIMENTO_CONFIGURACAO_OBTER_CHANNEL,
@@ -21,25 +25,37 @@ import type {
   ResultadoOperacao,
   StatusWhatsapp,
 } from '@contracts/operacoes-integracoes';
-import { FalhaDrivePublico, FalhaRestauracaoConsumer } from '@infrastructure/consumer';
+import { falhaIntegracao as falha } from './falhas-integracoes';
 import { AdapterWhatsappWeb, FalhaWhatsappWeb } from '@infrastructure/whatsapp';
 import {
   ContextoOperacionalLocal,
-  FalhaCofreCredenciaisConsumer,
-  FalhaMidiaCardapio,
   RepositorioMidiaCardapio,
   type FonteContextoOperacional,
 } from '@infrastructure/configuracao';
 import { PersistenciaAtendimentoSqlite } from '@infrastructure/persistencia';
 import { AtendimentoWhatsapp } from './atendimento-whatsapp';
+import { aguardarDrenagemAtendimento } from './aguardar-drenagem-atendimento';
+import { IdentificarContatosAtendimento } from './identificar-contatos-atendimento';
 import { registrarControleConversas } from './registrar-controle-conversas';
+import { registrarPerfilLoja } from './registrar-perfil-loja';
+import { registrarImpressaoCardapio } from './registrar-impressao-cardapio';
+import { registrarPedidosAtendimento } from './registrar-pedidos-atendimento';
+import { registrarIaPedidos } from './registrar-ia-pedidos';
+import { criarFerramentasIaOperacionais } from './criar-assistente-pedido';
+import { criarConsultaEnderecoPedido } from './criar-consulta-endereco-pedido';
+import { criarConsultaFinanceiraWhatsapp } from './criar-consulta-financeira-whatsapp';
+import { obterCamposCardapio, obterPersonalizacaoMenu } from './estado-editor-atendimento';
 import { IntegracoesConsumer } from './integracoes-consumer';
-import { converterStatusWhatsapp, criarStatusWhatsappDesconectado } from './status-whatsapp';
+import {
+  converterStatusWhatsapp,
+  criarStatusWhatsappDesconectado,
+  publicarStatus,
+} from './status-whatsapp';
 
 let whatsapp: AdapterWhatsappWeb | null = null;
 let lojaWhatsapp: string | null = null;
 let pararObservacao: (() => void) | null = null;
-let pararMensagens: (() => void) | null = null;
+let pararMensagens: (() => Promise<void>) | null = null;
 let diretorioDados = '';
 let operacaoWhatsapp: Promise<unknown> | null = null;
 let encerramentoIntegracoes: Promise<void> | null = null;
@@ -47,6 +63,7 @@ let contextoOperacional: FonteContextoOperacional | null = null;
 let integracoesConsumer: IntegracoesConsumer | null = null;
 let persistenciaAtendimento: PersistenciaAtendimentoSqlite | null = null;
 let atendimentoWhatsapp: AtendimentoWhatsapp | null = null;
+let encerrarCampanhas: (() => Promise<void>) | null = null;
 const logAtendimento = pino({ name: 'atendimento-whatsapp' });
 const LIMITE_DRENAGEM_ATENDIMENTO_MS = 30_000;
 
@@ -59,10 +76,7 @@ export function registrarIntegracoes(
   diretorioDados = diretorioUsuario;
   contextoOperacional = contexto;
   integracoesConsumer = new IntegracoesConsumer(diretorioUsuario, {
-    notificar: (mensagem) => {
-      if (Notification.isSupported())
-        new Notification({ title: 'Atualização Consumer — vHUB', body: mensagem }).show();
-    },
+    notificar: notificarAtualizacaoConsumer,
     falha,
     lojaAtiva: obterLojaAtiva,
     sucesso,
@@ -71,54 +85,89 @@ export function registrarIntegracoes(
   persistenciaAtendimento = new PersistenciaAtendimentoSqlite(
     join(diretorioUsuario, 'atendimento.sqlite'),
   );
+  const identificacao = criarIdentificacaoContatos(persistenciaAtendimento);
   atendimentoWhatsapp = new AtendimentoWhatsapp(persistenciaAtendimento, {
-    consultarFinanceiro: async (solicitacao) => {
-      const atual = whatsapp;
-      const sessaoCanalId = atual?.obterIdentificadorSessao();
-      const telefone = await atual?.obterTelefoneVerificado(solicitacao.contatoId);
-      if (
-        !telefone ||
-        atual !== whatsapp ||
-        lojaWhatsapp !== solicitacao.lojaId ||
-        integracoesConsumer === null
-      )
-        return {
-          texto:
-            'Não foi possível verificar o telefone desta conversa. Nenhum dado financeiro será divulgado. Aguarde um atendente.',
-          exigeHumano: true,
-        };
-      const resposta = await integracoesConsumer
-        .consultarFinanceiro({ ...solicitacao, contatoId: telefone })
-        .catch(() => {
-          logAtendimento.error(
-            { codigo: 'CONSULTA_FINANCEIRA_INDISPONIVEL' },
-            'Consulta Consumer indisponível; encaminhada para uma pessoa.',
-          );
-          return {
-            texto:
-              'Não foi possível consultar os dados financeiros com segurança. Aguarde um atendente.',
-            exigeHumano: true,
-          };
-        });
-      return { ...resposta, ...(sessaoCanalId === undefined ? {} : { sessaoCanalId }) };
-    },
+    notificarPedido: criarNotificadorPedidos(persistenciaAtendimento, obterLojaAtiva),
+    registrarContato: (loja, contato) => identificacao.registrarEntrada(loja, contato),
+    ...criarFerramentasIaOperacionais(
+      persistenciaAtendimento,
+      diretorioUsuario,
+      (consulta) =>
+        integracoesConsumer?.consultarCatalogoAtendimento(consulta.lojaId, consulta.termo) ??
+        Promise.resolve(undefined),
+    ),
+    consultarEnderecoPedido: criarConsultaEnderecoPedido({
+      registrarFalha: (codigo) => {
+        logAtendimento.warn({ codigo }, 'Endereço cadastrado indisponível; solicitar ao cliente.');
+      },
+      sessao: () => ({ lojaId: lojaWhatsapp, adapter: whatsapp }),
+      consultar: (loja, telefone) =>
+        integracoesConsumer?.obterEnderecoPorTelefone(loja, telefone) ?? Promise.resolve(undefined),
+    }),
+    consultarFinanceiro: criarConsultaFinanceiraWhatsapp({
+      sessao: () => ({ lojaId: lojaWhatsapp, adapter: whatsapp }),
+      consultar: async (solicitacao) => {
+        if (!integracoesConsumer) throw new Error('Consumer indisponível.');
+        return integracoesConsumer.consultarFinanceiro(solicitacao);
+      },
+      registrarFalha: () => {
+        logAtendimento.error(
+          { codigo: 'CONSULTA_FINANCEIRA_INDISPONIVEL' },
+          'Consulta Consumer indisponível; encaminhada para uma pessoa.',
+        );
+      },
+    }),
     registrarFalha: (codigo) => {
       logAtendimento.error({ codigo }, 'Falha sanitizada no atendimento pelo WhatsApp.');
     },
   });
 
-  registrarAtendimentoOperacional();
+  registrarAtendimentoOperacional(identificacao);
+  prepararCampanhas();
   registrarWhatsapp();
   integracoesConsumer.registrar();
 }
 
-function registrarAtendimentoOperacional(): void {
-  if (persistenciaAtendimento === null) throw new Error('Atendimento indisponível.');
-  registrarConfiguracaoAtendimento();
-  registrarControleConversas(persistenciaAtendimento, {
+function prepararCampanhas(): void {
+  if (!integracoesConsumer || !persistenciaAtendimento)
+    throw new Error('Integrações indisponíveis.');
+  encerrarCampanhas = registrarCampanhas({
+    diretorioUsuario: diretorioDados,
     lojaAtiva: obterLojaAtiva,
     validarAtivo: validarAplicativoAtivo,
+    consumer: integracoesConsumer,
+    persistencia: persistenciaAtendimento,
+    sessao: () => ({ lojaId: lojaWhatsapp, canal: whatsapp }),
   });
+}
+function criarIdentificacaoContatos(persistencia: PersistenciaAtendimentoSqlite) {
+  return new IdentificarContatosAtendimento(
+    persistencia,
+    (loja, telefones) =>
+      integracoesConsumer?.obterNomesPorTelefones(loja, telefones) ?? Promise.resolve(new Map()),
+    () => ({ lojaId: lojaWhatsapp, adapter: whatsapp }),
+  );
+}
+
+function registrarAtendimentoOperacional(identificacao: IdentificarContatosAtendimento): void {
+  if (persistenciaAtendimento === null) throw new Error('Atendimento indisponível.');
+  registrarConfiguracaoAtendimento();
+  const contextoDados = {
+    lojaAtiva: obterLojaAtiva,
+    validarAtivo: validarAplicativoAtivo,
+    diretorioUsuario: diretorioDados,
+    identificarContatos: identificacao.consultar.bind(identificacao),
+    ...criarAvisosProducaoWhatsapp(() => ({
+      lojaId: lojaWhatsapp,
+      canal: whatsapp,
+      atendimento: atendimentoWhatsapp,
+    })),
+  };
+  registrarIaPedidos(persistenciaAtendimento, contextoDados);
+  registrarPedidosAtendimento(persistenciaAtendimento, contextoDados);
+  registrarPerfilLoja(persistenciaAtendimento, contextoDados);
+  registrarImpressaoCardapio(persistenciaAtendimento, contextoDados);
+  registrarControleConversas(persistenciaAtendimento, contextoDados);
 }
 
 function registrarWhatsapp(): void {
@@ -216,28 +265,6 @@ async function obterConfiguracaoAtendimento(): Promise<
   }
 }
 
-function obterPersonalizacaoMenu(
-  menu: Pick<EstadoConfiguracaoAtendimento, 'saudacao' | 'rotulos'> | undefined,
-) {
-  if (!menu) return {};
-  return {
-    ...(menu.saudacao === undefined ? {} : { saudacao: menu.saudacao }),
-    ...(menu.rotulos === undefined ? {} : { rotulos: menu.rotulos }),
-  };
-}
-
-function obterCamposCardapio(
-  configuracao:
-    | Pick<EstadoConfiguracaoAtendimento, 'cardapioImagem' | 'cardapioTexto' | 'publicacaoCardapio'>
-    | undefined,
-) {
-  return {
-    cardapioImagem: configuracao?.cardapioImagem ?? null,
-    cardapioTexto: configuracao?.cardapioTexto ?? '',
-    publicacaoCardapio: configuracao?.publicacaoCardapio ?? null,
-  };
-}
-
 async function salvarConfiguracaoAtendimento(
   valor: unknown,
 ): Promise<ResultadoOperacao<EstadoConfiguracaoAtendimento>> {
@@ -271,45 +298,35 @@ function validarAplicativoAtivo(): void {
 export function encerrarIntegracoes(): Promise<void> {
   if (encerramentoIntegracoes !== null) return encerramentoIntegracoes;
   encerramentoIntegracoes = Promise.resolve().then(async () => {
-    pararMensagens?.();
-    pararMensagens = null;
+    await encerrarCampanhas?.();
     await operacaoWhatsapp;
-    await drenarAtendimentoAntesDeEncerrarCanal();
-    await integracoesConsumer?.encerrar();
-    persistenciaAtendimento?.fechar();
-    persistenciaAtendimento = null;
-    integracoesConsumer = null;
-    atendimentoWhatsapp = null;
+    try {
+      await drenarAtendimentoAntesDeEncerrarCanal();
+    } finally {
+      await integracoesConsumer?.encerrar();
+      persistenciaAtendimento?.fechar();
+      persistenciaAtendimento = null;
+      integracoesConsumer = null;
+      atendimentoWhatsapp = null;
+    }
   });
   return encerramentoIntegracoes;
 }
 
 async function drenarAtendimentoAntesDeEncerrarCanal(): Promise<void> {
   const drenagem = atendimentoWhatsapp?.encerrar() ?? Promise.resolve();
-  const drenou = await concluirDentroDoLimite(drenagem, LIMITE_DRENAGEM_ATENDIMENTO_MS);
-  if (!drenou) {
-    logAtendimento.warn(
-      { codigo: 'LIMITE_DRENAGEM_ATENDIMENTO' },
-      'A drenagem excedeu o limite; o canal será encerrado para interromper a operação externa.',
-    );
-  }
-  await encerrarWhatsapp();
-  await drenagem;
-}
-
-async function concluirDentroDoLimite(operacao: Promise<void>, limiteMs: number): Promise<boolean> {
-  let temporizador: ReturnType<typeof setTimeout> | undefined;
-  const limite = new Promise<false>((resolve) => {
-    temporizador = setTimeout(() => {
-      resolve(false);
-    }, limiteMs);
-    temporizador.unref();
-  });
+  let drenou = false;
   try {
-    return await Promise.race([operacao.then(() => true as const), limite]);
+    drenou = await aguardarDrenagemAtendimento(drenagem, LIMITE_DRENAGEM_ATENDIMENTO_MS);
+    if (!drenou)
+      logAtendimento.warn(
+        { codigo: 'LIMITE_DRENAGEM_ATENDIMENTO' },
+        'A drenagem excedeu o limite; o canal será encerrado para interromper a operação externa.',
+      );
   } finally {
-    if (temporizador !== undefined) clearTimeout(temporizador);
+    await encerrarWhatsapp(drenou);
   }
+  await drenagem;
 }
 
 async function executarComandoWhatsapp<T>(
@@ -362,16 +379,25 @@ async function prepararWhatsapp(): Promise<void> {
   pararMensagens = atendimentoWhatsapp?.observar(whatsapp, lojaId) ?? null;
 }
 
-async function encerrarWhatsapp(): Promise<void> {
-  pararMensagens?.();
+async function encerrarWhatsapp(aguardarDrenagem = true): Promise<void> {
+  const drenagem = (pararMensagens?.() ?? Promise.resolve()).then(
+    () => true,
+    () => false,
+  );
   pararMensagens = null;
+  if (aguardarDrenagem) await drenagem;
   pararObservacao?.();
   pararObservacao = null;
   const atual = whatsapp;
   whatsapp = null;
   lojaWhatsapp = null;
-  if (atual !== null) await atual.encerrar();
-  publicarStatus(criarStatusWhatsappDesconectado());
+  try {
+    if (atual !== null) await atual.encerrar();
+  } finally {
+    publicarStatus(criarStatusWhatsappDesconectado());
+  }
+  if (!(await drenagem))
+    throw new Error('Não foi possível concluir o registro do atendimento antes de encerrar.');
 }
 
 async function obterLojaAtiva(): Promise<string> {
@@ -385,34 +411,8 @@ function statusWhatsapp(): StatusWhatsapp {
     : converterStatusWhatsapp(whatsapp.consultarStatus());
 }
 
-function publicarStatus(status: StatusWhatsapp): void {
-  for (const janela of BrowserWindow.getAllWindows()) {
-    janela.webContents.send(WHATSAPP_STATUS_CHANNEL, status);
-  }
-}
-
 function sucesso<T>(valor: T): ResultadoOperacao<T> {
   return { ok: true, valor };
-}
-
-function falha<T>(
-  erro: unknown,
-  codigoPadrao: string,
-  mensagemPadrao: string,
-): ResultadoOperacao<T> {
-  if (
-    erro instanceof FalhaWhatsappWeb ||
-    erro instanceof FalhaDrivePublico ||
-    erro instanceof FalhaRestauracaoConsumer ||
-    erro instanceof FalhaCofreCredenciaisConsumer ||
-    erro instanceof FalhaMidiaCardapio
-  ) {
-    return { ok: false, erro: { codigo: erro.codigo, mensagem: erro.message } };
-  }
-  if (erro instanceof Error && erro.message.length <= 240) {
-    return { ok: false, erro: { codigo: codigoPadrao, mensagem: erro.message } };
-  }
-  return { ok: false, erro: { codigo: codigoPadrao, mensagem: mensagemPadrao } };
 }
 
 function mascararTelefone(telefone: string): string {

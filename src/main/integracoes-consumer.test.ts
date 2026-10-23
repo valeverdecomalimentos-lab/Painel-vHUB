@@ -10,7 +10,11 @@ import {
 import type { BackupDrive, ResultadoOperacao } from '@contracts/operacoes-integracoes';
 import type * as DrivePublico from '@infrastructure/consumer/google-drive-publico';
 import { CONSULTAS_GRUPOS_CONSUMER } from '@infrastructure/consumer/consultas-consumer';
+import { MonitorBackupConsumer } from '@infrastructure/consumer/monitor-backup-consumer';
 import { ProjecaoConsumerSqlite } from '@infrastructure/consumer/projecao-consumer-sqlite';
+import { RestauradorConsumerIsolado } from '@infrastructure/consumer/restaurador-consumer-isolado';
+import { SnapshotDriveLocal } from '@infrastructure/consumer/snapshot-drive-local';
+import { CofreCredenciaisConsumer } from '@infrastructure/configuracao';
 import { IntegracoesConsumer } from './integracoes-consumer';
 
 const cenario = vi.hoisted(() => ({
@@ -72,13 +76,16 @@ async function invocar(canal: string, valor?: unknown): Promise<unknown> {
   if (!handler) throw new Error('Canal não registrado.');
   return handler(undefined, valor);
 }
-async function projetar(backupEmMs: number): Promise<void> {
+async function projetar(backupEmMs: number, telefoneDuplicado = false): Promise<void> {
   const banco = new ProjecaoConsumerSqlite(join(diretorio, 'projecao-consumer.sqlite'));
   const grupos = Object.fromEntries(
     CONSULTAS_GRUPOS_CONSUMER.map(({ grupo }) => [grupo, []]),
   ) as Record<string, Record<string, string | number | boolean | null>[]>;
   grupos['contatos'] = [
     { id: 7, nome: 'Cliente sintético', celular: '5511999999999', saldoAtualContaCorrente: -5 },
+    ...(telefoneDuplicado
+      ? [{ id: 8, nome: 'Outro cadastro sintético', telefonePrincipal: '5511999999999' }]
+      : []),
   ];
   grupos['pedidos'] = [{ id: 21, clienteId: 7, fechadoEm: '2026-10-10T09:00:00', valorTotal: 23 }];
   grupos['itensPedido'] = [
@@ -112,6 +119,25 @@ async function projetar(backupEmMs: number): Promise<void> {
   }
 }
 describe('integração Consumer financeira e monitoramento', () => {
+  it('backup vigente com telefone em dois cadastros bloqueia por identidade sem dizer que a base está vencida', async () => {
+    await projetar(Date.now(), true);
+    const consumer = iniciar();
+    await invocar(MONITOR_CONSUMER_SALVAR, { link: null, consultaFinanceiraHabilitada: true });
+    for (const tipo of ['saldo', 'compras'] as const) {
+      const resposta = await consumer.consultarFinanceiro({
+        lojaId: 'loja-a',
+        contatoId: '5511999999999',
+        tipo,
+      });
+      expect(resposta.exigeHumano).toBe(true);
+      expect(resposta.texto).toContain('uma única conta vinculada');
+      expect(resposta.texto).not.toMatch(/recentes|atualizadas|R\$|Banana|Cliente sintético/);
+    }
+    expect(await invocar(MONITOR_CONSUMER_OBTER)).toMatchObject({
+      ok: true,
+      valor: { validade: 'vigente' },
+    });
+  });
   it('não consulta fonte externa sem configuração e parte com financeiro desabilitado', async () => {
     const consumer = iniciar();
     expect(await invocar(MONITOR_CONSUMER_OBTER)).toMatchObject({
@@ -126,6 +152,92 @@ describe('integração Consumer financeira e monitoramento', () => {
         tipo: 'saldo',
       }),
     ).toMatchObject({ exigeHumano: true });
+  });
+  it('na abertura baixa e importa a fonte já configurada com credencial protegida', async () => {
+    const monitor = new MonitorBackupConsumer(join(diretorio, 'configuracao', 'fontes-consumer'));
+    await monitor.salvar('loja-a', {
+      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+      consultaFinanceiraHabilitada: true,
+    });
+    await monitor.encerrar();
+    const cofre = new CofreCredenciaisConsumer(
+      join(diretorio, 'segredos', 'credenciais-consumer.v1.json'),
+    );
+    await cofre.salvar('loja-a', {
+      principal: { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+      fallback: null,
+    });
+    const sincronizar = vi.spyOn(SnapshotDriveLocal.prototype, 'sincronizar').mockResolvedValue({
+      backupEm: '2026-10-19T10:00:00.000Z',
+      armazenadoEm: '2026-10-19T10:00:01.000Z',
+      nomeArquivo: 'consumer-20261019.fbk',
+      sha256: 'b'.repeat(64),
+      situacao: 'novo',
+      tamanhoBytes: 10,
+    });
+    vi.spyOn(SnapshotDriveLocal.prototype, 'obterMaisRecente').mockResolvedValue({
+      backupEm: '2026-10-19T10:00:00.000Z',
+      caminhoArquivo: join(diretorio, 'consumer-20261019.fbk'),
+      nomeArquivo: 'consumer-20261019.fbk',
+      sha256: 'b'.repeat(64),
+      tamanhoBytes: 10,
+    });
+    const restaurar = vi
+      .spyOn(RestauradorConsumerIsolado.prototype, 'comBancoRestaurado')
+      .mockResolvedValue({ grupos: {}, schema: [] });
+    const importar = vi.spyOn(ProjecaoConsumerSqlite.prototype, 'importar').mockResolvedValue({
+      contatosComplementados: 0,
+      idempotente: false,
+      snapshot: { id: 1, checksum: 'b'.repeat(64), importadoEmMs: Date.now() },
+    } as never);
+    iniciar();
+    await vi.waitFor(() => {
+      expect(sincronizar).toHaveBeenCalledWith(
+        'loja-a',
+        'https://drive.google.com/drive/folders/pasta-teste-12345',
+      );
+    });
+    expect(restaurar).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.any(AbortSignal),
+      expect.any(Function),
+      [{ usuario: 'SYSDBA', senha: 'senha-de-teste' }],
+    );
+    expect(importar).toHaveBeenCalledWith(
+      expect.objectContaining({ lojaId: 'loja-a', origem: 'snapshot-drive-local' }),
+    );
+  });
+  it('abandona a atualização da abertura quando a loja muda durante o download', async () => {
+    const monitor = new MonitorBackupConsumer(join(diretorio, 'configuracao', 'fontes-consumer'));
+    const link = 'https://drive.google.com/drive/folders/pasta-teste-12345';
+    await monitor.salvar('loja-a', { link, consultaFinanceiraHabilitada: true });
+    await monitor.encerrar();
+    const cofre = new CofreCredenciaisConsumer(
+      join(diretorio, 'segredos', 'credenciais-consumer.v1.json'),
+    );
+    await cofre.salvar('loja-a', {
+      principal: { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+      fallback: null,
+    });
+    vi.spyOn(SnapshotDriveLocal.prototype, 'sincronizar').mockImplementation(() => {
+      lojaAtiva = 'loja-b';
+      return Promise.resolve({
+        backupEm: '2026-10-19T10:00:00.000Z',
+        armazenadoEm: '2026-10-19T10:00:01.000Z',
+        nomeArquivo: 'consumer-20261019.fbk',
+        sha256: 'c'.repeat(64),
+        situacao: 'novo',
+        tamanhoBytes: 10,
+      });
+    });
+    const restaurar = vi.spyOn(RestauradorConsumerIsolado.prototype, 'comBancoRestaurado');
+    iniciar();
+    await vi.waitFor(() => {
+      expect(notificar).toHaveBeenCalledWith(
+        expect.stringContaining('última base válida foi mantida'),
+      );
+    });
+    expect(restaurar).not.toHaveBeenCalled();
   });
   it('consulta projeção real apenas para telefone próprio com autorização e origem atual', async () => {
     await projetar(Date.now());
@@ -195,12 +307,32 @@ describe('integração Consumer financeira e monitoramento', () => {
       ok: true,
       valor: { backupRemotoEmMs: null, validade: 'data_desconhecida' },
     });
-    expect(notificar).toHaveBeenCalledWith(expect.stringContaining('Atualize o backup'));
+    expect(notificar).toHaveBeenCalledWith(
+      expect.stringContaining('verificar a data gravada no arquivo'),
+    );
     lojaAtiva = 'loja-b';
     expect(await invocar(MONITOR_CONSUMER_OBTER)).toMatchObject({
       ok: true,
       valor: { link: null, consultaFinanceiraHabilitada: false },
     });
+  });
+  it('não alerta pelo nome do Drive quando a importação local já confirmou um backup vigente', async () => {
+    await projetar(Date.now());
+    iniciar();
+    await invocar(MONITOR_CONSUMER_SALVAR, {
+      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+      consultaFinanceiraHabilitada: true,
+    });
+    cenario.consultar.mockResolvedValue({
+      origem: 'pasta',
+      horarioBackup: null,
+      alteradoEm: new Date().toISOString(),
+      tamanhoBytes: 10,
+      nomeArquivo: 'backup.fbk',
+      urlArquivo: 'https://drive.google.com/file/d/arquivo-teste-12345/view',
+    });
+    await invocar(MONITOR_CONSUMER_VERIFICAR);
+    expect(notificar).not.toHaveBeenCalled();
   });
   it('mantém o resultado da verificação quando a notificação do sistema falha', async () => {
     iniciar();

@@ -1,3 +1,6 @@
+import type { PerfilComportamentalCliente } from '../domains/retencao/perfil-comportamental-cliente';
+export type { PerfilComportamentalCliente } from '../domains/retencao/perfil-comportamental-cliente';
+
 export const WHATSAPP_STATUS_CHANNEL = 'integracoes:whatsapp:status';
 export const WHATSAPP_INICIAR_CHANNEL = 'integracoes:whatsapp:iniciar';
 export const WHATSAPP_DESCONECTAR_CHANNEL = 'integracoes:whatsapp:desconectar';
@@ -88,6 +91,8 @@ export type ReferenciaSnapshotConsumer = Readonly<{
 }>;
 
 export type ClienteConsumer = Readonly<{
+  endereco?: string | null;
+  criadoEm?: string | null;
   telefonePrincipal?: string | null;
   telefoneRecados?: string | null;
   ativo: boolean;
@@ -137,6 +142,7 @@ export type ListaProjetadaConsumer<T> = Readonly<{
 }>;
 
 export type PerfilClienteConsumer = Readonly<{
+  comportamento?: PerfilComportamentalCliente;
   cliente: ClienteConsumer;
   compras: readonly CompraClienteConsumer[];
   movimentacoesConta: readonly MovimentacaoContaClienteConsumer[];
