@@ -14,7 +14,7 @@ export type TabelaSchemaConsumer = Readonly<{
   nome: string;
 }>;
 
-export type CompatibilidadeSchemaConsumer = Readonly<{
+type CompatibilidadeSchemaConsumer = Readonly<{
   compativel: boolean;
   faltas: readonly string[];
 }>;

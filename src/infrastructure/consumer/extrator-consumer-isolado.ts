@@ -30,7 +30,7 @@ type ExecutarIsql = (
   }>,
 ) => Promise<string>;
 
-export class FalhaExtracaoConsumer extends Error {
+class FalhaExtracaoConsumer extends Error {
   constructor(
     readonly codigo: 'EXTRACAO_CANCELADA' | 'SCHEMA_INCOMPATIVEL' | 'ISQL_FALHOU',
     mensagem: string,

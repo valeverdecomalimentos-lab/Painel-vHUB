@@ -24,7 +24,7 @@ type LinhaSnapshot = Readonly<{
   origem: string;
 }>;
 
-export type EntradaImportacaoConsumer = Readonly<{
+type EntradaImportacaoConsumer = Readonly<{
   backupEmMs?: number | null;
   checksum: string;
   extracao: ExtracaoConsumer;
@@ -43,7 +43,7 @@ export type SnapshotConsumerProjetado = Readonly<{
   origem: string;
 }>;
 
-export type ResultadoImportacaoConsumer = Readonly<{
+type ResultadoImportacaoConsumer = Readonly<{
   contatosComplementados?: number;
   idempotente: boolean;
   snapshot: SnapshotConsumerProjetado;

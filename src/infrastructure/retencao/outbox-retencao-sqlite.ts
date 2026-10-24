@@ -14,7 +14,7 @@ type LinhaOutbox = Readonly<{
   telefone: string;
 }>;
 
-export type MensagemRetencaoPendente = Readonly<{
+type MensagemRetencaoPendente = Readonly<{
   agendadaEmMs: number;
   corpo: string;
   contatoId: string;
@@ -25,7 +25,7 @@ export type MensagemRetencaoPendente = Readonly<{
   telefone: string;
 }>;
 
-export type ResultadoEnfileirarRetencao = 'enfileirada' | 'idempotente' | 'limite_frequencia';
+type ResultadoEnfileirarRetencao = 'enfileirada' | 'idempotente' | 'limite_frequencia';
 
 export class OutboxRetencaoSqlite {
   private operacao: Promise<void> = Promise.resolve();

@@ -1,11 +1,7 @@
-import {
-  criarConsultaConsumer,
-  type ConsultaConsumer,
-  type CampoConsultaConsumer,
-} from './leitor-saida-isql';
+import { type ConsultaConsumer, type CampoConsultaConsumer } from './leitor-saida-isql';
 import type { GrupoConsumer } from './grupo-consumer';
 
-export type ConsultaGrupoConsumer = Readonly<{
+type ConsultaGrupoConsumer = Readonly<{
   grupo: GrupoConsumer;
   consulta: ConsultaConsumer;
 }>;
@@ -202,12 +198,3 @@ export const CONSULTAS_GRUPOS_CONSUMER: readonly ConsultaGrupoConsumer[] = [
     },
   },
 ];
-
-export function criarConsultasGruposConsumer(): Readonly<Record<GrupoConsumer, string>> {
-  return Object.fromEntries(
-    CONSULTAS_GRUPOS_CONSUMER.map(({ grupo, consulta }) => [
-      grupo,
-      criarConsultaConsumer(consulta),
-    ]),
-  ) as Record<GrupoConsumer, string>;
-}
