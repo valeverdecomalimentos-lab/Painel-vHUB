@@ -1,7 +1,13 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-10-23. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-12-04. Não substitui o Códice, os ADRs nem os documentos proprietários.
+
+O [ADR-0041](../decisions/0041-credencial-padrao-em-backup-isolado.md) autoriza a tentativa
+automática da credencial pública padrão apenas na restauração temporária do backup Consumer.
+Credenciais personalizadas salvas no cofre têm prioridade. Um ensaio no executável empacotado,
+com perfil isolado e somente o link da pasta, importou 376 clientes e 621 produtos; a autorização
+financeira ficou desligada nesse ensaio.
 
 ## 1. Estado em uma frase
 

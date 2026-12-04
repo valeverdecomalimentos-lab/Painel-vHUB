@@ -169,3 +169,18 @@ O vHUB continua usando snapshots do Drive, sem conexão permanente ao banco Fire
 Artefato local: `release/Painel-vHUB-0.1.2-x64.exe`, SHA-256
 `323D678559E32BB5669E0D2CB6C5F9B8BEAD3BEEFD9F8A81F2B2E23D6A1FE113`. O executável
 empacotado passou nos 12 testes smoke com perfil isolado. A assinatura Authenticode está ausente.
+
+## Credencial padrão no backup isolado — 0.1.3
+
+O proprietário autorizou tentar a credencial pública padrão do Firebird quando não houver
+credencial personalizada no cofre. A tentativa ocorre somente na cópia temporária do backup.
+Se falhar, a pasta permanece salva e a interface pede a credencial personalizada. A operação de
+baixar, restaurar e importar tem limite de espera compatível com a duração real do trabalho.
+
+No executável empacotado, um perfil temporário sem credencial salvou apenas a pasta real do Drive,
+importou 376 clientes e 621 produtos e manteve o cofre vazio. A consulta financeira ficou
+desativada nesse ensaio. O perfil instalado do operador não foi alterado por esse teste.
+
+Artefato local: `release/Painel-vHUB-0.1.3-x64.exe`, SHA-256
+`665C4A579CFD89253E3F8E4FABC98789FEE16673008FB1A1F40197B83F405F19`. O pacote final passou
+nos 12 testes smoke. A assinatura Authenticode está ausente.

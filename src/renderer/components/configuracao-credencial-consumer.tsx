@@ -14,7 +14,7 @@ export function ConfiguracaoCredencialConsumer({
 
   return (
     <section className="mt-6 rounded-lg border border-border p-4">
-      <p className="text-sm font-medium">Credencial Firebird</p>
+      <p className="text-sm font-medium">Credencial Firebird personalizada</p>
       <DescricaoCofre />
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <CampoCredencial
@@ -72,8 +72,9 @@ export function ConfiguracaoCredencialConsumer({
 function DescricaoCofre(): React.JSX.Element {
   return (
     <p className="mt-1 text-sm text-muted-foreground">
-      A senha fica cifrada pelo Windows e só é entregue aos processos temporários de restauração e
-      leitura do backup.
+      Sem credencial personalizada, o vHUB tenta o padrão público do Firebird apenas na cópia
+      temporária do backup. Se a loja alterou a senha, informe-a aqui. A senha personalizada fica
+      cifrada pelo Windows.
     </p>
   );
 }
@@ -83,8 +84,8 @@ function EstadoCofre({
 }: Readonly<{ estado: EstadoConfiguracaoConsumer }>): React.JSX.Element {
   return (
     <p className="mt-3 text-xs text-muted-foreground">
-      Principal: {estado.principalConfigurada ? 'configurada' : 'não configurada'} · Fallback:{' '}
-      {estado.fallbackConfigurado ? 'configurado' : 'não configurado'}
+      Personalizada principal: {estado.principalConfigurada ? 'configurada' : 'não configurada'} ·
+      Fallback: {estado.fallbackConfigurado ? 'configurado' : 'não configurado'}
     </p>
   );
 }

@@ -68,7 +68,7 @@ async function executarMonitor(editor: EditorMonitor, verificar: boolean): Promi
           ? 'Acompanhamento do Drive desativado para esta loja.'
           : r.valor.backupImportadoEmMs !== null
             ? 'Produtos e clientes importados do backup Consumer.'
-            : 'Pasta salva. Salve a credencial Firebird abaixo para importar produtos e clientes.',
+            : 'Pasta salva, mas a importação ainda não foi concluída. Se a senha padrão não funcionar, informe a credencial personalizada abaixo.',
       );
     } else editor.definirMensagem(r.erro.mensagem);
   } catch {
@@ -89,9 +89,9 @@ export function MonitoramentoConsumer(): React.JSX.Element {
     >
       <h3 className="font-semibold">Atualização diária e financeiro</h3>
       <p className="mt-2 text-sm">
-        Salve a pasta do Drive e a credencial Firebird. Assim que as duas estiverem configuradas, o
-        vHUB baixa e importa produtos e clientes. Depois, verifica novas cópias diariamente enquanto
-        estiver aberto e atualiza ao iniciar.
+        Salve a pasta do Drive para baixar e importar produtos e clientes. O vHUB tenta a credencial
+        padrão do Firebird na cópia isolada; se ela não funcionar, informe abaixo a credencial
+        personalizada. Depois, verifica novas cópias diariamente e atualiza ao iniciar.
       </p>
       <CamposMonitor editor={editor} />
       <p className="mt-2 text-sm text-muted-foreground">

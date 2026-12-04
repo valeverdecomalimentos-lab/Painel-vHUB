@@ -20,6 +20,7 @@ import {
   CONSUMER_CREDENCIAL_OBTER_CHANNEL,
   CONSUMER_CREDENCIAL_SALVAR_CHANNEL,
   validarEntradaCredenciaisConsumer,
+  type CredencialFirebird,
   type EstadoConfiguracaoConsumer,
 } from '@contracts/configuracao-consumer';
 import {
@@ -58,6 +59,9 @@ import { lerFonteConsumerCampanhas } from '@infrastructure/consumer/fonte-consum
 import type { ContextoConsumer } from './contexto-consumer';
 
 const logConsumer = pino({ name: 'integracoes-consumer' });
+const CREDENCIAIS_PUBLICAS_PADRAO_FIREBIRD: readonly CredencialFirebird[] = [
+  { usuario: 'SYSDBA', senha: 'masterkey' },
+];
 
 export class IntegracoesConsumer {
   async fonteCampanhas(loja: string) {
@@ -131,7 +135,7 @@ export class IntegracoesConsumer {
             erro: {
               ...resultado.erro,
               mensagem:
-                'Pasta salva, mas a importação falhou. Confira a credencial e tente Atualizar dados agora.',
+                'Pasta salva, mas a importação falhou. Verifique o Firebird ou informe a credencial personalizada.',
             },
           };
     });
@@ -233,7 +237,7 @@ export class IntegracoesConsumer {
       return this.restaurador.validar(
         await this.snapshots.obterMaisRecente(lojaId),
         this.novoCancelamento(),
-        await this.cofre.obter(lojaId),
+        await this.obterCredenciaisParaRestauracao(lojaId),
       );
     }).then((resultado) =>
       resultado.ok
@@ -245,7 +249,7 @@ export class IntegracoesConsumer {
   private importar(): Promise<ResultadoOperacao<SnapshotConsumerImportado>> {
     return this.executarExclusiva(async () => {
       const lojaId = await this.contexto.lojaAtiva();
-      return this.importarSnapshot(lojaId, await this.cofre.obter(lojaId));
+      return this.importarSnapshot(lojaId, await this.obterCredenciaisParaRestauracao(lojaId));
     });
   }
 
@@ -257,7 +261,7 @@ export class IntegracoesConsumer {
     } catch {
       if (!this.encerrando)
         this.notificar(
-          'Não foi possível atualizar os dados Consumer na abertura. A última base válida foi mantida.',
+          'Não foi possível atualizar os dados Consumer na abertura. A última base válida foi mantida. Confira Drive e Firebird; se a senha foi alterada, informe a credencial personalizada.',
         );
     }
   }
@@ -281,8 +285,8 @@ export class IntegracoesConsumer {
     await this.recuperarSnapshots();
     const lojaId = await this.contexto.lojaAtiva();
     const link = (await this.monitor.obter(lojaId)).link;
-    const credenciais = await this.cofre.obter(lojaId);
-    if (!link || credenciais.length === 0) return false;
+    if (!link) return false;
+    const credenciais = await this.obterCredenciaisParaRestauracao(lojaId);
     const resultado = await this.executarExclusiva(async () => {
       const conferirFonteAtual = async (): Promise<void> => {
         const atual = await this.monitor.obter(lojaId);
@@ -301,6 +305,15 @@ export class IntegracoesConsumer {
     if (!resultado.ok) throw new Error('Atualização Consumer indisponível.');
     this.notificarEstadoMonitor(await this.estadoMonitor());
     return true;
+  }
+
+  private async obterCredenciaisParaRestauracao(
+    lojaId: string,
+  ): Promise<readonly CredencialFirebird[]> {
+    const estado = await this.cofre.consultarEstado(lojaId);
+    return estado.principalConfigurada
+      ? this.cofre.obter(lojaId)
+      : CREDENCIAIS_PUBLICAS_PADRAO_FIREBIRD;
   }
 
   private async importarSnapshot(
