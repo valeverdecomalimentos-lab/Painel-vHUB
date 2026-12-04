@@ -7,8 +7,10 @@ const ESTADO_INICIAL: EstadoConfiguracaoConsumer = {
   protecaoDisponivel: false,
 };
 
-export function ConfiguracaoCredencialConsumer(): React.JSX.Element {
-  const operacao = useCredencialConsumer();
+export function ConfiguracaoCredencialConsumer({
+  onSalvar,
+}: Readonly<{ onSalvar?: () => void }>): React.JSX.Element {
+  const operacao = useCredencialConsumer(onSalvar);
 
   return (
     <section className="mt-6 rounded-lg border border-border p-4">
@@ -87,7 +89,7 @@ function EstadoCofre({
   );
 }
 
-function useCredencialConsumer() {
+function useCredencialConsumer(onSalvar?: () => void) {
   const [estado, setEstado] = useState(ESTADO_INICIAL);
   const [usuarioPrincipal, setUsuarioPrincipal] = useState('SYSDBA');
   const [senhaPrincipal, setSenhaPrincipal] = useState('');
@@ -114,7 +116,10 @@ function useCredencialConsumer() {
         setEstado(resultado.valor);
         setSenhaPrincipal('');
         setSenhaFallback('');
-        setMensagem('Credenciais Consumer protegidas neste computador.');
+        onSalvar?.();
+        setMensagem(
+          'Credencial protegida. Se a pasta já estiver salva, a importação foi concluída.',
+        );
       } else setMensagem(resultado.erro.mensagem);
     } catch {
       setMensagem('Não foi possível salvar a credencial Consumer.');

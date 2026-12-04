@@ -150,3 +150,22 @@ O botão de validação não passava a credencial protegida ao restaurador. O ho
 passagem; um perfil temporário confirmou validação, importação e as mesmas contagens no executável
 empacotado. `npm run verify` passou com 1.405 testes. O instalador local permanece sem assinatura
 Authenticode e não foi publicado.
+
+## Importação na configuração — 0.1.2
+
+O perfil instalado tinha a pasta do Drive salva e um snapshot baixado, mas não tinha credencial
+Consumer no cofre nem projeção local de clientes e produtos. O instalador 0.1.2 passa a importar
+automaticamente quando a pasta e a credencial protegida estiverem configuradas, em qualquer ordem.
+O botão **Atualizar dados agora** repete a operação; a verificação diária tenta baixar novas cópias.
+Se o hash do backup já estiver projetado, a restauração e a extração são dispensadas. As ferramentas
+manuais ficaram em **Ferramentas técnicas de diagnóstico**.
+
+Para configurar: abra **Fonte Consumer**, informe a pasta em **Salvar pasta e importar**, depois
+informe a credencial Firebird no campo protegido. Confira as datas do backup e as listas de clientes
+e produtos. O link público, sozinho, não permite abrir o backup Firebird. Não salve a senha no Drive.
+Se houver falha, a projeção anterior permanece; verifique a credencial e use **Atualizar dados agora**.
+O vHUB continua usando snapshots do Drive, sem conexão permanente ao banco Firebird de produção.
+
+Artefato local: `release/Painel-vHUB-0.1.2-x64.exe`, SHA-256
+`323D678559E32BB5669E0D2CB6C5F9B8BEAD3BEEFD9F8A81F2B2E23D6A1FE113`. O executável
+empacotado passou nos 12 testes smoke com perfil isolado. A assinatura Authenticode está ausente.

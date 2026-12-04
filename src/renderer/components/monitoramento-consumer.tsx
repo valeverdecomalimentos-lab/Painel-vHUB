@@ -64,7 +64,11 @@ async function executarMonitor(editor: EditorMonitor, verificar: boolean): Promi
     if (r.ok) {
       editor.definirEstado(r.valor);
       editor.definirMensagem(
-        verificar ? 'Verificação concluída.' : 'Fonte e autorização salvas para esta loja.',
+        !r.valor.link
+          ? 'Acompanhamento do Drive desativado para esta loja.'
+          : r.valor.backupImportadoEmMs !== null
+            ? 'Produtos e clientes importados do backup Consumer.'
+            : 'Pasta salva. Salve a credencial Firebird abaixo para importar produtos e clientes.',
       );
     } else editor.definirMensagem(r.erro.mensagem);
   } catch {
@@ -85,9 +89,9 @@ export function MonitoramentoConsumer(): React.JSX.Element {
     >
       <h3 className="font-semibold">Atualização diária e financeiro</h3>
       <p className="mt-2 text-sm">
-        Ao abrir, o vHUB tenta baixar, validar e importar o backup salvo quando a pasta do Drive e a
-        credencial protegida do Consumer já estiverem configuradas. Enquanto aberto, também verifica
-        o Drive a cada 24 horas.
+        Salve a pasta do Drive e a credencial Firebird. Assim que as duas estiverem configuradas, o
+        vHUB baixa e importa produtos e clientes. Depois, verifica novas cópias diariamente enquanto
+        estiver aberto e atualiza ao iniciar.
       </p>
       <CamposMonitor editor={editor} />
       <p className="mt-2 text-sm text-muted-foreground">
@@ -154,7 +158,7 @@ function AcoesMonitor({ editor }: Readonly<{ editor: EditorMonitor }>): React.JS
         }}
         type="button"
       >
-        Salvar acompanhamento diário
+        Salvar pasta e importar
       </button>
       <button
         className="rounded border px-3 py-2 disabled:opacity-50"
@@ -169,7 +173,7 @@ function AcoesMonitor({ editor }: Readonly<{ editor: EditorMonitor }>): React.JS
         }}
         type="button"
       >
-        Verificar atualização agora
+        Atualizar dados agora
       </button>
     </div>
   );
@@ -244,7 +248,7 @@ function descreverMonitor(estado: EstadoMonitorConsumer): string | null {
   )
     return 'Atualize o backup Consumer no Drive: a origem está vencida ou possui data futura. A cópia local não atualiza o arquivo publicado.';
   if ((estado.backupRemotoEmMs ?? 0) > (estado.backupImportadoEmMs ?? 0))
-    return 'Há um backup mais recente no Drive. O vHUB tentará atualizá-lo na próxima abertura.';
+    return 'Há um backup mais recente no Drive. Use Atualizar dados agora para importar imediatamente.';
   return null;
 }
 function formatar(instante: number | null): string {

@@ -18,6 +18,7 @@ afterEach(() => {
 
 function preencherFonte(): void {
   render(<PainelConsumer />);
+  fireEvent.click(screen.getByText('Ferramentas técnicas de diagnóstico'));
   fireEvent.change(screen.getByLabelText('Link compartilhado do backup no Google Drive'), {
     target: { value: 'https://drive.google.com/drive/folders/pasta-teste' },
   });

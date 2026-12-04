@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- O adaptador reúne a configuração e a importação Consumer. */
 import { join } from 'node:path';
 import pino from 'pino';
 import {
@@ -74,6 +75,7 @@ export class IntegracoesConsumer {
   private readonly snapshots: SnapshotDriveLocal;
   private cancelamento: AbortController | null = null;
   private operacao: Promise<unknown> | null = null;
+  private atualizacao: Promise<boolean> | null = null;
   private recuperacao: Promise<void>;
 
   constructor(
@@ -110,18 +112,32 @@ export class IntegracoesConsumer {
   }
   registrar(): void {
     ipcMain.handle(MONITOR_CONSUMER_OBTER, () => this.executar(() => this.estadoMonitor()));
-    ipcMain.handle(MONITOR_CONSUMER_SALVAR, (_evento, valor: unknown) =>
-      this.executar(async () => {
-        await this.monitor.salvar(
-          await this.contexto.lojaAtiva(),
-          validarConfiguracaoMonitorConsumer(valor),
-        );
+    ipcMain.handle(MONITOR_CONSUMER_SALVAR, async (_evento, valor: unknown) => {
+      const salvo = await this.executar(async () => {
+        const lojaId = await this.contexto.lojaAtiva();
+        const configuracao = validarConfiguracaoMonitorConsumer(valor);
+        await this.monitor.salvar(lojaId, configuracao);
         return this.estadoMonitor();
-      }),
-    );
+      });
+      if (!salvo.ok) return salvo;
+      const resultado = await this.executar(async () => {
+        await this.atualizarFonteConfigurada();
+        return this.estadoMonitor();
+      });
+      return resultado.ok
+        ? resultado
+        : {
+            ...resultado,
+            erro: {
+              ...resultado.erro,
+              mensagem:
+                'Pasta salva, mas a importação falhou. Confira a credencial e tente Atualizar dados agora.',
+            },
+          };
+    });
     ipcMain.handle(MONITOR_CONSUMER_VERIFICAR, () =>
       this.executar(async () => {
-        await this.verificarFonte(true);
+        if (!(await this.atualizarFonteConfigurada())) await this.verificarFonte(true);
         return this.estadoMonitor();
       }),
     );
@@ -155,6 +171,7 @@ export class IntegracoesConsumer {
     if (this.temporizador !== null) clearInterval(this.temporizador);
     await this.monitor.encerrar();
     await this.verificacao;
+    await this.atualizacao?.catch(() => undefined);
     this.cancelamento?.abort();
     await Promise.all([this.operacao, this.snapshots.encerrar()]);
     this.projecao.fechar();
@@ -167,9 +184,24 @@ export class IntegracoesConsumer {
   private async salvarCredencial(
     valor: unknown,
   ): Promise<ResultadoOperacao<EstadoConfiguracaoConsumer>> {
-    return this.executar(async () =>
+    const salvo = await this.executar(async () =>
       this.cofre.salvar(await this.contexto.lojaAtiva(), validarEntradaCredenciaisConsumer(valor)),
     );
+    if (!salvo.ok) return salvo;
+    const resultado = await this.executar(async () => {
+      await this.atualizarFonteConfigurada();
+      return salvo.valor;
+    });
+    return resultado.ok
+      ? resultado
+      : {
+          ...resultado,
+          erro: {
+            ...resultado.erro,
+            mensagem:
+              'Credencial salva, mas a importação falhou. Confira a pasta e tente Atualizar dados agora.',
+          },
+        };
   }
 
   private async consultarDrive(valor: unknown) {
@@ -219,35 +251,56 @@ export class IntegracoesConsumer {
 
   private async atualizarFonteNaAbertura(): Promise<void> {
     try {
-      await this.recuperarSnapshots();
       const lojaId = await this.contexto.lojaAtiva();
-      const configuracao = await this.monitor.obter(lojaId);
-      const credenciais = await this.cofre.obter(lojaId);
-      const link = configuracao.link;
-      if (!link || credenciais.length === 0) {
-        await this.verificarFonteSegura();
-        return;
-      }
-      const resultado = await this.executarExclusiva(async () => {
-        const conferirFonteAtual = async (): Promise<void> => {
-          const atual = await this.monitor.obter(lojaId);
-          if (atual.link !== link || lojaId !== (await this.contexto.lojaAtiva()))
-            throw new Error('A fonte Consumer mudou durante a atualização.');
-        };
-        await conferirFonteAtual();
-        await this.snapshots.sincronizar(lojaId, link);
-        await conferirFonteAtual();
-        await this.importarSnapshot(lojaId, credenciais, conferirFonteAtual);
-        await this.monitor.verificar(lojaId, true);
-      });
-      if (!resultado.ok) throw new Error('Atualização Consumer indisponível.');
-      this.notificarEstadoMonitor(await this.estadoMonitor());
+      if (!(await this.monitor.obter(lojaId)).link) return;
+      if (!(await this.atualizarFonteConfigurada())) await this.verificarFonteSegura();
     } catch {
       if (!this.encerrando)
         this.notificar(
           'Não foi possível atualizar os dados Consumer na abertura. A última base válida foi mantida.',
         );
     }
+  }
+
+  private atualizarFonteConfigurada(): Promise<boolean> {
+    const anterior = this.atualizacao ?? Promise.resolve(false);
+    const atual = anterior
+      .catch(() => false)
+      .then(() => this.executarAtualizacaoFonteConfigurada());
+    this.atualizacao = atual;
+    void atual
+      .finally(() => {
+        if (this.atualizacao === atual) this.atualizacao = null;
+      })
+      .catch(() => undefined);
+    return atual;
+  }
+
+  private async executarAtualizacaoFonteConfigurada(): Promise<boolean> {
+    if (this.operacao !== null) await this.operacao;
+    await this.recuperarSnapshots();
+    const lojaId = await this.contexto.lojaAtiva();
+    const link = (await this.monitor.obter(lojaId)).link;
+    const credenciais = await this.cofre.obter(lojaId);
+    if (!link || credenciais.length === 0) return false;
+    const resultado = await this.executarExclusiva(async () => {
+      const conferirFonteAtual = async (): Promise<void> => {
+        const atual = await this.monitor.obter(lojaId);
+        if (atual.link !== link || lojaId !== (await this.contexto.lojaAtiva()))
+          throw new Error('A fonte Consumer mudou durante a atualização.');
+      };
+      await conferirFonteAtual();
+      await this.snapshots.sincronizar(lojaId, link);
+      await conferirFonteAtual();
+      const backup = await this.snapshots.obterMaisRecente(lojaId);
+      const projetado = await this.projecao.obterAtual(lojaId);
+      if (backup.sha256 !== projetado?.checksum)
+        await this.importarSnapshot(lojaId, credenciais, conferirFonteAtual);
+      await this.monitor.verificar(lojaId, true);
+    });
+    if (!resultado.ok) throw new Error('Atualização Consumer indisponível.');
+    this.notificarEstadoMonitor(await this.estadoMonitor());
+    return true;
   }
 
   private async importarSnapshot(
@@ -329,6 +382,7 @@ export class IntegracoesConsumer {
       return;
     const estado = await this.estadoMonitor();
     this.notificarEstadoMonitor(estado);
+    if (estado.link) await this.atualizarFonteConfigurada();
   }
 
   private notificarEstadoMonitor(estado: EstadoMonitorConsumer): void {
