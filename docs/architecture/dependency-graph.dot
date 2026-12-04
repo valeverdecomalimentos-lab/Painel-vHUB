@@ -83,6 +83,10 @@ strict digraph "dependency-cruiser output"{
     "src/contracts/controle-conversas-atendimento.ts" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/diagnostico-ia.ts" [label=<diagnostico-ia.ts> tooltip="diagnostico-ia.ts" URL="src/contracts/diagnostico-ia.ts" fillcolor="#c084fc"] } }
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/endereco-pedido.ts" [label=<endereco-pedido.ts> tooltip="endereco-pedido.ts" URL="src/contracts/endereco-pedido.ts" fillcolor="#c084fc"] } }
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/eventos-parceiro-consumer.test.ts" [label=<eventos-parceiro-consumer.test.ts> tooltip="eventos-parceiro-consumer.test.ts" URL="src/contracts/eventos-parceiro-consumer.test.ts" fillcolor="#c084fc"] } }
+    "src/contracts/eventos-parceiro-consumer.test.ts" -> "src/contracts/eventos-parceiro-consumer.ts"
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/eventos-parceiro-consumer.ts" [label=<eventos-parceiro-consumer.ts> tooltip="eventos-parceiro-consumer.ts" URL="src/contracts/eventos-parceiro-consumer.ts" fillcolor="#c084fc"] } }
+    "src/contracts/eventos-parceiro-consumer.ts" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/fila-campanhas.ts" [label=<fila-campanhas.ts> tooltip="fila-campanhas.ts" URL="src/contracts/fila-campanhas.ts" fillcolor="#c084fc"] } }
     "src/contracts/fila-campanhas.ts" -> "src/contracts/campanhas.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/contracts/fila-campanhas.ts" -> "src/domains/campanhas" [arrowhead="onormal" penwidth="1.0"]
@@ -109,6 +113,7 @@ strict digraph "dependency-cruiser output"{
     "src/contracts/index.ts" -> "src/contracts/configuracao-atendimento.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/configuracao-consumer.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/configuracao-ia.ts" [arrowhead="inv"]
+    "src/contracts/index.ts" -> "src/contracts/eventos-parceiro-consumer.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/painel-api.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/contracts/index.ts" -> "src/contracts/persistencia-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]

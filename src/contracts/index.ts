@@ -53,6 +53,11 @@ export type {
 } from './canal-mensageria';
 export type { PainelApi } from './painel-api';
 export {
+  consultaEventosParceiroConsumerSchema,
+  validarConsultaEventosParceiroConsumer,
+} from './eventos-parceiro-consumer';
+export type { ConsultaEventosParceiroConsumer } from './eventos-parceiro-consumer';
+export {
   CONSUMER_CONSULTAR_DRIVE_CHANNEL,
   CONSUMER_SINCRONIZAR_DRIVE_CHANNEL,
   CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,
