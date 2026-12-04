@@ -131,3 +131,22 @@ Instalador: `release/Painel vHUB-0.1.0-x64.exe` (105.315.388 bytes).
 SHA-256 desta compilação:
 `AC64BC4660FF4917813DD5D45C14200416262019F3F0256BD6DE9F16AADAF0C2`.
 Recompilar altera a evidência: validar novamente o artefato antes de atualizar este registro.
+
+## Piloto de 2026-12-03 e hotfix 0.1.1
+
+No perfil isolado, o operador confirmou o recebimento único dos textos `Teste vHUB 01` e
+`Teste vHUB 02`, sem reenvio do primeiro após reconexão. A resposta recebida elevou o contador de
+entradas; esse contador não atribui uma conversa específica. Desconectar bloqueou o envio, reabrir
+restaurou a sessão sem QR e uma segunda abertura não criou outra instância. O comando `cardapio`
+entregou a imagem de teste com a legenda publicada. Nenhum telefone, QR ou conteúdo de conversa foi
+registrado neste arquivo.
+
+O backup de 03/12/2026, 07:37:09 (São Paulo), foi baixado e validado por SHA-256. A restauração
+isolada com a credencial local confirmou 386 contatos e 649 produtos brutos. A projeção no perfil de
+teste exibiu 373 clientes e 621 produtos nas telas. A consulta de saldo e compras ficou desativada
+por decisão do proprietário até a conciliação dos valores com o Consumer.
+
+O botão de validação não passava a credencial protegida ao restaurador. O hotfix 0.1.1 corrige essa
+passagem; um perfil temporário confirmou validação, importação e as mesmas contagens no executável
+empacotado. `npm run verify` passou com 1.405 testes. O instalador local permanece sem assinatura
+Authenticode e não foi publicado.

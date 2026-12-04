@@ -7,7 +7,11 @@ import {
   MONITOR_CONSUMER_SALVAR,
   MONITOR_CONSUMER_VERIFICAR,
 } from '@contracts/monitoramento-consumer';
-import type { BackupDrive, ResultadoOperacao } from '@contracts/operacoes-integracoes';
+import {
+  CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,
+  type BackupDrive,
+  type ResultadoOperacao,
+} from '@contracts/operacoes-integracoes';
 import type * as DrivePublico from '@infrastructure/consumer/google-drive-publico';
 import { CONSULTAS_GRUPOS_CONSUMER } from '@infrastructure/consumer/consultas-consumer';
 import { MonitorBackupConsumer } from '@infrastructure/consumer/monitor-backup-consumer';
@@ -119,6 +123,33 @@ async function projetar(backupEmMs: number, telefoneDuplicado = false): Promise<
   }
 }
 describe('integração Consumer financeira e monitoramento', () => {
+  it('usa a credencial protegida ao validar a restauração isolada', async () => {
+    const cofre = new CofreCredenciaisConsumer(
+      join(diretorio, 'segredos', 'credenciais-consumer.v1.json'),
+    );
+    await cofre.salvar('loja-a', {
+      principal: { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+      fallback: null,
+    });
+    vi.spyOn(SnapshotDriveLocal.prototype, 'obterMaisRecente').mockResolvedValue({
+      backupEm: '2026-10-19T10:00:00.000Z',
+      caminhoArquivo: join(diretorio, 'consumer.fbk'),
+      nomeArquivo: 'consumer.fbk',
+      sha256: 'b'.repeat(64),
+      tamanhoBytes: 10,
+    });
+    const validar = vi.spyOn(RestauradorConsumerIsolado.prototype, 'validar').mockResolvedValue({
+      formato: 'backup-firebird',
+      restauradoEm: '2026-10-19T10:00:00.000Z',
+    });
+    iniciar();
+
+    expect(await invocar(CONSUMER_VALIDAR_RESTAURACAO_CHANNEL)).toMatchObject({ ok: true });
+    expect(validar).toHaveBeenCalledWith(expect.any(Object), expect.any(AbortSignal), [
+      { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+    ]);
+  });
+
   it('backup vigente com telefone em dois cadastros bloqueia por identidade sem dizer que a base está vencida', async () => {
     await projetar(Date.now(), true);
     const consumer = iniciar();

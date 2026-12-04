@@ -201,6 +201,7 @@ export class IntegracoesConsumer {
       return this.restaurador.validar(
         await this.snapshots.obterMaisRecente(lojaId),
         this.novoCancelamento(),
+        await this.cofre.obter(lojaId),
       );
     }).then((resultado) =>
       resultado.ok
