@@ -7,7 +7,12 @@ import {
   MONITOR_CONSUMER_SALVAR,
   MONITOR_CONSUMER_VERIFICAR,
 } from '@contracts/monitoramento-consumer';
-import type { BackupDrive, ResultadoOperacao } from '@contracts/operacoes-integracoes';
+import {
+  CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,
+  type BackupDrive,
+  type ResultadoOperacao,
+} from '@contracts/operacoes-integracoes';
+import { CONSUMER_CREDENCIAL_SALVAR_CHANNEL } from '@contracts/configuracao-consumer';
 import type * as DrivePublico from '@infrastructure/consumer/google-drive-publico';
 import { CONSULTAS_GRUPOS_CONSUMER } from '@infrastructure/consumer/consultas-consumer';
 import { MonitorBackupConsumer } from '@infrastructure/consumer/monitor-backup-consumer';
@@ -71,6 +76,32 @@ function iniciar(): IntegracoesConsumer {
   integracoes.registrar();
   return integracoes;
 }
+function simularImportacao(): void {
+  vi.spyOn(SnapshotDriveLocal.prototype, 'sincronizar').mockResolvedValue({
+    backupEm: null,
+    armazenadoEm: '2026-10-19T10:00:01.000Z',
+    nomeArquivo: 'backup.fbk',
+    sha256: 'b'.repeat(64),
+    situacao: 'novo',
+    tamanhoBytes: 10,
+  });
+  vi.spyOn(SnapshotDriveLocal.prototype, 'obterMaisRecente').mockResolvedValue({
+    backupEm: null,
+    caminhoArquivo: join(diretorio, 'backup.fbk'),
+    nomeArquivo: 'backup.fbk',
+    sha256: 'b'.repeat(64),
+    tamanhoBytes: 10,
+  });
+  vi.spyOn(RestauradorConsumerIsolado.prototype, 'comBancoRestaurado').mockResolvedValue({
+    grupos: {},
+    schema: [],
+  });
+  vi.spyOn(ProjecaoConsumerSqlite.prototype, 'importar').mockResolvedValue({
+    contatosComplementados: 0,
+    idempotente: false,
+    snapshot: { id: 1, checksum: 'b'.repeat(64), importadoEmMs: Date.now() },
+  } as never);
+}
 async function invocar(canal: string, valor?: unknown): Promise<unknown> {
   const handler = cenario.handlers.get(canal);
   if (!handler) throw new Error('Canal não registrado.');
@@ -119,6 +150,33 @@ async function projetar(backupEmMs: number, telefoneDuplicado = false): Promise<
   }
 }
 describe('integração Consumer financeira e monitoramento', () => {
+  it('usa a credencial protegida ao validar a restauração isolada', async () => {
+    const cofre = new CofreCredenciaisConsumer(
+      join(diretorio, 'segredos', 'credenciais-consumer.v1.json'),
+    );
+    await cofre.salvar('loja-a', {
+      principal: { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+      fallback: null,
+    });
+    vi.spyOn(SnapshotDriveLocal.prototype, 'obterMaisRecente').mockResolvedValue({
+      backupEm: '2026-10-19T10:00:00.000Z',
+      caminhoArquivo: join(diretorio, 'consumer.fbk'),
+      nomeArquivo: 'consumer.fbk',
+      sha256: 'b'.repeat(64),
+      tamanhoBytes: 10,
+    });
+    const validar = vi.spyOn(RestauradorConsumerIsolado.prototype, 'validar').mockResolvedValue({
+      formato: 'backup-firebird',
+      restauradoEm: '2026-10-19T10:00:00.000Z',
+    });
+    iniciar();
+
+    expect(await invocar(CONSUMER_VALIDAR_RESTAURACAO_CHANNEL)).toMatchObject({ ok: true });
+    expect(validar).toHaveBeenCalledWith(expect.any(Object), expect.any(AbortSignal), [
+      { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+    ]);
+  });
+
   it('backup vigente com telefone em dois cadastros bloqueia por identidade sem dizer que a base está vencida', async () => {
     await projetar(Date.now(), true);
     const consumer = iniciar();
@@ -152,6 +210,161 @@ describe('integração Consumer financeira e monitoramento', () => {
         tipo: 'saldo',
       }),
     ).toMatchObject({ exigeHumano: true });
+  });
+  it('importa com a credencial padrão ao salvar a pasta e prioriza a credencial personalizada', async () => {
+    const sincronizar = vi.spyOn(SnapshotDriveLocal.prototype, 'sincronizar').mockResolvedValue({
+      backupEm: '2026-10-19T10:00:00.000Z',
+      armazenadoEm: '2026-10-19T10:00:01.000Z',
+      nomeArquivo: 'consumer-20261019.fbk',
+      sha256: 'b'.repeat(64),
+      situacao: 'novo',
+      tamanhoBytes: 10,
+    });
+    vi.spyOn(SnapshotDriveLocal.prototype, 'obterMaisRecente').mockResolvedValue({
+      backupEm: '2026-10-19T10:00:00.000Z',
+      caminhoArquivo: join(diretorio, 'consumer-20261019.fbk'),
+      nomeArquivo: 'consumer-20261019.fbk',
+      sha256: 'b'.repeat(64),
+      tamanhoBytes: 10,
+    });
+    const restaurar = vi
+      .spyOn(RestauradorConsumerIsolado.prototype, 'comBancoRestaurado')
+      .mockResolvedValue({ grupos: {}, schema: [] });
+    vi.spyOn(ProjecaoConsumerSqlite.prototype, 'importar').mockResolvedValue({
+      contatosComplementados: 0,
+      idempotente: false,
+      snapshot: { id: 1, checksum: 'b'.repeat(64), importadoEmMs: Date.now() },
+    } as never);
+    iniciar();
+    expect(
+      await invocar(MONITOR_CONSUMER_SALVAR, {
+        link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+        consultaFinanceiraHabilitada: false,
+      }),
+    ).toMatchObject({ ok: true });
+    expect(sincronizar).toHaveBeenCalledOnce();
+    expect(restaurar).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.any(AbortSignal),
+      expect.any(Function),
+      [{ usuario: 'SYSDBA', senha: 'masterkey' }],
+    );
+    const cofre = new CofreCredenciaisConsumer(
+      join(diretorio, 'segredos', 'credenciais-consumer.v1.json'),
+    );
+    expect((await cofre.consultarEstado('loja-a')).principalConfigurada).toBe(false);
+    expect(
+      await invocar(CONSUMER_CREDENCIAL_SALVAR_CHANNEL, {
+        principal: { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+        fallback: null,
+      }),
+    ).toMatchObject({ ok: true });
+    expect(sincronizar).toHaveBeenCalledTimes(2);
+    expect(restaurar).toHaveBeenCalledTimes(2);
+    expect(restaurar).toHaveBeenLastCalledWith(
+      expect.any(Object),
+      expect.any(AbortSignal),
+      expect.any(Function),
+      [{ usuario: 'SYSDBA', senha: 'senha-de-teste' }],
+    );
+    let liberarDownload: (() => void) | undefined;
+    sincronizar.mockImplementationOnce(
+      () =>
+        new Promise((resolver) => {
+          liberarDownload = () => {
+            resolver({
+              backupEm: '2026-10-19T10:00:00.000Z',
+              armazenadoEm: '2026-10-19T10:00:01.000Z',
+              nomeArquivo: 'consumer-20261019.fbk',
+              sha256: 'b'.repeat(64),
+              situacao: 'duplicado',
+              tamanhoBytes: 10,
+            });
+          };
+        }),
+    );
+    const salvarPasta = invocar(MONITOR_CONSUMER_SALVAR, {
+      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+      consultaFinanceiraHabilitada: false,
+    });
+    await vi.waitFor(() => {
+      expect(liberarDownload).toBeTypeOf('function');
+    });
+    const salvarCredencial = invocar(CONSUMER_CREDENCIAL_SALVAR_CHANNEL, {
+      principal: { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+      fallback: null,
+    });
+    liberarDownload?.();
+    expect(await Promise.all([salvarPasta, salvarCredencial])).toMatchObject([
+      { ok: true },
+      { ok: true },
+    ]);
+  });
+  it('informa que a credencial foi salva quando o download falha', async () => {
+    vi.spyOn(SnapshotDriveLocal.prototype, 'sincronizar').mockRejectedValue(new Error('sem rede'));
+    iniciar();
+    await invocar(MONITOR_CONSUMER_SALVAR, {
+      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+      consultaFinanceiraHabilitada: false,
+    });
+    expect(
+      await invocar(CONSUMER_CREDENCIAL_SALVAR_CHANNEL, {
+        principal: { usuario: 'SYSDBA', senha: 'senha-de-teste' },
+        fallback: null,
+      }),
+    ).toMatchObject({
+      ok: false,
+      erro: { mensagem: expect.stringContaining('Credencial salva, mas a importação falhou') },
+    });
+    const cofre = new CofreCredenciaisConsumer(
+      join(diretorio, 'segredos', 'credenciais-consumer.v1.json'),
+    );
+    expect(await cofre.obter('loja-a')).toEqual([{ usuario: 'SYSDBA', senha: 'senha-de-teste' }]);
+  });
+  it('pede credencial personalizada quando a padrão falha e importa após salvá-la', async () => {
+    simularImportacao();
+    cenario.consultar.mockResolvedValue({
+      origem: 'pasta',
+      horarioBackup: null,
+      alteradoEm: null,
+      tamanhoBytes: 10,
+      nomeArquivo: 'backup.fbk',
+      urlArquivo: 'https://drive.google.com/file/d/arquivo-teste-12345/view',
+    });
+    const restaurar = vi
+      .spyOn(RestauradorConsumerIsolado.prototype, 'comBancoRestaurado')
+      .mockRejectedValueOnce(new Error('credencial inválida'))
+      .mockResolvedValue({ grupos: {}, schema: [] });
+    iniciar();
+    expect(
+      await invocar(MONITOR_CONSUMER_SALVAR, {
+        link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+        consultaFinanceiraHabilitada: false,
+      }),
+    ).toMatchObject({
+      ok: false,
+      erro: { mensagem: expect.stringContaining('credencial personalizada') },
+    });
+    expect(
+      await invocar(CONSUMER_CREDENCIAL_SALVAR_CHANNEL, {
+        principal: { usuario: 'SYSDBA', senha: 'senha-da-loja' },
+        fallback: null,
+      }),
+    ).toMatchObject({ ok: true });
+    expect(restaurar).toHaveBeenNthCalledWith(
+      1,
+      expect.any(Object),
+      expect.any(AbortSignal),
+      expect.any(Function),
+      [{ usuario: 'SYSDBA', senha: 'masterkey' }],
+    );
+    expect(restaurar).toHaveBeenNthCalledWith(
+      2,
+      expect.any(Object),
+      expect.any(AbortSignal),
+      expect.any(Function),
+      [{ usuario: 'SYSDBA', senha: 'senha-da-loja' }],
+    );
   });
   it('na abertura baixa e importa a fonte já configurada com credencial protegida', async () => {
     const monitor = new MonitorBackupConsumer(join(diretorio, 'configuracao', 'fontes-consumer'));
@@ -289,12 +502,7 @@ describe('integração Consumer financeira e monitoramento', () => {
     });
   });
   it('avisa sobre backup sem origem válida e mantém configuração isolada por loja', async () => {
-    iniciar();
-    await invocar(MONITOR_CONSUMER_OBTER);
-    await invocar(MONITOR_CONSUMER_SALVAR, {
-      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
-      consultaFinanceiraHabilitada: true,
-    });
+    simularImportacao();
     cenario.consultar.mockResolvedValue({
       origem: 'pasta',
       horarioBackup: null,
@@ -302,6 +510,12 @@ describe('integração Consumer financeira e monitoramento', () => {
       tamanhoBytes: 10,
       nomeArquivo: 'backup.fbk',
       urlArquivo: 'https://drive.google.com/file/d/arquivo-teste-12345/view',
+    });
+    iniciar();
+    await invocar(MONITOR_CONSUMER_OBTER);
+    await invocar(MONITOR_CONSUMER_SALVAR, {
+      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+      consultaFinanceiraHabilitada: true,
     });
     expect(await invocar(MONITOR_CONSUMER_VERIFICAR)).toMatchObject({
       ok: true,
@@ -318,11 +532,7 @@ describe('integração Consumer financeira e monitoramento', () => {
   });
   it('não alerta pelo nome do Drive quando a importação local já confirmou um backup vigente', async () => {
     await projetar(Date.now());
-    iniciar();
-    await invocar(MONITOR_CONSUMER_SALVAR, {
-      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
-      consultaFinanceiraHabilitada: true,
-    });
+    simularImportacao();
     cenario.consultar.mockResolvedValue({
       origem: 'pasta',
       horarioBackup: null,
@@ -331,16 +541,16 @@ describe('integração Consumer financeira e monitoramento', () => {
       nomeArquivo: 'backup.fbk',
       urlArquivo: 'https://drive.google.com/file/d/arquivo-teste-12345/view',
     });
+    iniciar();
+    await invocar(MONITOR_CONSUMER_SALVAR, {
+      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+      consultaFinanceiraHabilitada: true,
+    });
     await invocar(MONITOR_CONSUMER_VERIFICAR);
     expect(notificar).not.toHaveBeenCalled();
   });
   it('mantém o resultado da verificação quando a notificação do sistema falha', async () => {
-    iniciar();
-    await invocar(MONITOR_CONSUMER_OBTER);
-    await invocar(MONITOR_CONSUMER_SALVAR, {
-      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
-      consultaFinanceiraHabilitada: false,
-    });
+    simularImportacao();
     cenario.consultar.mockResolvedValue({
       origem: 'pasta',
       horarioBackup: null,
@@ -349,6 +559,13 @@ describe('integração Consumer financeira e monitoramento', () => {
       nomeArquivo: 'backup.fbk',
       urlArquivo: 'https://drive.google.com/file/d/arquivo-teste-12345/view',
     });
+    iniciar();
+    await invocar(MONITOR_CONSUMER_OBTER);
+    await invocar(MONITOR_CONSUMER_SALVAR, {
+      link: 'https://drive.google.com/drive/folders/pasta-teste-12345',
+      consultaFinanceiraHabilitada: false,
+    });
+    notificar.mockClear();
     notificar.mockImplementation(() => {
       throw new Error('Notificações indisponíveis.');
     });

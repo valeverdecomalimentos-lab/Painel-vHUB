@@ -113,6 +113,8 @@ import type {
 } from '@contracts/operacoes-integracoes';
 import { invocarIpcComLimite } from './invocar-ipc-com-limite';
 
+const TEMPO_IMPORTACAO_CONSUMER_MS = 20 * 60_000;
+
 const api: PainelApi = {
   campanhas: apiCampanhas,
   pedidos: {
@@ -331,6 +333,7 @@ const api: PainelApi = {
         await invocarIpcComLimite(
           ipcRenderer.invoke(MONITOR_CONSUMER_SALVAR, validarConfiguracaoMonitorConsumer(entrada)),
           'O salvamento da fonte excedeu o tempo limite. Consulte o estado antes de repetir.',
+          TEMPO_IMPORTACAO_CONSUMER_MS,
         ),
       ),
     verificarAtualizacao: async () =>
@@ -338,6 +341,7 @@ const api: PainelApi = {
         await invocarIpcComLimite(
           ipcRenderer.invoke(MONITOR_CONSUMER_VERIFICAR),
           'A verificação da fonte excedeu o tempo limite.',
+          TEMPO_IMPORTACAO_CONSUMER_MS,
         ),
       ),
     credencial: async () =>

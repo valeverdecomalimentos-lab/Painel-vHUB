@@ -14,6 +14,7 @@ import { MonitoramentoConsumer } from './monitoramento-consumer';
 
 export function PainelConsumer(): React.JSX.Element {
   const operacao = useFonteConsumer();
+  const [versaoFonte, definirVersaoFonte] = useState(0);
   return (
     <section className="w-full max-w-4xl rounded-xl border border-border bg-card p-6 shadow-sm">
       <h2 className="text-xl font-semibold">Fonte Consumer</h2>
@@ -21,44 +22,53 @@ export function PainelConsumer(): React.JSX.Element {
         Produtos e cardápio serão consultados quando a fonte de dados estiver pronta.
       </p>
       <DiagnosticoFirebirdCard diagnostico={operacao.diagnostico} />
-      <MonitoramentoConsumer />
-      <form className="mt-6" onSubmit={operacao.consultar}>
-        <label className="block text-sm font-medium" htmlFor="link-drive-consumer">
-          Link compartilhado do backup no Google Drive
-        </label>
-        <input
-          className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          disabled={operacao.consultando}
-          id="link-drive-consumer"
-          maxLength={2_048}
-          onChange={(evento) => {
-            operacao.atualizarLink(evento.target.value);
-          }}
-          placeholder="https://drive.google.com/drive/folders/..."
-          type="url"
-          value={operacao.link}
-        />
-        <p className="mt-2 text-xs text-muted-foreground">
-          O link não é salvo nesta etapa. A consulta lê somente metadados e não baixa o backup.
-        </p>
-        <button
-          className="mt-4 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
-          disabled={operacao.consultando || operacao.link.trim() === ''}
-          type="submit"
-        >
-          {operacao.consultando ? 'Consultando...' : 'Testar fonte real'}
-        </button>
-      </form>
-      {operacao.mensagem === null ? null : (
-        <p className="mt-4 text-sm text-destructive" role="alert">
-          {operacao.mensagem}
-        </p>
-      )}
-      <ResultadoBackup backup={operacao.backup} />
-      <ConfiguracaoCredencialConsumer />
-      <ValidacaoDownload operacao={operacao} />
-      <SnapshotPreparado operacao={operacao} />
-      <RestauracaoIsolada operacao={operacao} />
+      <MonitoramentoConsumer key={versaoFonte} />
+      <ConfiguracaoCredencialConsumer
+        onSalvar={() => {
+          definirVersaoFonte((versao) => versao + 1);
+        }}
+      />
+      <details className="mt-6 rounded-lg border border-border p-4">
+        <summary className="cursor-pointer font-medium">
+          Ferramentas técnicas de diagnóstico
+        </summary>
+        <form className="mt-6" onSubmit={operacao.consultar}>
+          <label className="block text-sm font-medium" htmlFor="link-drive-consumer">
+            Link compartilhado do backup no Google Drive
+          </label>
+          <input
+            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            disabled={operacao.consultando}
+            id="link-drive-consumer"
+            maxLength={2_048}
+            onChange={(evento) => {
+              operacao.atualizarLink(evento.target.value);
+            }}
+            placeholder="https://drive.google.com/drive/folders/..."
+            type="url"
+            value={operacao.link}
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
+            O link não é salvo nesta etapa. A consulta lê somente metadados e não baixa o backup.
+          </p>
+          <button
+            className="mt-4 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
+            disabled={operacao.consultando || operacao.link.trim() === ''}
+            type="submit"
+          >
+            {operacao.consultando ? 'Consultando...' : 'Testar fonte real'}
+          </button>
+        </form>
+        {operacao.mensagem === null ? null : (
+          <p className="mt-4 text-sm text-destructive" role="alert">
+            {operacao.mensagem}
+          </p>
+        )}
+        <ResultadoBackup backup={operacao.backup} />
+        <ValidacaoDownload operacao={operacao} />
+        <SnapshotPreparado operacao={operacao} />
+        <RestauracaoIsolada operacao={operacao} />
+      </details>
     </section>
   );
 }

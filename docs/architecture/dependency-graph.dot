@@ -402,8 +402,9 @@ strict digraph "dependency-cruiser output"{
     "src/main/index.ts" -> "path" [style="dashed" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/integracoes-consumer.test.ts" [label=<integracoes-consumer.test.ts> tooltip="integracoes-consumer.test.ts" URL="src/main/integracoes-consumer.test.ts" fillcolor="#f87171"] } }
     "src/main/integracoes-consumer.test.ts" -> "src/main/integracoes-consumer.ts"
+    "src/main/integracoes-consumer.test.ts" -> "src/contracts/configuracao-consumer.ts"
     "src/main/integracoes-consumer.test.ts" -> "src/contracts/monitoramento-consumer.ts"
-    "src/main/integracoes-consumer.test.ts" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/integracoes-consumer.test.ts" -> "src/contracts/operacoes-integracoes.ts"
     "src/main/integracoes-consumer.test.ts" -> "src/infrastructure/configuracao"
     "src/main/integracoes-consumer.test.ts" -> "src/infrastructure/consumer"
     "src/main/integracoes-consumer.test.ts" -> "fs/promises" [style="dashed" penwidth="1.0"]

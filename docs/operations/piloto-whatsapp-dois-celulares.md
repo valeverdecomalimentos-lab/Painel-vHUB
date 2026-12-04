@@ -131,3 +131,56 @@ Instalador: `release/Painel vHUB-0.1.0-x64.exe` (105.315.388 bytes).
 SHA-256 desta compilação:
 `AC64BC4660FF4917813DD5D45C14200416262019F3F0256BD6DE9F16AADAF0C2`.
 Recompilar altera a evidência: validar novamente o artefato antes de atualizar este registro.
+
+## Piloto de 2026-12-03 e hotfix 0.1.1
+
+No perfil isolado, o operador confirmou o recebimento único dos textos `Teste vHUB 01` e
+`Teste vHUB 02`, sem reenvio do primeiro após reconexão. A resposta recebida elevou o contador de
+entradas; esse contador não atribui uma conversa específica. Desconectar bloqueou o envio, reabrir
+restaurou a sessão sem QR e uma segunda abertura não criou outra instância. O comando `cardapio`
+entregou a imagem de teste com a legenda publicada. Nenhum telefone, QR ou conteúdo de conversa foi
+registrado neste arquivo.
+
+O backup de 03/12/2026, 07:37:09 (São Paulo), foi baixado e validado por SHA-256. A restauração
+isolada com a credencial local confirmou 386 contatos e 649 produtos brutos. A projeção no perfil de
+teste exibiu 373 clientes e 621 produtos nas telas. A consulta de saldo e compras ficou desativada
+por decisão do proprietário até a conciliação dos valores com o Consumer.
+
+O botão de validação não passava a credencial protegida ao restaurador. O hotfix 0.1.1 corrige essa
+passagem; um perfil temporário confirmou validação, importação e as mesmas contagens no executável
+empacotado. `npm run verify` passou com 1.405 testes. O instalador local permanece sem assinatura
+Authenticode e não foi publicado.
+
+## Importação na configuração — 0.1.2
+
+O perfil instalado tinha a pasta do Drive salva e um snapshot baixado, mas não tinha credencial
+Consumer no cofre nem projeção local de clientes e produtos. O instalador 0.1.2 passa a importar
+automaticamente quando a pasta e a credencial protegida estiverem configuradas, em qualquer ordem.
+O botão **Atualizar dados agora** repete a operação; a verificação diária tenta baixar novas cópias.
+Se o hash do backup já estiver projetado, a restauração e a extração são dispensadas. As ferramentas
+manuais ficaram em **Ferramentas técnicas de diagnóstico**.
+
+Para configurar: abra **Fonte Consumer**, informe a pasta em **Salvar pasta e importar**, depois
+informe a credencial Firebird no campo protegido. Confira as datas do backup e as listas de clientes
+e produtos. O link público, sozinho, não permite abrir o backup Firebird. Não salve a senha no Drive.
+Se houver falha, a projeção anterior permanece; verifique a credencial e use **Atualizar dados agora**.
+O vHUB continua usando snapshots do Drive, sem conexão permanente ao banco Firebird de produção.
+
+Artefato local: `release/Painel-vHUB-0.1.2-x64.exe`, SHA-256
+`323D678559E32BB5669E0D2CB6C5F9B8BEAD3BEEFD9F8A81F2B2E23D6A1FE113`. O executável
+empacotado passou nos 12 testes smoke com perfil isolado. A assinatura Authenticode está ausente.
+
+## Credencial padrão no backup isolado — 0.1.3
+
+O proprietário autorizou tentar a credencial pública padrão do Firebird quando não houver
+credencial personalizada no cofre. A tentativa ocorre somente na cópia temporária do backup.
+Se falhar, a pasta permanece salva e a interface pede a credencial personalizada. A operação de
+baixar, restaurar e importar tem limite de espera compatível com a duração real do trabalho.
+
+No executável empacotado, um perfil temporário sem credencial salvou apenas a pasta real do Drive,
+importou 376 clientes e 621 produtos e manteve o cofre vazio. A consulta financeira ficou
+desativada nesse ensaio. O perfil instalado do operador não foi alterado por esse teste.
+
+Artefato local: `release/Painel-vHUB-0.1.3-x64.exe`, SHA-256
+`665C4A579CFD89253E3F8E4FABC98789FEE16673008FB1A1F40197B83F405F19`. O pacote final passou
+nos 12 testes smoke. A assinatura Authenticode está ausente.

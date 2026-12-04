@@ -19,7 +19,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('controle de fonte Consumer', () => {
-  it('carrega fonte persistida e salva configuração explícita sem importar', async () => {
+  it('carrega fonte persistida e confirma a importação após salvar', async () => {
     vi.spyOn(window.painel.consumer, 'monitoramento').mockResolvedValue({
       ok: true,
       valor: ESTADO,
@@ -34,9 +34,11 @@ describe('controle de fonte Consumer', () => {
       expect(campo).toHaveValue(ESTADO.link);
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    expect(screen.getByRole('button', { name: 'Verificar atualização agora' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar acompanhamento diário' }));
-    expect(await screen.findByText('Fonte e autorização salvas para esta loja.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Atualizar dados agora' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar pasta e importar' }));
+    expect(
+      await screen.findByText('Produtos e clientes importados do backup Consumer.'),
+    ).toBeVisible();
     expect(salvar).toHaveBeenCalledExactlyOnceWith({
       link: ESTADO.link,
       consultaFinanceiraHabilitada: false,
@@ -47,7 +49,7 @@ describe('controle de fonte Consumer', () => {
     vi.spyOn(window.painel.consumer, 'monitoramento').mockRejectedValue(new Error('falha'));
     render(<MonitoramentoConsumer />);
     expect(await screen.findByText(/Reabra a página antes de editar/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Salvar acompanhamento diário' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Salvar pasta e importar' })).toBeDisabled();
   });
   it('executa verificação manual e mostra data da origem separada da importação', async () => {
     vi.spyOn(window.painel.consumer, 'monitoramento').mockResolvedValue({
@@ -59,9 +61,9 @@ describe('controle de fonte Consumer', () => {
       .mockResolvedValue({ ok: true, valor: { ...ESTADO, validade: 'vencido' } });
     render(<MonitoramentoConsumer />);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Verificar atualização agora' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Atualizar dados agora' })).toBeEnabled();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Verificar atualização agora' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar dados agora' }));
     expect(await screen.findByText(/Consultas financeiras bloqueadas/)).toBeVisible();
     expect(verificar).toHaveBeenCalledOnce();
   });
