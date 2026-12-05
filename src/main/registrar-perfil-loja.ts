@@ -50,7 +50,11 @@ export function registrarPerfilLoja(
     executar(contexto, async (loja) => {
       const perfil = validarPerfilLoja(valor);
       const anterior = await persistencia.obterPerfilLoja(loja);
-      if (perfil.impressoraNome !== null && perfil.impressoraNome !== anterior.impressoraNome)
+      if (
+        perfil.impressoraNome !== null &&
+        (perfil.impressoraNome !== anterior.impressoraNome ||
+          (perfil.impressaoAutomaticaPedidos && !anterior.impressaoAutomaticaPedidos))
+      )
         await conferirImpressoraSalva(
           janelaPrincipalImpressao(evento).webContents,
           perfil.impressoraNome,

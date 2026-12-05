@@ -10,7 +10,7 @@ import {
 export const PEDIDO_EDITAR = 'atendimento:pedido:editar';
 export const PEDIDO_HISTORICO = 'atendimento:pedido:historico';
 export type ConsultaPedidosAtendimento = Readonly<{
-  grupo: 'todos' | 'abertos' | 'cozinha' | 'rascunhos' | 'concluidos';
+  grupo: 'todos' | 'abertos' | 'cozinha' | 'conferencia' | 'rascunhos' | 'concluidos';
   antesDe?: Readonly<{ id: string; atualizadoEmMs: number }>;
 }>;
 export type EntradaEdicaoPedido = Readonly<{
@@ -31,7 +31,7 @@ export type MovimentoPedidoAtendimento = Readonly<{
     | 'concluir'
     | 'imprimir'
     | 'registro_anterior';
-  origem: 'cliente' | 'operador_local' | 'registro_anterior';
+  origem: 'cliente' | 'operador_local' | 'automacao_local' | 'registro_anterior';
   motivo: string;
   registradoEmMs: number;
   pedido: PedidoAssistido;
@@ -43,9 +43,9 @@ export function validarReferenciaPedido(valor: unknown): Readonly<{ id: string; 
 export function validarConsultaPedidos(valor: unknown): ConsultaPedidosAtendimento {
   if (valor === undefined) return { grupo: 'todos' };
   const r = registroExato(valor, ['grupo'], ['antesDe']);
-  const grupo = (['todos', 'abertos', 'cozinha', 'rascunhos', 'concluidos'] as const).find(
-    (opcao) => opcao === r['grupo'],
-  );
+  const grupo = (
+    ['todos', 'abertos', 'cozinha', 'conferencia', 'rascunhos', 'concluidos'] as const
+  ).find((opcao) => opcao === r['grupo']);
   if (!grupo) throw new Error('Grupo de pedidos inválido.');
   if (!Object.hasOwn(r, 'antesDe')) return { grupo };
   const cursor = registroExato(r['antesDe'], ['id', 'atualizadoEmMs']);
@@ -84,9 +84,9 @@ function validarMovimento(valor: unknown): MovimentoPedidoAtendimento {
       'registro_anterior',
     ] as const
   ).find((a) => a === r['acao']);
-  const origem = (['cliente', 'operador_local', 'registro_anterior'] as const).find(
-    (o) => o === r['origem'],
-  );
+  const origem = (
+    ['cliente', 'operador_local', 'automacao_local', 'registro_anterior'] as const
+  ).find((o) => o === r['origem']);
   if (!acao || !origem) throw new Error('Movimento inválido.');
   const pedido = validarPedidoAssistido(r['pedido']);
   const registradoEmMs = inteiro(r['registradoEmMs']);

@@ -29,9 +29,13 @@ export function EditorPerfilLoja({ inicial, onSalvo, aba }: Props): React.JSX.El
           <SeletorImpressora
             nome={editor.perfil.impressoraNome}
             aoAlterar={(impressoraNome) => {
-              editor.atualizar({ impressoraNome });
+              editor.atualizar({
+                impressoraNome,
+                ...(impressoraNome === null ? { impressaoAutomaticaPedidos: false } : {}),
+              });
             }}
           />
+          <PoliticaImpressaoAutomatica editor={editor} />
         </fieldset>
       </div>
       <div hidden={aba !== 'aparencia'}>
@@ -51,6 +55,28 @@ export function EditorPerfilLoja({ inicial, onSalvo, aba }: Props): React.JSX.El
       </div>
       <AcoesPerfil editor={editor} />
     </section>
+  );
+}
+
+function PoliticaImpressaoAutomatica({ editor }: Readonly<{ editor: Editor }>): React.JSX.Element {
+  return (
+    <label className="mt-4 flex items-start gap-2 text-sm">
+      <input
+        type="checkbox"
+        checked={editor.perfil.impressaoAutomaticaPedidos === true}
+        disabled={editor.perfil.impressoraNome === null}
+        onChange={(evento) => {
+          editor.atualizar({ impressaoAutomaticaPedidos: evento.target.checked });
+        }}
+      />
+      <span>
+        Imprimir automaticamente novos pedidos completos
+        <span className="mt-1 block text-muted-foreground">
+          Exige impressora salva. Pedidos com observações, correções ou dados pendentes continuam
+          para conferência. Não imprime pedidos antigos nem repete tentativas.
+        </span>
+      </span>
+    </label>
   );
 }
 function AcoesPerfil({ editor }: Readonly<{ editor: Editor }>): React.JSX.Element {

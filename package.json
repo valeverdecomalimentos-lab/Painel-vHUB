@@ -30,6 +30,7 @@
     "dead:check": "knip",
     "sbom": "cyclonedx-npm --omit dev --output-file docs/releases/sbom.json",
     "audit:deps": "npm audit --audit-level=high",
+    "git:push:validated": "node scripts/push-validated.mjs",
     "changelog": "conventional-changelog -p conventionalcommits -i CHANGELOG.md -s",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run arch:check && npm run dead:check && npm run test",
     "prepare": "lefthook install",

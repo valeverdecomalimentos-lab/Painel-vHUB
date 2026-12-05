@@ -62,6 +62,29 @@ ser aditiva, possuir teste de reinício e preservar o último banco íntegro.
 
 ## Fluxo transacional
 
+### Limite do contexto e falha de reversão — fundação V2
+
+O contexto `TransacaoAtendimento` entregue por `PersistenciaAtendimentoSqlite.executar` só pode
+ser utilizado durante o callback. O executor o encerra em `finally`, após commit ou tentativa
+de rollback. Leitura e escrita posteriores falham antes de acessar a conexão, inclusive quando
+o callback guarda um método com `bind` e tenta usá-lo durante outra transação.
+
+O núcleo verifica `isOpen` e `isTransaction` antes da reversão. Ausência de transação após uma
+reversão automática não é falha. Se a reversão não puder ser concluída, a instância marca a
+conexão como comprometida e bloqueia as próximas operações da fila, incluindo as já enfileiradas.
+`executar` conserva o código de erro e retorna `recuperavel: false`; os demais métodos rejeitam
+com mensagem sanitizada. A recuperação exige fechar e reabrir a base; não há reconexão automática.
+Não expor o erro bruto do banco, que pode conter dados privados.
+
+Regressões cobrem commit, rollback, método retido, falha de commit com e sem transação ainda
+aberta, reversão malsucedida, fila bloqueada e reabertura sem persistir o evento não confirmado.
+O schema e as políticas de envio/financeiro não mudam neste incremento.
+
+Essa proteção não constitui isolamento de código hostil nem sandbox de plugins. Os rollbacks
+próprios dos adapters auxiliares ainda precisam de auditoria. O fechamento permanece síncrono e
+callbacks sem término ainda podem bloquear o gravador; os próximos critérios estão na
+[fundação V2](../../apiconsumer.md#0-fundação-v2-antes-da-ampliação-das-integrações).
+
 ```mermaid
 sequenceDiagram
   participant Canal as Evento normalizado

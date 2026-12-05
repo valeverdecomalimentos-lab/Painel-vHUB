@@ -64,7 +64,16 @@ type LinhaConfiguracao = Readonly<{ configuracao_json: string }>;
 
 export class TransacaoAtendimentoSqlite implements TransacaoAtendimento {
   private eventoReservado: EventoMensagemRecebida | undefined;
-  constructor(private readonly banco: DatabaseSync) {}
+  private encerrada = false;
+  constructor(private readonly conexao: DatabaseSync) {}
+  private get banco(): DatabaseSync {
+    if (this.encerrada) throw new Error('O contexto de atendimento já foi encerrado.');
+    return this.conexao;
+  }
+  encerrar(): void {
+    this.encerrada = true;
+    this.eventoReservado = undefined;
+  }
   configuracaoIaPedidoCoincide(lojaId: string, assinatura: string): Promise<boolean> {
     const linha = this.banco
       .prepare('SELECT configuracao_json FROM configuracoes_ia_pedido WHERE loja_id=?')

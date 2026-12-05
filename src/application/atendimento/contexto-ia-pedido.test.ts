@@ -17,6 +17,34 @@ const pub = {
   pratos: [prato],
 };
 describe('Minimização de contexto do pedido', () => {
+  it('informa à IA a quentinha em montagem, preservando a separação entre linhas', () => {
+    const primeira = {
+      prato,
+      quantidade: 1,
+      formato: 'QT',
+      salada: null,
+      guarnicao: null,
+      observacoes: '',
+    };
+    const segunda = {
+      ...primeira,
+      prato: { ...prato, id: 'peixe', nome: 'Peixe' },
+      quantidade: 2,
+      salada: 'Verde',
+    };
+    const contexto = criarContextoIaPedido(
+      { ...pedido, etapa: 'salada', itemEmMontagem: 0, itens: [primeira, segunda] },
+      { ...pub, pratos: [prato, segunda.prato] },
+      'salada verde',
+    );
+    expect(contexto?.itemAtual).toMatchObject({
+      nome: 'Bisteca Suína',
+      quantidade: 1,
+      salada: null,
+    });
+    expect(JSON.stringify(contexto)).not.toContain('id-privado');
+  });
+
   it('preserva o exemplo de nhoque com erro simples e sem troco, sem dados do cliente', () => {
     const texto =
       'Nhoque...sem farofa....substitui bata fruta..salada mista...pagamento em dinheiro...sem troco....OBDA.';

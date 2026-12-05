@@ -117,6 +117,7 @@ strict digraph "dependency-cruiser output"{
     "src/contracts/index.ts" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/painel-api.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/contracts/index.ts" -> "src/contracts/persistencia-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/contracts/index.ts" -> "src/contracts/status-pedido-parceiro-consumer.ts" [arrowhead="inv"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/modelos-ia.ts" [label=<modelos-ia.ts> tooltip="modelos-ia.ts" URL="src/contracts/modelos-ia.ts" fillcolor="#c084fc"] } }
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/monitoramento-consumer.test.ts" [label=<monitoramento-consumer.test.ts> tooltip="monitoramento-consumer.test.ts" URL="src/contracts/monitoramento-consumer.test.ts" fillcolor="#c084fc"] } }
     "src/contracts/monitoramento-consumer.test.ts" -> "src/contracts/monitoramento-consumer.ts"
@@ -170,6 +171,10 @@ strict digraph "dependency-cruiser output"{
     "src/contracts/producao-pedido.ts" -> "src/contracts/pedidos-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/recusa-proativa.ts" [label=<recusa-proativa.ts> tooltip="recusa-proativa.ts" URL="src/contracts/recusa-proativa.ts" fillcolor="#c084fc"] } }
     "src/contracts/recusa-proativa.ts" -> "src/domains/atendimento" [arrowhead="onormal" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/status-pedido-parceiro-consumer.test.ts" [label=<status-pedido-parceiro-consumer.test.ts> tooltip="status-pedido-parceiro-consumer.test.ts" URL="src/contracts/status-pedido-parceiro-consumer.test.ts" fillcolor="#c084fc"] } }
+    "src/contracts/status-pedido-parceiro-consumer.test.ts" -> "src/contracts/status-pedido-parceiro-consumer.ts"
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/status-pedido-parceiro-consumer.ts" [label=<status-pedido-parceiro-consumer.ts> tooltip="status-pedido-parceiro-consumer.ts" URL="src/contracts/status-pedido-parceiro-consumer.ts" fillcolor="#c084fc"] } }
+    "src/contracts/status-pedido-parceiro-consumer.ts" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/domains" {label="domains" "src/domains/atendimento" [label=<atendimento> tooltip="atendimento" URL="src/domains/atendimento" shape="box3d" fillcolor="#4ade80"] } }
     "src/domains/atendimento" -> "src/shared/result.ts"
     subgraph "cluster_src" {label="src" subgraph "cluster_src/domains" {label="domains" "src/domains/campanhas" [label=<campanhas> tooltip="campanhas" URL="src/domains/campanhas" shape="box3d" fillcolor="#4ade80"] } }

@@ -235,6 +235,11 @@ Log estruturado sempre; **secret nunca aparece em log** (§38).
 Antes: `git status`. Depois: `git diff` e `git diff --check`.
 Nunca sobrescreva trabalho existente sem entender sua origem.
 
+Após validar uma implementação, faça um commit pequeno apenas com os arquivos intencionais.
+O hook tenta publicar automaticamente commits da branch `painel/consumer-v2` quando a árvore
+está limpa; o pre-push executa `npm run verify`. A tarefa diária local tenta novamente. Não use
+`git add -A`, não force push e não contorne bloqueios; veja a skill `push-validated`.
+
 Commits pequenos e coerentes. Tipos: `feat fix refactor test docs build ci perf security arch chore revert`.
 Um commit não mistura refactor + feature + formatação + dependência.
 

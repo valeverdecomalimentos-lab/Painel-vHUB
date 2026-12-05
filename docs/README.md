@@ -64,24 +64,25 @@
 
 [ADR-0040 — Perfis comportamentais e campanhas manuais](decisions/0040-perfis-comportamentais-e-campanhas-manuais.md): implementação local e fila com teste/confirmação; piloto comercial pendente.
 
-| ADR                                                     | Assunto                                       | Status |
-| ------------------------------------------------------- | --------------------------------------------- | ------ |
-| [0000](decisions/0000-template.md)                      | Template                                      | —      |
-| [0001](decisions/0001-desktop-runtime.md)               | Runtime desktop: Electron                     | Aceito |
-| [0002](decisions/0002-mcp-tooling-architecture.md)      | Arquitetura de ferramentas MCP                | Aceito |
-| [0003](decisions/0003-renderer-stack.md)                | Renderer: React + Tailwind + shadcn/ui        | Aceito |
-| [0004](decisions/0004-toolchain-and-quality-gates.md)   | Toolchain e quality gates                     | Aceito |
-| [0005](decisions/0005-installation-scope.md)            | Escopo de loja por instalação                 | Aceito |
-| [0006](decisions/0006-whatsapp-channel.md)              | Automação web e adapter substituível          | Aceito |
-| [0007](decisions/0007-consumer-source.md)               | Fonte de dados Consumer/Firebird              | Aceito |
-| [0008](decisions/0008-consent-and-suppression.md)       | Consentimento e supressão                     | Aceito |
-| [0009](decisions/0009-ai-provider-governance.md)        | Provedor de IA e fallback                     | Aceito |
-| [0010](decisions/0010-licensing-and-activation.md)      | Licenciamento e ativação                      | Aceito |
-| [0011](decisions/0011-data-governance-retention.md)     | Governança, retenção e exclusão               | Aceito |
-| [0012](decisions/0012-branding-and-white-label.md)      | Marca vHUB e personalização da loja           | Aceito |
-| [0013](decisions/0013-secrets-and-session-backup.md)    | Backup de segredos e sessão                   | Aceito |
-| [0014](decisions/0014-assisted-collections.md)          | Cobrança assistida com confirmação individual | Aceito |
-| [0015](decisions/0015-personalized-whatsapp-service.md) | Atendimento personalizado no WhatsApp         | Aceito |
+| ADR                                                      | Assunto                                       | Status |
+| -------------------------------------------------------- | --------------------------------------------- | ------ |
+| [0000](decisions/0000-template.md)                       | Template                                      | —      |
+| [0001](decisions/0001-desktop-runtime.md)                | Runtime desktop: Electron                     | Aceito |
+| [0002](decisions/0002-mcp-tooling-architecture.md)       | Arquitetura de ferramentas MCP                | Aceito |
+| [0003](decisions/0003-renderer-stack.md)                 | Renderer: React + Tailwind + shadcn/ui        | Aceito |
+| [0004](decisions/0004-toolchain-and-quality-gates.md)    | Toolchain e quality gates                     | Aceito |
+| [0005](decisions/0005-installation-scope.md)             | Escopo de loja por instalação                 | Aceito |
+| [0006](decisions/0006-whatsapp-channel.md)               | Automação web e adapter substituível          | Aceito |
+| [0007](decisions/0007-consumer-source.md)                | Fonte de dados Consumer/Firebird              | Aceito |
+| [0008](decisions/0008-consent-and-suppression.md)        | Consentimento e supressão                     | Aceito |
+| [0009](decisions/0009-ai-provider-governance.md)         | Provedor de IA e fallback                     | Aceito |
+| [0010](decisions/0010-licensing-and-activation.md)       | Licenciamento e ativação                      | Aceito |
+| [0011](decisions/0011-data-governance-retention.md)      | Governança, retenção e exclusão               | Aceito |
+| [0012](decisions/0012-branding-and-white-label.md)       | Marca vHUB e personalização da loja           | Aceito |
+| [0013](decisions/0013-secrets-and-session-backup.md)     | Backup de segredos e sessão                   | Aceito |
+| [0014](decisions/0014-assisted-collections.md)           | Cobrança assistida com confirmação individual | Aceito |
+| [0015](decisions/0015-personalized-whatsapp-service.md)  | Atendimento personalizado no WhatsApp         | Aceito |
+| [0043](decisions/0043-publicacao-automatica-validada.md) | Publicação local segura de commits validados  | Aceito |
 
 **Toda decisão estrutural gera ADR (§30).** Incluindo — especialmente — as rejeitadas (§72).
 

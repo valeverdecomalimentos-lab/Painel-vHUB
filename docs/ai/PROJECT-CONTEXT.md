@@ -1,7 +1,12 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-12-04. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-12-05. Não substitui o Códice, os ADRs nem os documentos proprietários.
+
+Prioridade de engenharia solicitada pelo proprietário: fortalecer o motor antes de ampliar a
+integração Consumer. Sequência e critérios em [`apiconsumer.md`](../../apiconsumer.md#0-fundação-v2-antes-da-ampliação-das-integrações);
+checkpoint V2-F1 em [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md). Os pilotos comerciais continuam
+sujeitos às validações já registradas; a fundação não comprova homologação operacional.
 
 O [ADR-0041](../decisions/0041-credencial-padrao-em-backup-isolado.md) autoriza a tentativa
 automática da credencial pública padrão apenas na restauração temporária do backup Consumer.

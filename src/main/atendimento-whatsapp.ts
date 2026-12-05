@@ -60,6 +60,10 @@ type OpcoesAtendimentoWhatsapp = Readonly<{
   consultarCatalogo?: ConsultaCatalogoAtendimento;
   registrarContato?: (lojaId: string, contatoId: string) => Promise<void>;
   notificarPedido?: (lojaId: string, contatoId: string) => Promise<void>;
+  prepararImpressaoAutomatica?: (
+    lojaId: string,
+    contatoId: string,
+  ) => Promise<(() => Promise<string | undefined>) | undefined>;
   limiteFila?: number;
   registrarFalha: (codigo: CodigoFalhaAtendimentoWhatsapp) => void;
 }>;
@@ -88,6 +92,7 @@ export class AtendimentoWhatsapp {
   private readonly consultarCatalogo: ConsultaCatalogoAtendimento | undefined;
   private readonly registrarContato: OpcoesAtendimentoWhatsapp['registrarContato'];
   private readonly notificarPedido: OpcoesAtendimentoWhatsapp['notificarPedido'];
+  private readonly prepararImpressaoAutomatica: OpcoesAtendimentoWhatsapp['prepararImpressaoAutomatica'];
   private readonly continuidade: ContinuidadeWhatsapp | undefined;
   private pulsoEmFila = false;
   private readonly pararPulsos = new Set<() => Promise<void>>();
@@ -103,6 +108,7 @@ export class AtendimentoWhatsapp {
     this.consultarCatalogo = opcoes.consultarCatalogo;
     this.registrarContato = opcoes.registrarContato;
     this.notificarPedido = opcoes.notificarPedido;
+    this.prepararImpressaoAutomatica = opcoes.prepararImpressaoAutomatica;
     this.limiteFila = opcoes.limiteFila ?? LIMITE_FILA;
     if (!Number.isSafeInteger(this.limiteFila) || this.limiteFila < 1) {
       throw new Error('O limite da fila de atendimento é inválido.');
@@ -243,6 +249,7 @@ export class AtendimentoWhatsapp {
     mensagem: MensagemWhatsappRecebida,
   ): Promise<void> {
     await adapter.aguardarIntervencoesHumanas?.();
+    const imprimir = await this.prepararImpressaoAutomatica?.(lojaId, mensagem.contatoId);
     const recebedor = criarRecebedorMensagemAtendimento(
       this.persistencia,
       this.consultarFinanceiro,
@@ -280,6 +287,8 @@ export class AtendimentoWhatsapp {
     await this.continuidade?.aposEntrada(adapter, evento, resultado.value);
     await this.enviarSaida(adapter, lojaId, mensagem.correlacao);
     await this.notificarPedido?.(lojaId, mensagem.contatoId);
+    const avisoProducao = await imprimir?.();
+    if (avisoProducao) await this.enviarSaida(adapter, lojaId, avisoProducao);
   }
 
   private async enviarSaida(

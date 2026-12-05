@@ -1,5 +1,7 @@
 import {
   normalizarPedido,
+  itemEmMontagemPedido,
+  atualizarMontagemPedido,
   proximaEtapaRestaurante,
   type ItemPedidoAssistido,
   type PedidoAssistido,
@@ -44,11 +46,12 @@ export function aplicarEscolhasIa(entrada: Entrada): PedidoAssistido | undefined
     if (!alterado) return undefined;
     pedido = alterado;
   }
-  const item = pedido.itens.at(-1);
+  const item = itemEmMontagemPedido(pedido);
   if (!item) return undefined;
   const detalhes = detalhesDaMensagem(entrada);
   if (detalhes) {
-    const anteriores = entrada.pedido.itens[pedido.itens.length - 1]?.observacoes ?? '';
+    const anteriores =
+      entrada.pedido.itens[pedido.itemEmMontagem ?? pedido.itens.length - 1]?.observacoes ?? '';
     if (detalhes.length + anteriores.length > 235) return undefined;
     pedido = substituirItem(pedido, {
       ...item,
@@ -56,7 +59,10 @@ export function aplicarEscolhasIa(entrada: Entrada): PedidoAssistido | undefined
     });
   }
   pedido = aplicarSemTrocoAgrupado(pedido, entrada.mensagem);
-  return { ...pedido, etapa: proximaEtapaRestaurante(pedido) };
+  return atualizarMontagemPedido(
+    { ...pedido, etapa: proximaEtapaRestaurante(pedido) },
+    proximaEtapaRestaurante,
+  );
 }
 function detalhesDaMensagem(entrada: Entrada): string {
   if (/\b(substitu\w*|trocar|troca|lugar)\b/u.test(normalizarPedido(entrada.mensagem)))
@@ -95,6 +101,9 @@ function detalhesDaMensagem(entrada: Entrada): string {
     'unidades',
     'por',
     'favor',
+    'para',
+    'loja',
+    'balcao',
   ]);
   const termos = (restante.match(/[\p{L}\d]+/gu) ?? []).filter((p) => !conectivos.has(p));
   const observacao = entrada.escolhas.find((e) => e.campo === 'observacao')?.trecho ?? '';
@@ -152,7 +161,7 @@ function aplicarEscolha(
 ): PedidoAssistido | undefined {
   if (e.campo === 'prato') return selecionarPrato(pedido, e, pratos);
   if (['modalidade', 'pagamento'].includes(e.campo)) return aplicarPreferencia(pedido, e);
-  const item = pedido.itens.at(-1);
+  const item = itemEmMontagemPedido(pedido);
   if (!item) return undefined;
   if (e.campo === 'quantidade') {
     const quantidade = extrairQuantidade(e);
@@ -280,7 +289,7 @@ function aplicarPreferencia(pedido: PedidoAssistido, e: Escolha): PedidoAssistid
   };
 }
 export function respostaPedidoIa(pedido: PedidoAssistido): string {
-  const item = pedido.itens.at(-1);
+  const item = itemEmMontagemPedido(pedido);
   if (!item) return perguntarEtapaPedido(pedido);
   const dados = [
     `*${item.prato.nome}*`,

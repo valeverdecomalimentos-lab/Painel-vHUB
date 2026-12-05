@@ -58,6 +58,16 @@ export {
 } from './eventos-parceiro-consumer';
 export type { ConsultaEventosParceiroConsumer } from './eventos-parceiro-consumer';
 export {
+  alteracaoStatusPedidoParceiroConsumerSchema,
+  respostaStatusPedidoParceiroConsumerSchema,
+  validarAlteracaoStatusPedidoParceiroConsumer,
+  validarRespostaStatusPedidoParceiroConsumer,
+} from './status-pedido-parceiro-consumer';
+export type {
+  AlteracaoStatusPedidoParceiroConsumer,
+  RespostaStatusPedidoParceiroConsumer,
+} from './status-pedido-parceiro-consumer';
+export {
   CONSUMER_CONSULTAR_DRIVE_CHANNEL,
   CONSUMER_SINCRONIZAR_DRIVE_CHANNEL,
   CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,

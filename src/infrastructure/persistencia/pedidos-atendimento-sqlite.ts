@@ -46,8 +46,8 @@ export class PedidosAtendimentoSqlite {
       loja_id TEXT NOT NULL, id TEXT NOT NULL, contato_id TEXT NOT NULL, revisao INTEGER NOT NULL,
       estado TEXT NOT NULL, atualizada_em_ms INTEGER NOT NULL, pedido_json TEXT NOT NULL,
       PRIMARY KEY(loja_id, id));
-      CREATE UNIQUE INDEX IF NOT EXISTS pedidos_atendimento_ativo_idx
-      ON pedidos_atendimento(loja_id, contato_id) WHERE estado IN ('rascunho', 'aguardando_revisao');
+      CREATE UNIQUE INDEX IF NOT EXISTS pedidos_atendimento_rascunho_idx
+      ON pedidos_atendimento(loja_id, contato_id) WHERE estado='rascunho';
       CREATE TABLE IF NOT EXISTS auditoria_revisoes_pedido (loja_id TEXT NOT NULL, pedido_id TEXT NOT NULL,
       revisao INTEGER NOT NULL, acao TEXT NOT NULL, revisada_em_ms INTEGER NOT NULL, PRIMARY KEY(loja_id,pedido_id,revisao));`);
     banco
@@ -56,6 +56,7 @@ export class PedidosAtendimentoSqlite {
       )
       .all();
     this.historico.preparar();
+    banco.exec('DROP INDEX IF EXISTS pedidos_atendimento_ativo_idx');
   }
   obterAtivo(lojaId: string, contatoId: string): PedidoAssistido | undefined {
     const linha = this.banco
@@ -64,7 +65,7 @@ export class PedidosAtendimentoSqlite {
       WHERE loja_id = ? AND contato_id = ? AND (estado IN ('rascunho','aguardando_revisao') OR
         (estado='aprovado' AND json_extract(pedido_json,'$.recebidoNaPrevia')=1 AND NOT EXISTS
           (SELECT 1 FROM conclusoes_pedidos_atendimento c WHERE c.loja_id=pedidos_atendimento.loja_id AND c.pedido_id=pedidos_atendimento.id)))
-      ORDER BY CASE WHEN estado='aprovado' THEN 1 ELSE 0 END, atualizada_em_ms DESC LIMIT 1`,
+      ORDER BY CASE WHEN estado='rascunho' THEN 0 ELSE 1 END, atualizada_em_ms DESC,id DESC LIMIT 1`,
       )
       .get(lojaId, contatoId) as Linha | undefined;
     return linha ? lerPedido(linha).pedido : undefined;
@@ -138,14 +139,27 @@ export class PedidosAtendimentoSqlite {
   ): readonly PedidoAtendimentoOperacional[] {
     const consulta = validarConsultaPedidos(valor);
     const encerrado = "(p.estado='cancelado' OR c.concluido_em_ms IS NOT NULL)";
+    const temConteudo = `(json_array_length(p.pedido_json,'$.itens')>0 OR
+      length(trim(COALESCE(json_extract(p.pedido_json,'$.listaHortifruti'),'')))>0 OR
+      length(trim(COALESCE(json_extract(p.pedido_json,'$.solicitacaoInicial'),'')))>0)`;
+    const conferencia = `(p.estado<>'aprovado' AND (
+      COALESCE(json_extract(p.pedido_json,'$.requerAtendente'),0)=1 OR
+      COALESCE(json_extract(p.pedido_json,'$.setor'),'')='hortifruti' OR
+      (json_array_length(p.pedido_json,'$.itens')=0 AND
+        length(trim(COALESCE(json_extract(p.pedido_json,'$.solicitacaoInicial'),'')))>0) OR
+      length(trim(COALESCE(json_extract(p.pedido_json,'$.observacoes'),'')))>0 OR
+      COALESCE(json_array_length(p.pedido_json,'$.solicitacoesCliente'),0)>0 OR
+      EXISTS (SELECT 1 FROM json_each(p.pedido_json,'$.itens') i
+        WHERE length(trim(COALESCE(json_extract(i.value,'$.observacoes'),'')))>0)))`;
     const filtros: Record<ConsultaPedidosAtendimento['grupo'], string> = {
       todos: '1=1',
       abertos: `NOT ${encerrado}`,
       concluidos: encerrado,
-      cozinha: `NOT ${encerrado} AND p.estado IN ('aguardando_revisao','aprovado')`,
-      rascunhos: `NOT ${encerrado} AND p.estado='rascunho' AND
-        (json_array_length(p.pedido_json,'$.itens')>0 OR
-        (json_extract(p.pedido_json,'$.setor')='hortifruti' AND length(trim(json_extract(p.pedido_json,'$.listaHortifruti')))>0))`,
+      cozinha: `NOT ${encerrado} AND p.estado IN ('aguardando_revisao','aprovado')
+        AND NOT ${conferencia}`,
+      conferencia: `NOT ${encerrado} AND ${temConteudo} AND ${conferencia}`,
+      rascunhos: `NOT ${encerrado} AND p.estado='rascunho' AND ${temConteudo}
+        AND NOT ${conferencia}`,
     };
     const filtro = filtros[consulta.grupo];
     const cursor = consulta.antesDe;

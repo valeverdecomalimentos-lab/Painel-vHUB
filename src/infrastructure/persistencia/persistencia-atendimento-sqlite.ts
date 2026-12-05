@@ -5,6 +5,7 @@ import { registrarRecusaProativa } from './recusas-proativas-sqlite';
 import { obterBloqueiosCampanhas } from './bloqueios-campanhas-sqlite';
 import type {
   ConfiguracaoAtendimentoLoja,
+  FalhaPersistenciaAtendimento,
   FilaSaidaAtendimento,
   MensagemSaidaAtendimento,
   PersistenciaAtendimento,
@@ -68,6 +69,7 @@ export class PersistenciaAtendimentoSqlite
     ConfiguracaoPerfilLoja
 {
   private operacao: Promise<void> = Promise.resolve();
+  private conexaoComprometida = false;
   private readonly banco: DatabaseSync;
   private readonly controle: ControleConversasAtendimentoSqlite;
   private readonly perfil: PerfilLojaSqlite;
@@ -256,26 +258,30 @@ export class PersistenciaAtendimentoSqlite
 
   executar<T>(
     operacao: (transacao: TransacaoAtendimento) => Promise<T>,
-  ): Promise<
-    Result<T, { codigo: 'TRANSACAO_ATENDIMENTO_FALHOU'; mensagem: string; recuperavel: boolean }>
-  > {
+  ): Promise<Result<T, FalhaPersistenciaAtendimento>> {
     return this.serializar(async () => {
-      let transacaoAberta = false;
+      let contexto: TransacaoAtendimentoSqlite | undefined;
       try {
         this.banco.exec('BEGIN IMMEDIATE');
-        transacaoAberta = true;
-        const resultado = await operacao(new TransacaoAtendimentoSqlite(this.banco));
+        contexto = new TransacaoAtendimentoSqlite(this.banco);
+        const resultado = await operacao(contexto);
         this.banco.exec('COMMIT');
-        return ok(resultado);
-      } catch {
-        if (transacaoAberta) this.reverterTransacao();
-        return err({
+        return resultado;
+      } catch (erro) {
+        if (contexto) this.reverterTransacao();
+        throw erro;
+      } finally {
+        contexto?.encerrar();
+      }
+    }).then(
+      (resultado) => ok(resultado),
+      () =>
+        err({
           codigo: 'TRANSACAO_ATENDIMENTO_FALHOU',
           mensagem: 'Não foi possível concluir o atendimento local.',
-          recuperavel: true,
-        });
-      }
-    });
+          recuperavel: !this.conexaoComprometida,
+        }),
+    );
   }
 
   fechar(): void {
@@ -391,14 +397,21 @@ export class PersistenciaAtendimentoSqlite
 
   private reverterTransacao(): void {
     try {
-      this.banco.exec('ROLLBACK');
+      if (!this.banco.isOpen) throw new Error('A conexão local está fechada.');
+      if (this.banco.isTransaction) this.banco.exec('ROLLBACK');
     } catch {
-      // Não existe transação aberta para reverter.
+      this.conexaoComprometida = true;
+      throw new Error('A conexão local precisa ser reaberta após falha de reversão.');
     }
   }
 
   private serializar<T>(operacao: () => Promise<T>): Promise<T> {
-    const resultado = this.operacao.then(operacao, operacao);
+    const executar = () => {
+      if (this.conexaoComprometida)
+        throw new Error('A conexão local precisa ser reaberta após falha de reversão.');
+      return operacao();
+    };
+    const resultado = this.operacao.then(executar, executar);
     this.operacao = resultado.then(
       () => undefined,
       () => undefined,

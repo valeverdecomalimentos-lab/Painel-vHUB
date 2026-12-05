@@ -9,6 +9,28 @@ import {
 } from './perfil-loja';
 
 describe('perfil de loja na fronteira IPC', () => {
+  it('perfil antigo mantém impressão manual e política nova exige impressora explícita', () => {
+    const antigo = criarPerfilLoja();
+    expect(validarPerfilLoja(antigo).impressaoAutomaticaPedidos).toBeUndefined();
+    expect(() => validarPerfilLoja({ ...antigo, impressaoAutomaticaPedidos: true })).toThrow(
+      'impressora',
+    );
+    expect(
+      validarPerfilLoja({
+        ...antigo,
+        impressoraNome: 'COZINHA',
+        impressaoAutomaticaPedidos: true,
+      }).impressaoAutomaticaPedidos,
+    ).toBe(true);
+    expect(() =>
+      validarPerfilLoja({
+        ...antigo,
+        impressoraNome: 'COZINHA',
+        impressaoAutomaticaPedidos: 'true',
+      }),
+    ).toThrow('Política');
+  });
+
   it('perfil antigo ganha modo diálogo sem reescrita; nome interno não é normalizado', () => {
     const { impressoraNome: _nome, ...antigo } = criarPerfilLoja();
     expect(validarPerfilLoja(antigo).impressoraNome).toBeNull();

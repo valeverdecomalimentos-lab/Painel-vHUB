@@ -11,6 +11,8 @@
       "type": "stdio",
       "command": "uvx",
       "args": [
+        "--python",
+        "3.12",
         "--from",
         "serena-agent==1.7.0",
         "serena",
@@ -29,7 +31,7 @@
     "repowise": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "repowise==0.43.0", "repowise", "mcp", "."]
+      "args": ["--python", "3.12", "--from", "repowise==0.43.0", "repowise", "mcp", "."]
     },
     "memory": {
       "type": "stdio",

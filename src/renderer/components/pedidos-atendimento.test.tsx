@@ -55,6 +55,19 @@ it('abre somente cozinha e deixa rascunhos disponíveis por escolha explícita',
   expect(listar).toHaveBeenLastCalledWith({ grupo: 'rascunhos' });
   expect(screen.getByRole('button', { name: 'Imprimir rascunho para cozinha' })).toBeEnabled();
 });
+it('conferência exige aprovação antes de imprimir o caso com dúvida', async () => {
+  const recebido = { ...item, pedido: { ...item.pedido, recebidoNaPrevia: true as const } };
+  const listar = vi.spyOn(window.painel.pedidos, 'listar');
+  listar.mockResolvedValue({ ok: true, valor: [recebido] });
+  render(<PedidosAtendimento />);
+  await screen.findByText('feijão separado');
+  fireEvent.click(screen.getByRole('button', { name: 'Conferência' }));
+  expect(await screen.findByRole('button', { name: 'Aprovar pedido para cozinha' })).toBeVisible();
+  expect(listar).toHaveBeenLastCalledWith({ grupo: 'conferencia' });
+  expect(screen.getByText('Conferência obrigatória')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Imprimir comanda' })).not.toBeInTheDocument();
+});
+
 it('pedido recebido imprime diretamente e mantém conferência obrigatória para restrições', async () => {
   const recebido = { ...item, pedido: { ...item.pedido, recebidoNaPrevia: true as const } };
   const listar = vi
@@ -283,7 +296,7 @@ it('conclui só após confirmação e move para aba própria sem apagar ou impri
   expect(confirmar).toBeEnabled();
   fireEvent.click(confirmar);
   expect(await screen.findByText('Nenhum pedido pronto para cozinha.')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Concluídos' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Histórico' }));
   expect(await screen.findByText('Concluído', { exact: true })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Editar pedido' })).not.toBeInTheDocument();
   expect(revisar).toHaveBeenCalledWith({ id: 'p', revisao: 5, acao: 'concluir' });

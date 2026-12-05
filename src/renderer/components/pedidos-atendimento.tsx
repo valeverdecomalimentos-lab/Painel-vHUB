@@ -4,7 +4,10 @@ import {
   type PedidoAtendimentoOperacional,
 } from '@contracts/pedidos-atendimento';
 import { rotuloContatoAtendimento } from '@contracts/identidade-contato-atendimento';
-import { useListaPedidosAtendimento } from './lista-pedidos-atendimento';
+import {
+  APRESENTACAO_GRUPOS_PEDIDOS,
+  useListaPedidosAtendimento,
+} from './lista-pedidos-atendimento';
 import { EditorPedidoHumano } from './editor-pedido-humano';
 import { PreviaComanda } from './previa-comanda';
 import { EncerramentoPedido } from './encerramento-pedido';
@@ -34,9 +37,7 @@ export function PedidosAtendimento(): React.JSX.Element {
         </button>
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
-        {lista.grupo === 'rascunhos'
-          ? 'Pedidos ainda em montagem. A impressão manual mantém as pendências e não avisa produção.'
-          : 'Aqui entram os pedidos que terminaram as escolhas. Confira e imprima para enviar à cozinha.'}
+        {APRESENTACAO_GRUPOS_PEDIDOS[lista.grupo].descricao}
       </p>
       <GruposPedidos lista={lista} />
       {lista.mensagem ? (
@@ -46,16 +47,17 @@ export function PedidosAtendimento(): React.JSX.Element {
       ) : null}
       {!lista.itens.length ? (
         <p className="mt-4 text-sm text-muted-foreground">
-          {lista.grupo === 'cozinha'
-            ? 'Nenhum pedido pronto para cozinha.'
-            : lista.grupo === 'rascunhos'
-              ? 'Nenhum rascunho com itens nesta loja.'
-              : 'Nenhum pedido concluído ou cancelado nesta loja.'}
+          {APRESENTACAO_GRUPOS_PEDIDOS[lista.grupo].vazio}
         </p>
       ) : null}
       <div className="mt-5 grid min-w-0 gap-6">
         {lista.itens.map((item) => (
-          <RevisaoPedido key={item.pedido.id} item={item} atualizar={lista.atualizar} />
+          <RevisaoPedido
+            key={item.pedido.id}
+            item={item}
+            atualizar={lista.atualizar}
+            emConferencia={lista.grupo === 'conferencia'}
+          />
         ))}
       </div>
       <PaginacaoPedidos lista={lista} />
@@ -67,7 +69,7 @@ function GruposPedidos({
 }: Readonly<{ lista: ReturnType<typeof useListaPedidosAtendimento> }>): React.JSX.Element {
   return (
     <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Situação dos pedidos">
-      {(['cozinha', 'rascunhos', 'concluidos'] as const).map((grupo) => (
+      {(['cozinha', 'conferencia', 'rascunhos', 'concluidos'] as const).map((grupo) => (
         <button
           className="filtro-pedidos"
           type="button"
@@ -78,7 +80,7 @@ function GruposPedidos({
             lista.definirGrupo(grupo);
           }}
         >
-          {{ cozinha: 'Para cozinha', rascunhos: 'Rascunhos', concluidos: 'Concluídos' }[grupo]}
+          {APRESENTACAO_GRUPOS_PEDIDOS[grupo].nome}
         </button>
       ))}
     </div>
@@ -112,9 +114,11 @@ function PaginacaoPedidos({
 function RevisaoPedido({
   item,
   atualizar,
+  emConferencia,
 }: Readonly<{
   item: PedidoAtendimentoOperacional;
   atualizar: () => Promise<void>;
+  emConferencia: boolean;
 }>): React.JSX.Element {
   const [editando, editar] = useState(false);
   const encerrado = item.concluidoEmMs !== undefined || item.pedido.estado === 'cancelado';
@@ -124,10 +128,10 @@ function RevisaoPedido({
       className="cartao-pedido"
       data-situacao={item.concluidoEmMs !== undefined ? 'concluido' : item.pedido.estado}
     >
-      <ResumoPedido item={item} />
+      <ResumoPedido item={item} emConferencia={emConferencia} />
       {!encerrado ? (
         <div className="acoes-pedido-cozinha">
-          <AcoesRevisaoPedido item={item} operacao={operacao} />
+          <AcoesRevisaoPedido item={item} operacao={operacao} emConferencia={emConferencia} />
           <MaisAcoesPedido
             item={item}
             operacao={operacao}
@@ -228,7 +232,8 @@ function AcoesComandaPedido({
 }
 function ResumoPedido({
   item,
-}: Readonly<{ item: PedidoAtendimentoOperacional }>): React.JSX.Element {
+  emConferencia,
+}: Readonly<{ item: PedidoAtendimentoOperacional; emConferencia: boolean }>): React.JSX.Element {
   return (
     <>
       <div className="cabecalho-pedido">
@@ -238,7 +243,7 @@ function ResumoPedido({
         <span className="selo-operacional selo-pedido">
           {item.concluidoEmMs !== undefined
             ? 'Concluído'
-            : item.pedido.requerAtendente
+            : emConferencia || item.pedido.requerAtendente
               ? 'Conferência obrigatória'
               : item.pedido.producaoEmMs !== undefined
                 ? 'Em produção · comanda enviada'
@@ -317,15 +322,19 @@ function useOperacaoPedido(item: PedidoAtendimentoOperacional, atualizar: () => 
 function AcoesRevisaoPedido({
   item,
   operacao,
+  emConferencia,
 }: Readonly<{
   item: PedidoAtendimentoOperacional;
   operacao: ReturnType<typeof useOperacaoPedido>;
+  emConferencia: boolean;
 }>): React.JSX.Element {
   const { ocupado, executar } = operacao;
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      {(item.pedido.estado === 'aguardando_revisao' || item.pedido.requerAtendente) &&
-      (!item.pedido.recebidoNaPrevia || item.pedido.requerAtendente) &&
+      {(emConferencia ||
+        item.pedido.estado === 'aguardando_revisao' ||
+        item.pedido.requerAtendente) &&
+      (emConferencia || !item.pedido.recebidoNaPrevia || item.pedido.requerAtendente) &&
       pedidoTemConteudo(item.pedido) ? (
         <button
           className="botao-primario"
@@ -338,7 +347,7 @@ function AcoesRevisaoPedido({
           Aprovar pedido para cozinha
         </button>
       ) : null}
-      <BotaoImprimirPedido item={item} operacao={operacao} />
+      {!emConferencia ? <BotaoImprimirPedido item={item} operacao={operacao} /> : null}
     </div>
   );
 }

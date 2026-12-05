@@ -1,0 +1,52 @@
+[mcp_servers.serena]
+command = "uvx"
+args = [
+  "--python",
+  "3.12",
+  "--from",
+  "serena-agent==1.7.0",
+  "serena",
+  "start-mcp-server",
+  "--context",
+  "claude-code",
+  "--mode",
+  "editing",
+  "--mode",
+  "no-onboarding",
+  "--mode",
+  "no-memories",
+  "--project-from-cwd",
+]
+startup_timeout_sec = 60
+
+[mcp_servers.repowise]
+command = "uvx"
+args = ["--python", "3.12", "--from", "repowise==0.43.0", "repowise", "mcp", "."]
+startup_timeout_sec = 60
+
+[mcp_servers.memory]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-memory@2026.7.4"]
+startup_timeout_sec = 60
+
+[mcp_servers.memory.env]
+MEMORY_FILE_PATH = ".knowledge/project-graph.jsonl"
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp@4.0.2"]
+startup_timeout_sec = 60
+
+[mcp_servers.chrome-devtools]
+command = "npx"
+args = ["-y", "chrome-devtools-mcp@1.7.0"]
+startup_timeout_sec = 60
+
+[mcp_servers.shadcn]
+command = "npx"
+args = ["-y", "shadcn@4.18.0", "mcp"]
+startup_timeout_sec = 60
+
+[mcp_servers.github]
+url = "https://api.githubcopilot.com/mcp/"
+bearer_token_env_var = "GITHUB_MCP_PAT"

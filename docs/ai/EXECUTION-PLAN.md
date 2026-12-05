@@ -5,12 +5,12 @@
 
 ## Checkpoint atual
 
-- Data: 2026-10-22
+- Data: 2026-12-05
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `O-13AS — pedido natural incremental e pagamento na retirada`
-- Último artefato produzido: ADR-0039, quantidade antecipada, observações negativas e dados locais fora da ordem
-- Objetivo ativo: `O-13K — entrada real do WhatsApp e resposta transacional`
-- Próximo objetivo menor: reabrir e ensaiar pedido inteiro e fragmentado, retirada sem pagamento e comanda no WhatsApp/papel
+- Último incremento implementado: `V2-F1 — contexto transacional encerrável e bloqueio após falha de reversão`
+- Último artefato produzido: proteção do núcleo SQLite e sequência de fundação em `apiconsumer.md`
+- Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
+- Próximo objetivo menor: `F2 — auditar reversões dos adapters auxiliares e encerramento com operações pendentes`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
@@ -24,6 +24,25 @@
 5. Executar o objetivo menor mais próximo que não tenha gatilho do §98.
 6. Validar o artefato, atualizar este checkpoint e o grafo.
 7. Parar ao concluir o objetivo menor; não acumular mudanças sem checkpoint.
+
+## Checkpoint V2-F1 — 2026-12-05
+
+Data: 2026-12-05.
+Objetivo concluído: proteção do contexto entregue pelo executor e bloqueio da instância após
+falha de reversão no núcleo SQLite. Plano de fundação F0–F6 em `apiconsumer.md`.
+Evidências: testes novos reproduziram escrita tardia e classificação incorreta antes da correção;
+contratos públicos, schema e políticas permanecem compatíveis. Alterações locais anteriores preservadas.
+Validações: 25 testes direcionados aprovados; `npm run verify` aprovado, com 109 arquivos/1417 testes.
+Formatação, lint, tipos, arquitetura (353 módulos/1321 dependências) e Knip aprovados; oito hints
+preexistentes de configuração não bloqueiam. Revisão dedicada sem bloqueios; ressalvas registradas
+na fundação F2/F3. Grafo DOT regenerado; 179 entidades/427 relações, sem duplicatas ou referências
+ausentes; build aprovado e diff sem erro de whitespace. Consulta ao CI pelo GitHub MCP retornou 404;
+sem validação remota. Sem novo E2E, commit ou publicação.
+Decisões abertas: exposição HTTP, token/rotação, regra de venda exportável e leitura viva continuam
+nos gates próprios; nenhuma delas é necessária para F1. Limites restantes registrados no dono da persistência.
+Próximo objetivo menor: F2, com falhas de rollback nos adapters auxiliares e fechamento durante fila ativa.
+Arquivos alterados: executor/contexto SQLite, regressões, plano Consumer, dono da persistência,
+contexto/checkpoint e grafo. Sem envio, impressão física, credencial ou acesso ao Consumer de produção.
 
 ## Objetivos pequenos
 

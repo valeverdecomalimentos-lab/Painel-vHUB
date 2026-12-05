@@ -4,11 +4,13 @@ export type RegistroImpressaoPedido = Readonly<{
   token: string;
   lojaId: string;
   pedidoId: string;
+  automatica?: true;
 }>;
 export interface ControleProducaoPedido {
   reservarImpressaoPedido(
     lojaId: string,
     entrada: EntradaImpressaoPedido,
+    automatica?: Readonly<{ impressoraNome: string }>,
   ): Promise<RegistroImpressaoPedido>;
   concluirImpressaoPedido(
     registro: RegistroImpressaoPedido,
