@@ -48,6 +48,9 @@ de unidades deve ser preservada ao separar um grupo. Uma mensagem com várias co
 preencher o que está explícito; ambiguidade exige uma pergunta de associação ou conferência.
 A interpretação local válida tem prioridade sobre uma proposta de IA que reduziria várias linhas
 a uma só. Históricos anteriores conservam seu significado e não são reescritos.
+Esclarecimento explícito do parser também prevalece sobre uma proposta parcial. A pendência
+de associação é durável e impede recebimento/produção automática até resolução explícita;
+modalidade e pagamento informados depois não autorizam uma versão anterior ainda em dúvida.
 
 Dúvidas sobre opções e composição usam o cardápio vigente e preservam o pedido. Pedidos de ajuda
 em linguagem natural não exigem que o cliente saiba o comando ATENDENTE. Tentativas repetidas sem
@@ -94,6 +97,13 @@ Somente campos opcionais e contratos aditivos; nenhum pedido anterior é reproce
 A política é configurada pela interface por loja. Os limites de itens, quantidades e conteúdo
 continuam válidos. Este ADR não autoriza cobrança, nova campanha, acesso ao Firebird de produção,
 mudança de credencial ou publicação de pedidos ao Consumer.
+
+O índice de unicidade passa a permitir vários pedidos recebidos do mesmo contato, mantendo
+somente um rascunho em montagem. O índice novo de rascunhos é criado e a estrutura validada antes
+da retirada do índice anterior; nenhum pedido é cancelado, aprovado ou apagado para abrir outro.
+A leitura prioriza o rascunho e depois o recebido mais recente, com desempate estável.
+Uma versão antiga pode recusar a base ao tentar recriar a restrição anterior quando já existem
+vários recebidos. Retorno de versão exige ensaio em cópia; não fazer downgrade silencioso.
 
 ## Future Revisit Conditions
 

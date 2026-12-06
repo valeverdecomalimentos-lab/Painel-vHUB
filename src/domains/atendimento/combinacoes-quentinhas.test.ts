@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { aplicarPedidoRapido } from './pedido-rapido';
 import { avancarPedidoAssistido } from './avancar-pedido';
-import { criarPedidoAssistido, validarPedidoAssistido } from './pedido-assistido';
+import {
+  criarPedidoAssistido,
+  validarPedidoAssistido,
+  pedidoEstaCompleto,
+} from './pedido-assistido';
 import { perguntarEtapaPedido } from './resumo-pedido';
 
 const bisteca = {
@@ -18,6 +22,154 @@ const pratos = [bisteca, peixe];
 const iniciar = () => criarPedidoAssistido('pedido', '2026-12-05', 1, true);
 
 describe('combinações individuais de quentinhas', () => {
+  it.each([
+    'caso tenha 1 bisteca e 1 peixe',
+    'se for possível 1 bisteca e 1 peixe',
+    'minha dúvida é 1 bisteca e 1 peixe',
+  ])('não descarta prefixo não afirmativo antes das quantidades: %s', (mensagem) => {
+    const resultado = aplicarPedidoRapido(iniciar(), pratos, mensagem, 2);
+    expect(resultado?.pedido.itens).toEqual([]);
+    expect(resultado?.pedido.esclarecimentoPendente).toBe(true);
+    expect(resultado?.pedido.solicitacaoInicial).toContain(mensagem);
+  });
+
+  it('aceita saudação e pedido afirmativo antes das quantidades', () => {
+    const resultado = aplicarPedidoRapido(
+      iniciar(),
+      pratos,
+      'bom dia, quero 1 bisteca e 1 peixe',
+      2,
+    );
+    expect(resultado?.pedido.itens.map((item) => item.quantidade)).toEqual([1, 1]);
+  });
+
+  it('mantém pendência no reinício e na escolha de modalidade até nova combinação explícita', () => {
+    const grupo = {
+      ...iniciar(),
+      pagamentoNaRetirada: true as const,
+      etapa: 'modalidade' as const,
+      itens: [
+        {
+          prato: bisteca,
+          quantidade: 2,
+          formato: 'QT',
+          guarnicao: 'Batata frita',
+          salada: 'Verde',
+          observacoes: '',
+        },
+      ],
+    };
+    const incerto = aplicarPedidoRapido(
+      grupo,
+      pratos,
+      'não quero 2 bistecas, quero 1 bisteca e 1 peixe',
+      2,
+    )!.pedido;
+    const reiniciado = validarPedidoAssistido(JSON.parse(JSON.stringify(incerto)));
+    expect(reiniciado.esclarecimentoPendente).toBe(true);
+    const modalidade = aplicarPedidoRapido(reiniciado, pratos, 'retirada', 3)!.pedido;
+    expect(modalidade.esclarecimentoPendente).toBe(true);
+    expect(pedidoEstaCompleto(modalidade)).toBe(false);
+    expect(perguntarEtapaPedido(modalidade)).toContain('esclarecer');
+    const resolvido = aplicarPedidoRapido(
+      modalidade,
+      pratos,
+      '1 bisteca com batata frita e verde; 1 peixe com aipim e mista',
+      4,
+    )!.pedido;
+    expect(Object.hasOwn(resolvido, 'esclarecimentoPendente')).toBe(false);
+    expect(resolvido.modalidade).toBe('retirada');
+    expect(resolvido.itens).toHaveLength(2);
+    expect(pedidoEstaCompleto(resolvido)).toBe(true);
+  });
+
+  it.each([
+    'não quero 1 bisteca e 1 peixe',
+    'talvez 1 bisteca e 1 peixe',
+    'se tiver 1 bisteca e 1 peixe',
+    'nem 1 bisteca nem 1 peixe',
+  ])('não transforma negação ou condição global em itens afirmativos: %s', (mensagem) => {
+    const resultado = aplicarPedidoRapido(iniciar(), pratos, mensagem, 2);
+    expect(resultado?.pedido.itens).toEqual([]);
+    expect(resultado?.pedido.solicitacaoInicial).toContain(mensagem);
+    expect(resultado?.exigeHumano).toBe(false);
+    expect(resultado?.texto).toContain('confirmar');
+  });
+
+  it('conserva salada e observação comuns ao separar um grupo com dados já preenchidos', () => {
+    const inicial = {
+      ...iniciar(),
+      etapa: 'modalidade' as const,
+      itens: [
+        {
+          prato: bisteca,
+          quantidade: 2,
+          formato: 'QT',
+          guarnicao: 'Batata frita',
+          salada: 'Verde',
+          observacoes: 'sem feijão',
+        },
+      ],
+    };
+    const resultado = aplicarPedidoRapido(
+      inicial,
+      pratos,
+      '1 bisteca com batata frita e 1 bisteca com aipim',
+      2,
+    );
+    expect(
+      resultado?.pedido.itens.map((item) => [
+        item.quantidade,
+        item.guarnicao,
+        item.salada,
+        item.observacoes,
+      ]),
+    ).toEqual([
+      [1, 'Batata frita', 'Verde', 'sem feijão'],
+      [1, 'Aipim', 'Verde', 'sem feijão'],
+    ]);
+  });
+
+  it('esclarece observações conflitantes em uma divisão relativa sem apagar o grupo', () => {
+    const inicial = {
+      ...iniciar(),
+      etapa: 'modalidade' as const,
+      itens: [
+        {
+          prato: bisteca,
+          quantidade: 2,
+          formato: 'QT',
+          guarnicao: 'Batata frita',
+          salada: 'Verde',
+          observacoes: 'feijão separado',
+        },
+      ],
+    };
+    const resultado = aplicarPedidoRapido(inicial, pratos, 'uma sem feijão e outra com aipim', 2);
+    expect(resultado?.pedido.itens).toEqual(inicial.itens);
+    expect(resultado?.texto).toContain('separar');
+  });
+
+  it('não distribui a observação do grupo entre pratos diferentes por suposição', () => {
+    const inicial = {
+      ...iniciar(),
+      etapa: 'modalidade' as const,
+      itens: [
+        {
+          prato: bisteca,
+          quantidade: 2,
+          formato: 'QT',
+          guarnicao: 'Batata frita',
+          salada: 'Verde',
+          observacoes: 'sem feijão',
+        },
+      ],
+    };
+    const resultado = aplicarPedidoRapido(inicial, pratos, '1 bisteca e 1 peixe', 2);
+    expect(resultado?.pedido.itens).toEqual(inicial.itens);
+    expect(resultado?.texto).toContain('separar');
+  });
+
   it.each(['1 bisteca', 'uma de bisteca'])(
     'reconhece quantidade literal antes do prato: %s',
     (mensagem) => {

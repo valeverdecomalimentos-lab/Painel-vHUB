@@ -106,6 +106,18 @@ sequenceDiagram
 
 ## Limites e próxima fatia
 
+O [ADR-0042](../decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md) permite
+vários pedidos recebidos de um contato, com somente um rascunho em montagem. O índice exclusivo
+de rascunhos é criado antes da retirada da restrição antiga sobre rascunhos/recebidos. A leitura
+prioriza o rascunho e depois o recebido mais recente. Reabertura preserva pedidos e revisões;
+um novo pedido não cancela, aprova ou encerra o anterior implicitamente. Downgrade que exija a
+restrição antiga pode falhar e precisa de ensaio em cópia antes de qualquer troca de versão.
+
+`itemEmMontagem`, `tentativasSemAvanco` e `esclarecimentoPendente` são metadados opcionais do JSON validado. Ausência
+preserva o significado anterior; não há reprocessamento de históricos. A reserva de impressão
+automática reconfere perfil, destino e revisão na fila SQLite, e uma tentativa anterior impede
+repetição automática. Auditoria distingue `automacao_local` de ações do funcionário.
+
 O [ADR-0023](../decisions/0023-reinicio-menu-e-continuidade-ia.md) acrescenta ciclos, sequência de
 chegada, esperas e auditoria mínima. MENU, retomada e Assumir invalidam pendentes reativas anteriores
 na mesma transação, preservando preferências e resultados enviados/indeterminados. A chegada é

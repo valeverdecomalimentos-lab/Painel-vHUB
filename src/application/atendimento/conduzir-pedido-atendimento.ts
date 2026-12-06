@@ -52,14 +52,14 @@ export async function continuarPedidoAtendimento(
   }>,
 ): Promise<boolean> {
   const { config, agora } = entrada;
-  const { pedido: atual, ia } = await resolverPedidoParaMensagem(t, evento, entrada);
+  const { pedido: atual, ia, novo } = await resolverPedidoParaMensagem(t, evento, entrada);
   if (!atual || !t.salvarPedido) return false;
   const mensagem = textoRecebidoPedido(evento);
   if (pedeCardapioEmTexto(mensagem)) return preservarSetorCardapio(t, evento, atual);
   if (atual.recebidoNaPrevia) return continuarPedidoRecebido(t, evento, atual, entrada.endereco);
   if (atual.estado === 'aguardando_revisao') return false;
   if (await responderMidiaPedido(t, evento)) return true;
-  if (solicitaReinicioPedido(mensagem, entrada.reiniciar)) {
+  if (solicitaReinicioPedido(mensagem, entrada.reiniciar && !novo)) {
     await cancelarRascunho(t, evento, atual);
     return false;
   }
@@ -207,7 +207,11 @@ function opcoesRespostaPedido(
   };
 }
 function priorizarCombinacoesLocais(avanco: AvancoPedido | undefined): AvancoPedido | undefined {
-  return avanco && !avanco.exigeHumano && avanco.pedido.itemEmMontagem !== undefined
+  return avanco &&
+    !avanco.exigeHumano &&
+    (avanco.esclarecimentoNecessario ||
+      avanco.pedido.itens.length > 1 ||
+      avanco.pedido.itemEmMontagem !== undefined)
     ? avanco
     : undefined;
 }

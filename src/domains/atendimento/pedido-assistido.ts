@@ -287,6 +287,7 @@ function registroPedido(valor: unknown): Record<string, unknown> {
 }
 export function pedidoEstaCompleto(pedido: PedidoAssistido): boolean {
   return (
+    !pedido.esclarecimentoPendente &&
     pedidoTemItensCompletos(pedido) &&
     pedido.modalidade !== null &&
     (pagamentoPodeSerNaRetirada(pedido) ||

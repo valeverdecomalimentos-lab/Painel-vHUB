@@ -1,11 +1,11 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-12-05. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-12-06. Não substitui o Códice, os ADRs nem os documentos proprietários.
 
 Prioridade de engenharia solicitada pelo proprietário: fortalecer o motor antes de ampliar a
 integração Consumer. Sequência e critérios em [`apiconsumer.md`](../../apiconsumer.md#0-fundação-v2-antes-da-ampliação-das-integrações);
-checkpoint V2-F1 em [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md). Os pilotos comerciais continuam
+checkpoint V2-F1A em [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md). Os pilotos comerciais continuam
 sujeitos às validações já registradas; a fundação não comprova homologação operacional.
 
 O [ADR-0041](../decisions/0041-credencial-padrao-em-backup-isolado.md) autoriza a tentativa
@@ -15,6 +15,14 @@ com perfil isolado e somente o link da pasta, importou 376 clientes e 621 produt
 financeira ficou desligada nesse ensaio.
 
 ## 1. Estado em uma frase
+
+O [ADR-0042](../decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md) acrescenta
+combinações por quentinha, orientação contextual, recuperação de mal-entendidos, novo pedido
+separado do recebido e abas Cozinha/Conferência/Rascunhos/Histórico. Impressão automática depende
+de configuração explícita por loja e elegibilidade; implantação anterior continua manual.
+Piloto real de conversa e papel permanece necessário. A prioridade de arquitetura segue sendo
+motor independente dos adapters, com contingência por capacidade e um responsável por efeito;
+integrações oficiais adicionais permanecem no plano, sem troca automática de canal.
 
 O [ADR-0040](../decisions/0040-perfis-comportamentais-e-campanhas-manuais.md) implementa perfil
 comportamental local sobre o histórico disponível e caderno de lembretes para revisão. Campanhas
@@ -265,7 +273,7 @@ versionado. RepoWise mantém fatos regeneráveis do código em `.repowise/`, que
 - `docs/00-DISCOVERY-REPORT.md`: concluído;
 - `docs/01-TECHNOLOGY-DECISION.md`: concluído;
 - arquitetura alvo, dados, integrações, IA, segurança, update e migração: documentados;
-- ADRs 0001 a 0040: aceitos; donos descrevem atendimento, pedidos, impressão e consulta financeira própria com origem verificável;
+- ADRs 0001 a 0043: decisões registradas; donos descrevem atendimento, pedidos, impressão e consulta financeira própria com origem verificável;
 - shell Electron, domínio de atendimento, contratos e recepção transacional: implementados e
   testados;
 - preferência e opt-out por finalidade: implementados no domínio;

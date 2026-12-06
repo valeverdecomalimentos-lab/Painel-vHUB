@@ -144,6 +144,7 @@ export class PedidosAtendimentoSqlite {
       length(trim(COALESCE(json_extract(p.pedido_json,'$.solicitacaoInicial'),'')))>0)`;
     const conferencia = `(p.estado<>'aprovado' AND (
       COALESCE(json_extract(p.pedido_json,'$.requerAtendente'),0)=1 OR
+      COALESCE(json_extract(p.pedido_json,'$.esclarecimentoPendente'),0)=1 OR
       COALESCE(json_extract(p.pedido_json,'$.setor'),'')='hortifruti' OR
       (json_array_length(p.pedido_json,'$.itens')=0 AND
         length(trim(COALESCE(json_extract(p.pedido_json,'$.solicitacaoInicial'),'')))>0) OR

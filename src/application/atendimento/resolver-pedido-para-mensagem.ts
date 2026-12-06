@@ -21,11 +21,15 @@ export async function resolverPedidoParaMensagem(
     ia?: InterpretacaoPedidoPreparada | undefined;
   }>,
 ): Promise<
-  Readonly<{ pedido: PedidoAssistido | undefined; ia: InterpretacaoPedidoPreparada | undefined }>
+  Readonly<{
+    pedido: PedidoAssistido | undefined;
+    ia: InterpretacaoPedidoPreparada | undefined;
+    novo: boolean;
+  }>
 > {
   const { config, agora, ia } = entrada;
   const pedido = await t.obterPedidoAtivo?.(evento.lojaId, evento.contatoId);
-  if (!pedido) return { pedido, ia };
+  if (!pedido) return { pedido, ia, novo: false };
   const mensagem = evento.conteudo.tipo === 'texto' ? normalizarPedido(evento.conteudo.texto) : '';
   const explicito =
     /^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[,.! ]+)?(?:(?:quero|gostaria de|preciso)(?: fazer)? )?(?:um )?(?:novo|outro) pedido\b/u.test(
@@ -34,7 +38,7 @@ export async function resolverPedidoParaMensagem(
   const novoDia =
     pedido.dataCardapio !== dataOperacionalAtendimento(agora) &&
     mensagemIniciaPedidoRestaurante(config, evento, agora);
-  if (!pedido.recebidoNaPrevia || (!explicito && !novoDia)) return { pedido, ia };
+  if (!pedido.recebidoNaPrevia || (!explicito && !novoDia)) return { pedido, ia, novo: false };
   const criado = await criarPedidoNaPublicacao(t, evento, { config, agora });
-  return criado ? { pedido: criado, ia: undefined } : { pedido, ia };
+  return criado ? { pedido: criado, ia: undefined, novo: true } : { pedido, ia, novo: false };
 }

@@ -25,14 +25,24 @@ export function aplicarCombinacoesQuentinhas(
   entrada: Entrada,
   interpretar: InterpretarItem,
 ): AvancoPedido | undefined {
-  const { atual, pratos, mensagem, agora } = entrada;
+  const { atual, mensagem, agora } = entrada;
   if (!atual.somenteQuentinhas) return undefined;
+  const intencaoIncerta = verificarIntencaoGlobal(atual, mensagem, agora);
+  if (intencaoIncerta) return intencaoIncerta;
   const especificacao = direcionarEspecificacao(atual, mensagem, agora, interpretar);
   if (especificacao) return especificacao;
   const grupo = dividirGrupo(atual, mensagem, agora, interpretar);
   if (grupo) return grupo;
   if (atual.itens.length && /\b(?:uma?|outra?)\s+(?:delas\s+)?(?:com|sem)\b/iu.test(mensagem))
     return esclarecer(atual, agora);
+  return interpretarCombinacoesNomeadas(entrada, interpretar);
+}
+
+function interpretarCombinacoesNomeadas(
+  entrada: Entrada,
+  interpretar: InterpretarItem,
+): AvancoPedido | undefined {
+  const { atual, pratos, mensagem, agora } = entrada;
   const candidatos = [...mensagem.matchAll(QUANTIDADE)];
   const inicios = candidatos.filter((trecho) =>
     pratoNoInicio(mensagem.slice(trecho.index + trecho[0].length), pratos),
@@ -50,6 +60,43 @@ export function aplicarCombinacoesQuentinhas(
   )
     return esclarecer(atual, agora);
   return incluirCombinacoes(atual, montagem, agora);
+}
+
+function verificarIntencaoGlobal(
+  atual: PedidoAssistido,
+  mensagem: string,
+  agora: number,
+): AvancoPedido | undefined {
+  const quantidades = [...mensagem.matchAll(QUANTIDADE)];
+  const divisoes = [...mensagem.matchAll(/\b(?:uma?|outra?)\s+(?:com|sem)\b/giu)];
+  if (quantidades.length < 2 && divisoes.length < 2) return undefined;
+  const inicio = quantidades[0]?.index ?? divisoes[0]?.index ?? 0;
+  const negativa =
+    /\b(?:nao|nem|talvez|quem sabe|acho que|se tiver|se houver|se puder|estou pensando)\b/u.test(
+      normalizarPedido(mensagem),
+    );
+  if (!negativa && prefixoAfirmativo(mensagem.slice(0, inicio))) return undefined;
+  const literal = [atual.solicitacaoInicial, mensagem.trim()].filter(Boolean).join('\n');
+  const resultado = esclarecer(atual, agora);
+  return {
+    ...resultado,
+    pedido:
+      literal.length <= 2000
+        ? { ...resultado.pedido, solicitacaoInicial: literal }
+        : resultado.pedido,
+    texto: `Preciso confirmar quais escolhas você deseja antes de alterar as quentinhas anotadas. Diga a quantidade, o prato e os acompanhamentos de cada uma.\n\nSua mensagem: ${mensagem.trim()}`,
+  };
+}
+
+function prefixoAfirmativo(texto: string): boolean {
+  const prefixo = normalizarPedido(texto)
+    .replace(/^[\s,;.!]+|[\s,;.!]+$/gu, '')
+    .replace(/^(?:oi|ola|bom dia|boa tarde|boa noite)(?:[\s,;.!]+|$)/u, '')
+    .replace(/^por favor(?:[\s,;.!]+|$)/u, '')
+    .trim();
+  return /^(?:(?:eu\s+)?(?:quero|queria|gostaria(?: de)?|vou querer|me manda|me envie|manda|envia|pode mandar|pode enviar)(?:\s+pedir)?(?:\s+por favor)?)?$/u.test(
+    prefixo,
+  );
 }
 
 function direcionarEspecificacao(
@@ -140,8 +187,67 @@ function incluirCombinacoes(
     anterior.prato.id === montagem.itens[0]?.prato.id &&
     (anterior.quantidade === null || anterior.quantidade === total(montagem.itens));
   if (atual.etapa !== 'prato' && !substituir) return esclarecer(atual, agora);
+  const itens = substituir ? preservarEscolhasDoGrupo(anterior, montagem.itens) : montagem.itens;
+  if (!itens) return esclarecer(atual, agora);
   const preservados = substituir ? atual.itens.filter((item) => item !== anterior) : atual.itens;
-  return concluir(atual, { ...montagem, itens: [...preservados, ...montagem.itens] }, agora);
+  return concluir(atual, { ...montagem, itens: [...preservados, ...itens] }, agora);
+}
+
+function preservarEscolhasDoGrupo(
+  anterior: ItemPedidoAssistido,
+  novos: readonly ItemPedidoAssistido[],
+): readonly ItemPedidoAssistido[] | undefined {
+  if (!anterior.guarnicao && !anterior.salada && !anterior.observacoes) return novos;
+  const itens: ItemPedidoAssistido[] = [];
+  for (const novo of novos) {
+    const preservado =
+      novo.prato.id === anterior.prato.id
+        ? preservarEscolhasIndividuais(anterior, novo)
+        : substituirPorCombinacaoExplicita(anterior, novo);
+    if (!preservado) return undefined;
+    itens.push(preservado);
+  }
+  return itens;
+}
+
+function substituirPorCombinacaoExplicita(
+  anterior: ItemPedidoAssistido,
+  novo: ItemPedidoAssistido,
+): ItemPedidoAssistido | undefined {
+  if (
+    novo.quantidade === null ||
+    !novo.formato ||
+    !novo.salada ||
+    (novo.prato.incluiGuarnicao && !novo.guarnicao)
+  )
+    return undefined;
+  if (
+    anterior.observacoes &&
+    normalizarPedido(anterior.observacoes) !== normalizarPedido(novo.observacoes)
+  )
+    return undefined;
+  return novo;
+}
+
+function preservarEscolhasIndividuais(
+  anterior: ItemPedidoAssistido,
+  novo: ItemPedidoAssistido,
+): ItemPedidoAssistido | undefined {
+  if (
+    anterior.observacoes &&
+    novo.observacoes &&
+    normalizarPedido(anterior.observacoes) !== normalizarPedido(novo.observacoes)
+  )
+    return undefined;
+  const guarnicao = novo.guarnicao ?? anterior.guarnicao;
+  const salada = novo.salada ?? anterior.salada;
+  if (
+    guarnicao !== null &&
+    (!novo.prato.incluiGuarnicao || !novo.prato.opcoesGuarnicao.includes(guarnicao))
+  )
+    return undefined;
+  if (salada !== null && !novo.prato.opcoesSalada.includes(salada)) return undefined;
+  return { ...novo, guarnicao, salada, observacoes: anterior.observacoes || novo.observacoes };
 }
 
 function pratoNoInicio(texto: string, pratos: readonly PratoCardapio[]): boolean {
@@ -200,13 +306,8 @@ function dividirGrupo(
   const montagem = interpretarTrechos(atual, trechos, interpretar);
   if (!montagem || total(montagem.itens) !== item.quantidade)
     return esclarecer(atual, agora, item.quantidade);
-  const divididos = montagem.itens.map((novo) => ({
-    ...item,
-    ...novo,
-    guarnicao: novo.guarnicao ?? item.guarnicao,
-    salada: novo.salada ?? item.salada,
-    observacoes: [item.observacoes, novo.observacoes].filter(Boolean).join('; '),
-  }));
+  const divididos = preservarEscolhasDoGrupo(item, montagem.itens);
+  if (!divididos) return esclarecer(atual, agora, item.quantidade);
   const indice = atual.itens.indexOf(item);
   return concluir(
     atual,
@@ -220,7 +321,7 @@ function dividirGrupo(
 
 function concluir(atual: PedidoAssistido, montagem: PedidoAssistido, agora: number): AvancoPedido {
   if (montagem.itens.length > 8) return esclarecer(atual, agora);
-  const { quantidadePendente: _quantidade, ...base } = montagem;
+  const { quantidadePendente: _quantidade, esclarecimentoPendente: _pendencia, ...base } = montagem;
   const pedido = atualizarMontagemPedido(
     {
       ...base,
@@ -238,10 +339,21 @@ function concluir(atual: PedidoAssistido, montagem: PedidoAssistido, agora: numb
 }
 
 function esclarecer(atual: PedidoAssistido, agora: number, quantidade?: number): AvancoPedido {
+  const unidades = quantidade ?? total(atual.itens);
+  const contexto =
+    unidades > 0
+      ? `As ${String(unidades)} quentinhas continuam anotadas.`
+      : 'Ainda preciso esclarecer as combinações antes de anotá-las.';
   return {
-    pedido: { ...atual, revisao: atual.revisao + 1, atualizadoEmMs: agora },
+    pedido: {
+      ...atual,
+      esclarecimentoPendente: true,
+      revisao: atual.revisao + 1,
+      atualizadoEmMs: agora,
+    },
     exigeHumano: false,
-    texto: `As ${String(quantidade ?? total(atual.itens))} quentinhas continuam anotadas. Para separar sem trocar as escolhas, diga a quantidade, o prato e os acompanhamentos de cada combinação. Exemplo: 1 bisteca com batata e 1 bisteca com aipim.`,
+    esclarecimentoNecessario: true,
+    texto: `${contexto} Para separar sem trocar as escolhas, diga a quantidade, o prato e os acompanhamentos de cada combinação. Exemplo: 1 bisteca com batata e 1 bisteca com aipim.`,
   };
 }
 

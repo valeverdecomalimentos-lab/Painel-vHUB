@@ -394,6 +394,23 @@ strict digraph "dependency-cruiser output"{
     "src/main/importar-snapshot-consumer.ts" -> "src/contracts/configuracao-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/main/importar-snapshot-consumer.ts" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/main/importar-snapshot-consumer.ts" -> "src/infrastructure/consumer"
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/impressao-automatica-pedidos.test.ts" [label=<impressao-automatica-pedidos.test.ts> tooltip="impressao-automatica-pedidos.test.ts" URL="src/main/impressao-automatica-pedidos.test.ts" fillcolor="#f87171"] } }
+    "src/main/impressao-automatica-pedidos.test.ts" -> "src/main/impressao-automatica-pedidos.ts"
+    "src/main/impressao-automatica-pedidos.test.ts" -> "src/main/registrar-impressao-cardapio.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/impressao-automatica-pedidos.test.ts" -> "src/main/registrar-pedidos-atendimento.ts"
+    "src/main/impressao-automatica-pedidos.test.ts" -> "src/contracts/perfil-loja.ts"
+    "src/main/impressao-automatica-pedidos.test.ts" -> "src/domains/atendimento"
+    "src/main/impressao-automatica-pedidos.test.ts" -> "src/infrastructure/persistencia"
+    "src/main/impressao-automatica-pedidos.test.ts" -> "node_modules/electron/index.js" [penwidth="1.0"]
+    "src/main/impressao-automatica-pedidos.test.ts" -> "fs/promises" [style="dashed" penwidth="1.0"]
+    "src/main/impressao-automatica-pedidos.test.ts" -> "os" [style="dashed" penwidth="1.0"]
+    "src/main/impressao-automatica-pedidos.test.ts" -> "path" [style="dashed" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/impressao-automatica-pedidos.ts" [label=<impressao-automatica-pedidos.ts> tooltip="impressao-automatica-pedidos.ts" URL="src/main/impressao-automatica-pedidos.ts" fillcolor="#f87171"] } }
+    "src/main/impressao-automatica-pedidos.ts" -> "src/main/registrar-pedidos-atendimento.ts"
+    "src/main/impressao-automatica-pedidos.ts" -> "src/contracts/index.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/impressao-automatica-pedidos.ts" -> "src/domains/atendimento"
+    "src/main/impressao-automatica-pedidos.ts" -> "node_modules/electron/index.js" [penwidth="1.0"]
+    "src/main/impressao-automatica-pedidos.ts" -> "node_modules/pino/pino.js" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/impressoras-disponiveis.ts" [label=<impressoras-disponiveis.ts> tooltip="impressoras-disponiveis.ts" URL="src/main/impressoras-disponiveis.ts" fillcolor="#f87171"] } }
     "src/main/impressoras-disponiveis.ts" -> "src/contracts/perfil-loja.ts"
     "src/main/impressoras-disponiveis.ts" -> "node_modules/electron/index.js" [penwidth="1.0"]
@@ -451,6 +468,14 @@ strict digraph "dependency-cruiser output"{
     "src/main/pausa-humana-duravel.test.ts" -> "node:sqlite" [style="dashed" penwidth="1.0"]
     "src/main/pausa-humana-duravel.test.ts" -> "os" [style="dashed" penwidth="1.0"]
     "src/main/pausa-humana-duravel.test.ts" -> "path" [style="dashed" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/pedido-adaptativo-duravel.test.ts" [label=<pedido-adaptativo-duravel.test.ts> tooltip="pedido-adaptativo-duravel.test.ts" URL="src/main/pedido-adaptativo-duravel.test.ts" fillcolor="#f87171"] } }
+    "src/main/pedido-adaptativo-duravel.test.ts" -> "src/application/atendimento"
+    "src/main/pedido-adaptativo-duravel.test.ts" -> "src/contracts/index.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/pedido-adaptativo-duravel.test.ts" -> "src/domains/atendimento"
+    "src/main/pedido-adaptativo-duravel.test.ts" -> "src/infrastructure/persistencia"
+    "src/main/pedido-adaptativo-duravel.test.ts" -> "fs/promises" [style="dashed" penwidth="1.0"]
+    "src/main/pedido-adaptativo-duravel.test.ts" -> "os" [style="dashed" penwidth="1.0"]
+    "src/main/pedido-adaptativo-duravel.test.ts" -> "path" [style="dashed" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/pedido-duravel.test.ts" [label=<pedido-duravel.test.ts> tooltip="pedido-duravel.test.ts" URL="src/main/pedido-duravel.test.ts" fillcolor="#f87171"] } }
     "src/main/pedido-duravel.test.ts" -> "src/application/atendimento"
     "src/main/pedido-duravel.test.ts" -> "src/contracts/ia-pedido.ts"
@@ -471,6 +496,14 @@ strict digraph "dependency-cruiser output"{
     "src/main/recebimento-producao-duravel.test.ts" -> "fs/promises" [style="dashed" penwidth="1.0"]
     "src/main/recebimento-producao-duravel.test.ts" -> "os" [style="dashed" penwidth="1.0"]
     "src/main/recebimento-producao-duravel.test.ts" -> "path" [style="dashed" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/registrar-atendimento-operacional.ts" [label=<registrar-atendimento-operacional.ts> tooltip="registrar-atendimento-operacional.ts" URL="src/main/registrar-atendimento-operacional.ts" fillcolor="#f87171"] } }
+    "src/main/registrar-atendimento-operacional.ts" -> "src/main/impressao-automatica-pedidos.ts"
+    "src/main/registrar-atendimento-operacional.ts" -> "src/main/registrar-controle-conversas.ts"
+    "src/main/registrar-atendimento-operacional.ts" -> "src/main/registrar-ia-pedidos.ts"
+    "src/main/registrar-atendimento-operacional.ts" -> "src/main/registrar-impressao-cardapio.ts"
+    "src/main/registrar-atendimento-operacional.ts" -> "src/main/registrar-pedidos-atendimento.ts"
+    "src/main/registrar-atendimento-operacional.ts" -> "src/main/registrar-perfil-loja.ts"
+    "src/main/registrar-atendimento-operacional.ts" -> "src/infrastructure/persistencia" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/registrar-campanhas.ts" [label=<registrar-campanhas.ts> tooltip="registrar-campanhas.ts" URL="src/main/registrar-campanhas.ts" fillcolor="#f87171"] } }
     "src/main/registrar-campanhas.ts" -> "src/main/fonte-campanhas.ts"
     "src/main/registrar-campanhas.ts" -> "src/main/integracoes-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
@@ -550,12 +583,8 @@ strict digraph "dependency-cruiser output"{
     "src/main/registrar-integracoes.ts" -> "src/main/integracoes-consumer.ts"
     "src/main/registrar-integracoes.ts" -> "src/main/notificacao-consumer.ts"
     "src/main/registrar-integracoes.ts" -> "src/main/notificacao-pedidos.ts"
+    "src/main/registrar-integracoes.ts" -> "src/main/registrar-atendimento-operacional.ts"
     "src/main/registrar-integracoes.ts" -> "src/main/registrar-campanhas.ts"
-    "src/main/registrar-integracoes.ts" -> "src/main/registrar-controle-conversas.ts"
-    "src/main/registrar-integracoes.ts" -> "src/main/registrar-ia-pedidos.ts"
-    "src/main/registrar-integracoes.ts" -> "src/main/registrar-impressao-cardapio.ts"
-    "src/main/registrar-integracoes.ts" -> "src/main/registrar-pedidos-atendimento.ts"
-    "src/main/registrar-integracoes.ts" -> "src/main/registrar-perfil-loja.ts"
     "src/main/registrar-integracoes.ts" -> "src/main/status-whatsapp.ts"
     "src/main/registrar-integracoes.ts" -> "src/contracts/configuracao-atendimento.ts"
     "src/main/registrar-integracoes.ts" -> "src/contracts/operacoes-integracoes.ts"
@@ -575,6 +604,7 @@ strict digraph "dependency-cruiser output"{
     "src/main/registrar-loja.test.ts" -> "src/contracts/previa-pedido.ts"
     "src/main/registrar-loja.test.ts" -> "src/domains/atendimento"
     "src/main/registrar-loja.test.ts" -> "src/infrastructure/persistencia"
+    "src/main/registrar-loja.test.ts" -> "node_modules/electron/index.js" [penwidth="1.0"]
     "src/main/registrar-loja.test.ts" -> "events" [style="dashed" penwidth="1.0"]
     "src/main/registrar-loja.test.ts" -> "fs/promises" [style="dashed" penwidth="1.0"]
     "src/main/registrar-loja.test.ts" -> "os" [style="dashed" penwidth="1.0"]

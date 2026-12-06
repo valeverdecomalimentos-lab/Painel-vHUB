@@ -1,5 +1,27 @@
 # Pedidos assistidos, IA e cozinha
 
+Incremento do [ADR-0042](../decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md):
+combinações explícitas podem chegar na mesma mensagem, por exemplo uma bisteca com batata e
+um peixe com aipim. O pedido mantém linhas, quantidades, saladas e observações individuais.
+As perguntas identificam a quentinha em montagem; a IA recebe somente essa linha e o contexto
+público permitido. Resultado local com várias combinações não é reduzido a uma linha pela IA.
+Pedido local de esclarecimento também prevalece sobre uma interpretação parcial. Prefixos de
+negação, condição ou significado não reconhecido não são descartados para criar escolhas positivas.
+
+Um grupo de duas unidades pode ser separado quando as quantidades e escolhas estão explícitas;
+“uma delas sem feijão” exige esclarecer qual. Restrições alimentares sensíveis continuam com a
+equipe. Dúvidas sobre composição/opções usam a publicação vigente, sem afirmar estoque ou preço.
+Uma associação não resolvida fica em `esclarecimentoPendente`, persiste no reinício e impede
+recebimento/produção automática. Responder só entrega, retirada ou pagamento não resolve essa
+pendência. Combinações explicitamente resolvidas podem removê-la; o literal anterior é preservado.
+Enquanto houver pendência, o pedido fica em Conferência e suas escolhas anteriores permanecem.
+“Não entendi” recebe ajuda contextual. Três entradas sem avanço encaminham para conferência,
+preservando escolhas; avanço compreendido zera o contador e dúvidas legítimas não o consomem.
+
+Após recebimento, “novo pedido” abre outro identificador e preserva o anterior. Um pedido
+reconhecido em outro dia também pode abrir novo contexto com publicação vigente. Acréscimos
+continuam no pedido recebido. Pausas humanas e supressão não são liberadas por esses comandos.
+
 Incremento do [ADR-0039](../decisions/0039-pedido-natural-incremental-e-pagamento-na-retirada.md):
 mensagem agrupada ou fragmentada acumula campos verificáveis. Saudação com pergunta de cardápio
 envia a publicação diretamente; pedido reconhecido pode começar sem menu/setor. Quantidade explícita
@@ -31,17 +53,33 @@ e pagamento. A confirmação final do cliente continua no roteiro, mas não impe
 
 ## Operação
 
-Complemento do [ADR-0037](../decisions/0037-cozinha-apos-montagem-e-varias-quentinhas.md):
-**Para cozinha** é a visão inicial, com pedidos após as escolhas obrigatórias ou aprovação manual.
-Conversas sem compra e rascunhos iniciais não aparecem nessa fila. **Rascunhos** mantém os pedidos
-com itens em montagem para consulta/impressão manual. Imprimir fica em destaque; editar, prévia e
-encerramento ficam em **Mais ações**. A linha do tempo foi retirada da tela, preservando o histórico.
+O ADR-0042 refina a separação do [ADR-0037](../decisions/0037-cozinha-apos-montagem-e-varias-quentinhas.md):
+**Cozinha** é a visão inicial dos pedidos prontos ou aprovados. **Conferência** reúne dúvidas,
+observações, solicitações livres e hortifruti ainda não aprovados. **Rascunhos** reúne montagem
+sem pendência de conferência; **Histórico** mostra encerrados/cancelados. Os filtros por loja
+precedem limite e paginação. A aprovação humana permite encaminhar à cozinha conservando notas.
+Imprimir fica em destaque quando permitido; edição, prévia e encerramento ficam em **Mais ações**.
+A linha do tempo não aparece na tela; o histórico durável permanece disponível.
 
-Cada item representa quentinhas iguais em prato, guarnição e salada. Para uma de cada combinação,
-montar uma e enviar **MAIS** antes de finalizar; pode repetir o prato com outros acompanhamentos.
-MAIS também funciona na pergunta de pagamento e preserva modalidade/endereço já declarados. Todas
-as combinações ficam na mesma comanda, até o limite existente de oito itens e cinquenta unidades
-por item. Excesso/ambiguidade continua para a equipe, sem suposições ou perda das escolhas anteriores.
+Cada item representa unidades iguais daquela combinação. É possível informar várias combinações
+explícitas juntas ou continuar usando **MAIS**, inclusive para repetir o prato com acompanhamentos
+diferentes. A modalidade/endereço já declarados são preservados. Os limites continuam sendo oito
+itens e cinquenta unidades por item; excesso ou associação incerta não permite inventar escolhas.
+
+### Impressão automática por loja
+
+Ativar em **Configurações → Perfil da loja**, depois de salvar uma impressora. Perfis anteriores
+continuam manuais. Somente a transição de um novo pedido restaurante QT para recebido, completo
+e sem conferência pendente pode disparar a impressão; não há varredura/replay de pedidos antigos.
+Observações individuais/gerais, solicitações, liberação manual ou `requerAtendente` bloqueiam o
+caminho automático. Pedidos com falha ou dúvida ficam disponíveis para ação explícita da equipe.
+
+Manual e automático compartilham reserva e revisão. A política, a loja, o nome da impressora e
+a revisão são reconferidos antes do spool. Tentativa prévia, impressão interrompida ou resultado
+indeterminado não são repetidos automaticamente. Auditoria identifica `automacao_local`.
+O aviso de produção reutiliza a saída durável; o caminho automático o envia na operação corrente
+da fila, evitando aguardar uma tarefa enfileirada atrás de si. Aceite do Windows não comprova
+saída física no papel; o piloto na impressora continua necessário.
 
 Atualização de 2026-10-20, [ADR-0036](../decisions/0036-previa-recebida-producao-e-operacao-compacta.md):
 no restaurante, a montagem completa envia a notinha com **Pedido recebido e confirmado** e a continuação

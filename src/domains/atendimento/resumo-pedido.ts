@@ -76,6 +76,8 @@ function descricaoListaHortifruti(pedido: PedidoAssistido): string {
 }
 
 export function perguntarEtapaPedido(pedido: PedidoAssistido): string {
+  if (pedido.esclarecimentoPendente)
+    return 'Antes de finalizar, preciso esclarecer as quentinhas. Diga a quantidade, o prato, a guarnição e a salada de cada combinação. O que já estava anotado continua salvo.';
   const item = itemEmMontagemPedido(pedido);
   const perguntas: Record<PedidoAssistido['etapa'], string> = {
     setor: `*Seu pedido é de qual setor?*\n\n${numerarOpcoesAtendimento(['Restaurante', 'Hortifruti e produtos'])}\n\nEnvie o número ou escreva *RESTAURANTE* ou *HORTIFRUTI*.\n\n*ATENDENTE* chama a loja.`,

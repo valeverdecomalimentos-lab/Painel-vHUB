@@ -44,6 +44,7 @@ export type PedidoAssistido = RecebimentoPedido &
     quantidadePendente?: number;
     itemEmMontagem?: number;
     tentativasSemAvanco?: number;
+    esclarecimentoPendente?: true;
     enderecoPendente?: string;
     troco?: string;
     enderecoCadastrado?: Readonly<{ validaAteEmMs: number; sessaoCanalId: string }>;
@@ -58,4 +59,5 @@ export type AvancoPedido = Readonly<{
   pedido: PedidoAssistido;
   texto: string;
   exigeHumano: boolean;
+  esclarecimentoNecessario?: true;
 }>;

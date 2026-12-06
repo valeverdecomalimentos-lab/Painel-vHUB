@@ -144,6 +144,10 @@ Complementos aceitos em 2026-10-19 e 2026-10-20:
 - Donos: Pedidos assistidos, Atendimento personalizado e Persistência; alerta local e cartões
   compactos acompanham o fluxo de impressão manual.
 
+Complemento do atendimento e cozinha:
+[ADR-0042 — pedidos individuais, conversa adaptativa e impressão automática](decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md).
+Operação e limites atuais pertencem a [Pedidos assistidos](domains/pedidos-assistidos.md).
+
 ## Documentação gerada por máquina (§62)
 
 | Artefato                             | Comando                                                    |

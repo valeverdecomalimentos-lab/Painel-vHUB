@@ -24,6 +24,8 @@ export function atualizarMontagemPedido(
 export function validarMontagemPedido(pedido: Record<string, unknown>) {
   const indice = pedido['itemEmMontagem'];
   const tentativas = pedido['tentativasSemAvanco'];
+  if (pedido['esclarecimentoPendente'] !== undefined && pedido['esclarecimentoPendente'] !== true)
+    throw new Error('Pendência de esclarecimento inválida.');
   const quantidade = Array.isArray(pedido['itens']) ? pedido['itens'].length : 0;
   validarIndice(indice, quantidade);
   if (
@@ -35,6 +37,7 @@ export function validarMontagemPedido(pedido: Record<string, unknown>) {
   )
     throw new Error('Tentativas sem avanço inválidas.');
   return {
+    ...(pedido['esclarecimentoPendente'] === true ? { esclarecimentoPendente: true as const } : {}),
     ...(typeof indice === 'number' ? { itemEmMontagem: indice } : {}),
     ...(typeof tentativas === 'number' ? { tentativasSemAvanco: tentativas } : {}),
   };

@@ -53,9 +53,23 @@ F0/F1 não significam que o motor inteiro esteja homologado. Os testes novos pro
 
 ### Contrato de uma extensão
 
+Direção reiterada pelo proprietário em 06/12/2026: continuar no mesmo produto, mantendo motor,
+integrações e interface separados. A troca de adapter não muda regras do pedido, identidade ou
+idempotência. A indisponibilidade de uma integração só permite contingência da mesma capacidade
+com origem, autorização e compatibilidade comprovadas. API de pedidos e backup não são fontes
+intercambiáveis para qualquer consulta. Nenhuma falha ativa outro canal WhatsApp, publica uma
+venda ou repete impressão automaticamente.
+
 Uma nova capacidade deve declarar responsabilidade, versão de contrato, loja e finalidade, entradas/saídas validadas, origem, falhas classificadas e limites operacionais. Efeitos externos acrescentam chave de idempotência, reserva durável, resultado indeterminado e reconciliação. O `main` compõe somente implementações conhecidas; instalar uma extensão não concede acesso direto ao banco, ao renderer ou ao cofre.
 
 O aceite exige testes comuns que possam ser executados contra fake e adapter, desligamento sem efeito novo e substituição sem reescrever o domínio. Consulta externa e IA acontecem fora da transação de escrita; o resultado é revalidado por loja, revisão, origem e política antes da aplicação. Toda promoção de fonte ou capacidade deve ter evidência; IA pode interpretar texto, mas não decide identidade, total, pagamento ou autorização.
+
+O [ADR-0042](docs/decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md) aplica esses
+limites ao atendimento: montagem por quentinha no domínio, orientação e recuperação na aplicação,
+reserva durável na infraestrutura e impressão no `main`. A interface apresenta Cozinha,
+Conferência, Rascunhos e Histórico. A futura integração oficial WhatsApp substituirá seu adapter
+somente após testes de contrato, identidade, política de envio e recuperação; ainda não está
+implementada por esta entrega.
 
 ### Crescimento com limites explícitos
 

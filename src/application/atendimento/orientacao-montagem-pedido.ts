@@ -91,7 +91,7 @@ export function protegerAvancoPedido(
     return {
       ...avanco,
       pedido,
-      texto: `${tentativas === 1 ? 'Não consegui associar essa resposta à escolha que falta.' : 'Vamos resolver somente esta parte, sem recomeçar seu pedido.'}\n\n${perguntarEtapaPedido(pedido)}\n\nPode dizer o nome da opção ou perguntar o que vem nela.`,
+      texto: textoSemAvanco(avanco, tentativas),
     };
   return {
     pedido: {
@@ -103,6 +103,11 @@ export function protegerAvancoPedido(
     texto:
       'Suas escolhas continuam anotadas. Vou deixar essa parte para nossa equipe conferir com você por aqui, sem precisar repetir o pedido.',
   };
+}
+
+function textoSemAvanco(avanco: AvancoPedido, tentativas: number): string {
+  if (avanco.esclarecimentoNecessario) return avanco.texto;
+  return `${tentativas === 1 ? 'Não consegui associar essa resposta à escolha que falta.' : 'Vamos resolver somente esta parte, sem recomeçar seu pedido.'}\n\n${perguntarEtapaPedido(avanco.pedido)}\n\nPode dizer o nome da opção ou perguntar o que vem nela.`;
 }
 
 function respostaNovoPedido(avanco: AvancoPedido, pratos: readonly PratoCardapio[]): AvancoPedido {
@@ -123,6 +128,7 @@ function assinaturaMontagem(pedido: PedidoAssistido): string {
     pedido.estado,
     pedido.itens,
     pedido.itemEmMontagem,
+    pedido.esclarecimentoPendente,
     pedido.quantidadePendente,
     pedido.modalidade,
     pedido.endereco,

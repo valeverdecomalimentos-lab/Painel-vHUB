@@ -5,10 +5,10 @@
 
 ## Checkpoint atual
 
-- Data: 2026-12-05
+- Data: 2026-12-06
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `V2-F1 — contexto transacional encerrável e bloqueio após falha de reversão`
-- Último artefato produzido: proteção do núcleo SQLite e sequência de fundação em `apiconsumer.md`
+- Último incremento implementado: `V2-F1A — pedidos individuais, conversa adaptativa e impressão condicionada`
+- Último artefato produzido: ADR-0042 e regressões de ambiguidades, continuidade e produção
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
 - Próximo objetivo menor: `F2 — auditar reversões dos adapters auxiliares e encerramento com operações pendentes`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
@@ -43,6 +43,31 @@ nos gates próprios; nenhuma delas é necessária para F1. Limites restantes reg
 Próximo objetivo menor: F2, com falhas de rollback nos adapters auxiliares e fechamento durante fila ativa.
 Arquivos alterados: executor/contexto SQLite, regressões, plano Consumer, dono da persistência,
 contexto/checkpoint e grafo. Sem envio, impressão física, credencial ou acesso ao Consumer de produção.
+
+## Checkpoint V2-F1A — 2026-12-06
+
+Data: 2026-12-06.
+Objetivo concluído: combinações individuais, orientação natural, novos pedidos separados e
+impressão automática opcional do ADR-0042; abas Cozinha, Conferência, Rascunhos e Histórico.
+Evidências: correções reproduzidas antes dos fixes incluem perda de negação, perda de escolhas
+ao dividir grupo, IA reduzindo combinações ou contornando esclarecimento, novo contexto cancelado
+por menu expirado e recebimento indevido após dúvida. Pendência agora persiste no reinício e bloqueia
+recebimento/produção até resolução explícita. Os módulos de domínio, aplicação, persistência,
+impressão e interface permanecem separados; contingência depende da capacidade e autorização.
+Validações: `npm run verify` aprovado com 113 arquivos/1484 testes; formatação, lint, tipos,
+arquitetura (364 módulos/1383 dependências) e Knip aprovados. Build e oito E2E Electron aprovados,
+incluindo quatro abas, aprovação, edição, recarga, cancelamento, identidade e ponte sandboxada.
+Revisões independentes encerraram os bloqueios reproduzidos; sem bloqueios conhecidos no escopo.
+Grafo DOT regenerado; grafo autoral com 186 entidades/439 relações, sem duplicatas ou referências
+ausentes. Diff sem erro de whitespace. As oito sugestões preexistentes do Knip não bloqueiam;
+avisos de anotação de dependência no build não alteraram o resultado.
+Decisões abertas: nenhuma para este incremento. Piloto no WhatsApp e no papel continua necessário;
+API oficial WhatsApp e integração Consumer completa seguem no plano, sem ativação por esta entrega.
+Próximo objetivo menor: F2 — revisar reversões dos adapters auxiliares e encerramento com fila ativa,
+com testes de recuperação antes de ampliar integrações externas.
+Arquivos alterados: montagem de quentinhas, orquestração/continuidade, contrato aditivo de pendência,
+filtro de conferência, regressões de domínio/aplicação/E2E, donos, ADR-0042, contexto/checkpoints e grafos.
+Nenhum envio, impressão física, credencial ou acesso ao Consumer de produção foi realizado.
 
 ## Objetivos pequenos
 

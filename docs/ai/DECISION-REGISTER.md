@@ -461,3 +461,13 @@ completo do snapshot para comportamento, caderno para revisão e divulgação ma
 teste, confirmação, fila separada, recuperação e relatório. Implementa a preferência inicial
 revisada em 05/10 do ADR-0008 sem apagar recusas. Retenção autônoma não é conectada por esta tarefa;
 nenhum envio comercial foi feito durante implementação/testes.
+
+### Complemento — quentinhas individuais e automação condicionada
+
+Em 2026-12-05, o proprietário pediu escolhas individuais por quentinha, dúvidas naturais sem
+repetição infinita, novos pedidos independentes e impressão automática para pedidos completos
+inequívocos. Confirmou as abas Cozinha, Conferência, Rascunhos e Histórico. O
+[ADR-0042](../decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md) registra
+a autorização, os gates, a compatibilidade e as alternativas rejeitadas. Em 2026-12-06 reiterou
+a manutenção do produto atual com motor e adapters separados. A decisão não ativa um canal
+WhatsApp alternativo, acesso ao PDV ou nova política financeira.

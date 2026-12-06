@@ -6,6 +6,7 @@ import type { EventoMensagemRecebida } from '@contracts/index';
 import { criarRecebedorMensagemAtendimento } from '@application/atendimento';
 import { PersistenciaAtendimentoSqlite } from '@infrastructure/persistencia';
 import { dataOperacionalAtendimento } from '@domains/atendimento/publicacao-cardapio';
+import { pedidoPermiteImpressaoAutomatica } from '@domains/atendimento/impressao-automatica-pedido';
 
 let pasta = '';
 let persistencia: PersistenciaAtendimentoSqlite | undefined;
@@ -158,4 +159,127 @@ it('uma escolha compreendida zera tentativas anteriores sem forçar atendente', 
     itens: [{ guarnicao: 'Aipim' }],
   });
   expect(await atual.listarConversasSuspensas('loja')).toEqual([]);
+});
+
+it('preserva todas as combinações locais completas mesmo com IA propondo só a primeira', async () => {
+  const atual = await preparar();
+  await receber(atual, 'Cardápio');
+  const contexto = (await atual.listarPedidos('loja'))[0]!.pedido;
+  const entrada = evento('1 Bisteca com Batata e Verde; 1 Peixe com Aipim e Mista para retirada');
+  const recebedor = criarRecebedorMensagemAtendimento(atual, undefined, Date.now, () =>
+    Promise.resolve({
+      pedidoId: contexto.id,
+      revisao: contexto.revisao,
+      interpretacao: {
+        exigeHumano: false,
+        escolhas: [
+          { campo: 'prato', valor: '1', trecho: 'Bisteca' },
+          { campo: 'quantidade', valor: '1', trecho: '1' },
+          { campo: 'guarnicao', valor: 'Batata', trecho: 'Batata' },
+          { campo: 'salada', valor: 'Verde', trecho: 'Verde' },
+          { campo: 'modalidade', valor: 'retirada', trecho: 'retirada' },
+        ],
+      },
+    }),
+  );
+  expect(await recebedor.executar(entrada)).toMatchObject({ ok: true });
+  expect((await atual.listarPedidos('loja'))[0]!.pedido).toMatchObject({
+    recebidoNaPrevia: true,
+    itens: [
+      { prato: { id: 'bisteca' }, quantidade: 1, guarnicao: 'Batata', salada: 'Verde' },
+      { prato: { id: 'peixe' }, quantidade: 1, guarnicao: 'Aipim', salada: 'Mista' },
+    ],
+  });
+});
+
+it.each(['1 Bisteca e 1 camarão', 'não quero 1 Bisteca e 1 Peixe', 'talvez 1 Bisteca e 1 Peixe'])(
+  'IA parcial não contorna esclarecimento local: %s',
+  async (mensagem) => {
+    const atual = await preparar();
+    await receber(atual, 'Cardápio');
+    const contexto = (await atual.listarPedidos('loja'))[0]!.pedido;
+    const recebedor = criarRecebedorMensagemAtendimento(atual, undefined, Date.now, () =>
+      Promise.resolve({
+        pedidoId: contexto.id,
+        revisao: contexto.revisao,
+        interpretacao: {
+          exigeHumano: false,
+          escolhas: [
+            { campo: 'prato', valor: '1', trecho: 'Bisteca' },
+            { campo: 'quantidade', valor: '1', trecho: '1' },
+          ],
+        },
+      }),
+    );
+    const entrada = evento(mensagem);
+    expect(await recebedor.executar(entrada)).toMatchObject({ ok: true });
+    const pedido = (await atual.listarPedidos('loja'))[0]!.pedido;
+    expect(pedido.itens).toEqual([]);
+    expect(pedido.recebidoNaPrevia).toBeUndefined();
+    const saida = await atual.reservarMensagem('loja', entrada.correlacao);
+    expect(saida?.conteudo).toMatchObject({
+      texto: expect.stringMatching(/combinaç|confirmar quais/u),
+    });
+  },
+);
+
+it.each(['novo_dia', 'conversa_expirada'] as const)(
+  'preserva o novo pedido quando a decisão anterior era reiniciar menu: %s',
+  async (cenario) => {
+    const atual = await preparar();
+    await receber(atual, '1 Bisteca com Batata e Verde para retirada');
+    const anterior = (await atual.listarPedidos('loja'))[0]!.pedido;
+    const passado = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    const preservado = {
+      ...anterior,
+      dataCardapio:
+        cenario === 'novo_dia' ? dataOperacionalAtendimento(passado) : anterior.dataCardapio,
+      revisao: anterior.revisao + 1,
+      atualizadoEmMs: passado,
+    };
+    expect(
+      await atual.executar(async (t) => {
+        await t.salvarPedido!('loja', 'contato', preservado);
+        await t.salvarConversa('loja', 'contato', {
+          estado: 'automatica',
+          ultimaInteracaoEmMs: passado,
+        });
+      }),
+    ).toMatchObject({ ok: true });
+    await receber(
+      atual,
+      `${cenario === 'conversa_expirada' ? 'novo pedido: ' : ''}1 Peixe com Aipim e Mista para retirada`,
+    );
+    const pedidos = (await atual.listarPedidos('loja')).map((p) => p.pedido);
+    expect(pedidos.find((p) => p.id === anterior.id)).toEqual(preservado);
+    expect(pedidos.find((p) => p.id !== anterior.id)).toMatchObject({
+      estado: 'aguardando_revisao',
+      recebidoNaPrevia: true,
+      itens: [{ prato: { id: 'peixe' }, guarnicao: 'Aipim', salada: 'Mista' }],
+    });
+  },
+);
+
+it('modalidade não resolve combinação incerta nem libera impressão após reinício', async () => {
+  let atual = await preparar();
+  await receber(atual, '2 quentinhas de Bisteca com Batata e Verde');
+  await receber(atual, 'não quero 2 bistecas, quero 1 Bisteca e 1 Peixe');
+  atual.fechar();
+  atual = new PersistenciaAtendimentoSqlite(join(pasta, 'pedidos.sqlite'));
+  persistencia = atual;
+  await receber(atual, 'retirada');
+  const pendente = (await atual.listarPedidos('loja'))[0]!.pedido;
+  expect(pendente.esclarecimentoPendente).toBe(true);
+  expect(pendente.recebidoNaPrevia).toBeUndefined();
+  expect(pendente.estado).toBe('rascunho');
+  expect(pedidoPermiteImpressaoAutomatica(pendente)).toBe(false);
+  expect(await atual.listarPedidos('loja', { grupo: 'conferencia' })).toHaveLength(1);
+  expect(await atual.listarPedidos('loja', { grupo: 'cozinha' })).toEqual([]);
+  expect(await atual.listarPedidos('loja', { grupo: 'rascunhos' })).toEqual([]);
+  expect(pendente.itens).toMatchObject([{ prato: { id: 'bisteca' }, quantidade: 2 }]);
+  await receber(atual, '1 Bisteca com Batata e Verde; 1 Peixe com Aipim e Mista');
+  const resolvido = (await atual.listarPedidos('loja'))[0]!.pedido;
+  expect(resolvido.esclarecimentoPendente).toBeUndefined();
+  expect(resolvido.recebidoNaPrevia).toBe(true);
+  expect(resolvido.itens).toHaveLength(2);
 });

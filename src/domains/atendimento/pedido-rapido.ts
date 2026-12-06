@@ -334,16 +334,17 @@ function pedidoRapidoIndisponivel(atual: PedidoAssistido, mensagem: string): boo
   return (
     atual.estado !== 'rascunho' ||
     atual.setor === 'hortifruti' ||
-    ![
-      'prato',
-      'quantidade',
-      'formato',
-      'guarnicao',
-      'salada',
-      'modalidade',
-      'endereco',
-      'pagamento',
-    ].includes(atual.etapa) ||
+    (!atual.esclarecimentoPendente &&
+      ![
+        'prato',
+        'quantidade',
+        'formato',
+        'guarnicao',
+        'salada',
+        'modalidade',
+        'endereco',
+        'pagamento',
+      ].includes(atual.etapa)) ||
     mensagem.length > 400 ||
     possuiRestricaoSensivelPedido(mensagem) ||
     /\?|\b(preco|valor|custa|disponivel|estoque)\b/.test(normalizarPedido(mensagem))
