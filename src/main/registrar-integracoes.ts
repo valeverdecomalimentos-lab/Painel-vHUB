@@ -302,7 +302,7 @@ export function encerrarIntegracoes(): Promise<void> {
       await drenarAtendimentoAntesDeEncerrarCanal();
     } finally {
       await integracoesConsumer?.encerrar();
-      persistenciaAtendimento?.fechar();
+      await persistenciaAtendimento?.encerrar();
       persistenciaAtendimento = null;
       integracoesConsumer = null;
       atendimentoWhatsapp = null;

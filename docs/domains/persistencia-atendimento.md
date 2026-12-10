@@ -80,9 +80,20 @@ Regressões cobrem commit, rollback, método retido, falha de commit com e sem t
 aberta, reversão malsucedida, fila bloqueada e reabertura sem persistir o evento não confirmado.
 O schema e as políticas de envio/financeiro não mudam neste incremento.
 
-Essa proteção não constitui isolamento de código hostil nem sandbox de plugins. Os rollbacks
-próprios dos adapters auxiliares ainda precisam de auditoria. O fechamento permanece síncrono e
-callbacks sem término ainda podem bloquear o gravador; os próximos critérios estão na
+Essa proteção não constitui isolamento de código hostil nem sandbox de plugins. A fundação F2
+estende a mesma marca de conexão comprometida aos adapters de continuidade, conversa, IA,
+pausa humana, pedidos, perfil e produção. Falha de reversão em qualquer deles impede reutilizar
+a conexão pelo núcleo ou por outro adapter; mensagens públicas permanecem sanitizadas.
+
+`encerrar()` interrompe a admissão e drena o trabalho aceito antes de fechar. Chamadas repetidas
+compartilham o encerramento. `fechar()` continua disponível quando o ciclo está ocioso e recusa
+fechar durante operação ativa ou pendente. O teardown aguarda a drenagem. Callback sem término
+ainda pode bloquear o gravador: timeout não cancela seu trabalho e não autoriza liberar a conexão.
+
+O ciclo registra contadores, espera e execução sem conteúdo de pedidos. A admissão tem limite
+explícito, incluindo operação ativa e pendentes; saturação recusa a entrada sem executar o callback.
+O [ensaio de carga](../operations/carga-motor-sqlite.md) mede a primeira referência sintética.
+Medição ponta a ponta e demais limites continuam na
 [fundação V2](../../apiconsumer.md#0-fundação-v2-antes-da-ampliação-das-integrações).
 
 ```mermaid

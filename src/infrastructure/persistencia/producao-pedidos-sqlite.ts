@@ -1,3 +1,4 @@
+import { reverterTransacaoSqlite } from './ciclo-conexao-sqlite';
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import type { EntradaImpressaoPedido } from '@contracts/pedidos-atendimento';
@@ -161,7 +162,7 @@ export function criarControleProducaoPedidos(
           banco.exec('COMMIT');
           return correlacao;
         } catch (erro) {
-          banco.exec('ROLLBACK');
+          reverterTransacaoSqlite(banco);
           throw erro;
         }
       }),

@@ -471,3 +471,13 @@ inequívocos. Confirmou as abas Cozinha, Conferência, Rascunhos e Histórico. O
 a autorização, os gates, a compatibilidade e as alternativas rejeitadas. Em 2026-12-06 reiterou
 a manutenção do produto atual com motor e adapters separados. A decisão não ativa um canal
 WhatsApp alternativo, acesso ao PDV ou nova política financeira.
+
+### Complemento — continuidade autônoma e proteção sob carga
+
+Em 2026-12-07, o proprietário autorizou continuar até atender `apiconsumer.md` e incorporar
+melhorias necessárias, mantendo segurança e qualidade. A revisão reproduziu perda da proteção
+de opt-out ao saturar o limite do novo gravador. O [ADR-0044](../decisions/0044-admissao-limitada-e-protecao-proatividade.md)
+registra reserva finita para proteção e bloqueio conservador durável de campanhas em falha extrema.
+Não há consentimento presumido, liberação automática após reinício ou autorização adicional de envio.
+Fatos de versão/licença e homologação real continuam exigindo evidência; implementação local não
+equivale ao aceite integral das integrações.

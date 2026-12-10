@@ -1,3 +1,12 @@
+import {
+  BarreiraProatividadeSqlite,
+  type EstadoProtecaoProatividade,
+} from './barreira-proatividade-sqlite';
+import {
+  CicloConexaoSqlite,
+  reverterTransacaoSqlite,
+  type EstadoOperacoesSqlite,
+} from './ciclo-conexao-sqlite';
 import { gravarConfiguracaoAtendimento } from './configuracoes-atendimento-sqlite';
 import { DatabaseSync } from 'node:sqlite';
 import type { RecusaProativaRecebida } from '@contracts/recusa-proativa';
@@ -68,8 +77,8 @@ export class PersistenciaAtendimentoSqlite
     ControleConversasAtendimento,
     ConfiguracaoPerfilLoja
 {
-  private operacao: Promise<void> = Promise.resolve();
-  private conexaoComprometida = false;
+  private readonly cicloConexao: CicloConexaoSqlite;
+  private readonly protecaoProatividade: BarreiraProatividadeSqlite;
   private readonly banco: DatabaseSync;
   private readonly controle: ControleConversasAtendimentoSqlite;
   private readonly perfil: PerfilLojaSqlite;
@@ -92,13 +101,20 @@ export class PersistenciaAtendimentoSqlite
       politicaRetencao.mensagemMs ?? RETENCAO_MENSAGEM_PADRAO_MS,
     );
     this.banco = new DatabaseSync(caminhoBanco);
+    this.protecaoProatividade = new BarreiraProatividadeSqlite(caminhoBanco);
+    this.cicloConexao = new CicloConexaoSqlite(this.banco, undefined, 256, () => {
+      this.protecaoProatividade.bloquear();
+    });
     try {
       this.prepararBanco();
       new CiclosAtendimentoSqlite(this.banco).preparar();
       new ListasComprasAtendimentoSqlite(this.banco).preparar();
       new PausasHumanasAtendimentoSqlite(this.banco).preparar();
-      this.continuidade = new ContinuidadeAtendimentoSqlite(this.banco, (operacao) =>
-        this.serializar(operacao),
+      this.continuidade = new ContinuidadeAtendimentoSqlite(
+        this.banco,
+        (operacao) => this.serializar(operacao),
+        Date.now,
+        (operacao) => this.serializarProtegida(operacao),
       );
       this.controle = new ControleConversasAtendimentoSqlite(this.banco);
       this.perfil = new PerfilLojaSqlite(this.banco);
@@ -125,11 +141,20 @@ export class PersistenciaAtendimentoSqlite
     return this.serializar(() => this.controle.listar(lojaId));
   }
   readonly bloqueiosCampanhas = (lojaId: string) =>
-    this.serializar(() => Promise.resolve(obterBloqueiosCampanhas(this.banco, lojaId)));
+    this.serializar(() =>
+      Promise.resolve(
+        this.protecaoProatividade.bloquearConsulta(() =>
+          obterBloqueiosCampanhas(this.banco, lojaId),
+        ),
+      ),
+    );
   registrarRecusaProativa(entrada: RecusaProativaRecebida): Promise<void> {
-    return this.serializar(() => {
+    return this.serializarProtegida(() => {
       registrarRecusaProativa(this.banco, entrada);
       return Promise.resolve();
+    }).catch((erro: unknown) => {
+      this.protecaoProatividade.bloquear();
+      throw erro;
     });
   }
   listarPedidos(lojaId: string, consulta?: ConsultaPedidosAtendimento) {
@@ -194,9 +219,12 @@ export class PersistenciaAtendimentoSqlite
   }
 
   registrarMensagemHumana(entrada: MensagemHumanaAtendimento): Promise<void> {
-    return this.serializar(() => {
+    return this.serializarProtegida(() => {
       new PausasHumanasAtendimentoSqlite(this.banco).registrar(entrada);
       return Promise.resolve();
+    }).catch((erro: unknown) => {
+      this.protecaoProatividade.bloquear();
+      throw erro;
     });
   }
 
@@ -279,13 +307,25 @@ export class PersistenciaAtendimentoSqlite
         err({
           codigo: 'TRANSACAO_ATENDIMENTO_FALHOU',
           mensagem: 'Não foi possível concluir o atendimento local.',
-          recuperavel: !this.conexaoComprometida,
+          recuperavel: !this.cicloConexao.comprometida,
         }),
     );
   }
 
   fechar(): void {
-    this.banco.close();
+    this.cicloConexao.fechar();
+  }
+
+  encerrar(): Promise<void> {
+    return this.cicloConexao.encerrar();
+  }
+
+  estadoOperacoes(): EstadoOperacoesSqlite {
+    return this.cicloConexao.estadoOperacoes();
+  }
+
+  estadoProtecaoProatividade(): EstadoProtecaoProatividade {
+    return this.protecaoProatividade.estado();
   }
 
   private prepararBanco(): void {
@@ -396,26 +436,14 @@ export class PersistenciaAtendimentoSqlite
   }
 
   private reverterTransacao(): void {
-    try {
-      if (!this.banco.isOpen) throw new Error('A conexão local está fechada.');
-      if (this.banco.isTransaction) this.banco.exec('ROLLBACK');
-    } catch {
-      this.conexaoComprometida = true;
-      throw new Error('A conexão local precisa ser reaberta após falha de reversão.');
-    }
+    reverterTransacaoSqlite(this.banco);
   }
 
   private serializar<T>(operacao: () => Promise<T>): Promise<T> {
-    const executar = () => {
-      if (this.conexaoComprometida)
-        throw new Error('A conexão local precisa ser reaberta após falha de reversão.');
-      return operacao();
-    };
-    const resultado = this.operacao.then(executar, executar);
-    this.operacao = resultado.then(
-      () => undefined,
-      () => undefined,
-    );
-    return resultado;
+    return this.cicloConexao.executar(operacao);
+  }
+
+  private serializarProtegida<T>(operacao: () => Promise<T>): Promise<T> {
+    return this.cicloConexao.executarProtegida(operacao);
   }
 }

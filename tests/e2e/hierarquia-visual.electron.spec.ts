@@ -140,7 +140,7 @@ for (const tema of ['claro', 'escuro']) {
       await verificarContraste(janela);
       if (paleta === 'neutra')
         await janela.screenshot({ path: `test-results/pedidos-${tema}.png`, fullPage: true });
-      await janela.getByRole('button', { name: 'Concluídos', exact: true }).click();
+      await janela.getByRole('button', { name: 'Histórico', exact: true }).click();
       await expect(janela.locator('.cartao-pedido[data-situacao="concluido"]')).toHaveCount(1);
       await expect(janela.locator('.cartao-pedido[data-situacao="cancelado"]')).toHaveCount(1);
       await verificarContraste(janela);

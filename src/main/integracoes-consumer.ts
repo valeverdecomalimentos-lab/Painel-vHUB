@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- O adaptador reúne a configuração e a importação Consumer. */
 import { join } from 'node:path';
 import pino from 'pino';
 import {

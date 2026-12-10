@@ -58,6 +58,21 @@ export {
 } from './eventos-parceiro-consumer';
 export type { ConsultaEventosParceiroConsumer } from './eventos-parceiro-consumer';
 export {
+  detalhePedidoParceiroConsumerSchema,
+  validarDetalhePedidoParceiroConsumer,
+} from './detalhe-pedido-parceiro-consumer';
+export type { DetalhePedidoParceiroConsumer } from './detalhe-pedido-parceiro-consumer';
+export {
+  retornoDetalheParceiroConsumerSchema,
+  respostaRetornoDetalheParceiroConsumerSchema,
+  validarRetornoDetalheParceiroConsumer,
+  validarRespostaRetornoDetalheParceiroConsumer,
+} from './retorno-detalhe-parceiro-consumer';
+export type {
+  RetornoDetalheParceiroConsumer,
+  RespostaRetornoDetalheParceiroConsumer,
+} from './retorno-detalhe-parceiro-consumer';
+export {
   alteracaoStatusPedidoParceiroConsumerSchema,
   respostaStatusPedidoParceiroConsumerSchema,
   validarAlteracaoStatusPedidoParceiroConsumer,

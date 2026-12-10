@@ -1,3 +1,4 @@
+import { reverterTransacaoSqlite } from './ciclo-conexao-sqlite';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   EntradaRevisaoPedido,
@@ -330,7 +331,7 @@ export class PedidosAtendimentoSqlite {
       this.banco.exec('COMMIT');
       return resultado;
     } catch (erro) {
-      this.banco.exec('ROLLBACK');
+      reverterTransacaoSqlite(this.banco);
       throw erro;
     }
   }

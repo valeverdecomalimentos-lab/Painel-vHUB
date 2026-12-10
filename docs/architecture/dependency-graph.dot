@@ -40,6 +40,8 @@ strict digraph "dependency-cruiser output"{
     "src/application/campanhas" -> "src/contracts/campanhas.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/application/campanhas" -> "src/domains/campanhas"
     "src/application/campanhas" -> "tests/fakes/campanhas-em-memoria.ts"
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/application" {label="application" "src/application/consumer" [label=<consumer> tooltip="consumer" URL="src/application/consumer" shape="box3d" fillcolor="#60a5fa"] } }
+    "src/application/consumer" -> "src/contracts/fonte-consulta-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/application" {label="application" "src/application/index.ts" [label=<index.ts> tooltip="index.ts" URL="src/application/index.ts" fillcolor="#60a5fa"] } }
     "src/application/index.ts" -> "src/application/atendimento" [arrowhead="inv"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/application-info.test.ts" [label=<application-info.test.ts> tooltip="application-info.test.ts" URL="src/contracts/application-info.test.ts" fillcolor="#c084fc"] } }
@@ -81,6 +83,14 @@ strict digraph "dependency-cruiser output"{
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/controle-conversas-atendimento.ts" [label=<controle-conversas-atendimento.ts> tooltip="controle-conversas-atendimento.ts" URL="src/contracts/controle-conversas-atendimento.ts" fillcolor="#c084fc"] } }
     "src/contracts/controle-conversas-atendimento.ts" -> "src/contracts/identidade-contato-atendimento.ts"
     "src/contracts/controle-conversas-atendimento.ts" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="onormal" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/dados-pedido-parceiro-consumer.ts" [label=<dados-pedido-parceiro-consumer.ts> tooltip="dados-pedido-parceiro-consumer.ts" URL="src/contracts/dados-pedido-parceiro-consumer.ts" fillcolor="#c084fc"] } }
+    "src/contracts/dados-pedido-parceiro-consumer.ts" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/detalhe-pedido-parceiro-consumer.test.ts" [label=<detalhe-pedido-parceiro-consumer.test.ts> tooltip="detalhe-pedido-parceiro-consumer.test.ts" URL="src/contracts/detalhe-pedido-parceiro-consumer.test.ts" fillcolor="#c084fc"] } }
+    "src/contracts/detalhe-pedido-parceiro-consumer.test.ts" -> "tests/fixtures/pedidos-parceiro-consumer.ts"
+    "src/contracts/detalhe-pedido-parceiro-consumer.test.ts" -> "src/contracts/detalhe-pedido-parceiro-consumer.ts"
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/detalhe-pedido-parceiro-consumer.ts" [label=<detalhe-pedido-parceiro-consumer.ts> tooltip="detalhe-pedido-parceiro-consumer.ts" URL="src/contracts/detalhe-pedido-parceiro-consumer.ts" fillcolor="#c084fc"] } }
+    "src/contracts/detalhe-pedido-parceiro-consumer.ts" -> "src/contracts/dados-pedido-parceiro-consumer.ts"
+    "src/contracts/detalhe-pedido-parceiro-consumer.ts" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/diagnostico-ia.ts" [label=<diagnostico-ia.ts> tooltip="diagnostico-ia.ts" URL="src/contracts/diagnostico-ia.ts" fillcolor="#c084fc"] } }
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/endereco-pedido.ts" [label=<endereco-pedido.ts> tooltip="endereco-pedido.ts" URL="src/contracts/endereco-pedido.ts" fillcolor="#c084fc"] } }
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/eventos-parceiro-consumer.test.ts" [label=<eventos-parceiro-consumer.test.ts> tooltip="eventos-parceiro-consumer.test.ts" URL="src/contracts/eventos-parceiro-consumer.test.ts" fillcolor="#c084fc"] } }
@@ -90,6 +100,10 @@ strict digraph "dependency-cruiser output"{
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/fila-campanhas.ts" [label=<fila-campanhas.ts> tooltip="fila-campanhas.ts" URL="src/contracts/fila-campanhas.ts" fillcolor="#c084fc"] } }
     "src/contracts/fila-campanhas.ts" -> "src/contracts/campanhas.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/contracts/fila-campanhas.ts" -> "src/domains/campanhas" [arrowhead="onormal" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/fonte-consulta-consumer.test.ts" [label=<fonte-consulta-consumer.test.ts> tooltip="fonte-consulta-consumer.test.ts" URL="src/contracts/fonte-consulta-consumer.test.ts" fillcolor="#c084fc"] } }
+    "src/contracts/fonte-consulta-consumer.test.ts" -> "src/contracts/fonte-consulta-consumer.ts"
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/fonte-consulta-consumer.ts" [label=<fonte-consulta-consumer.ts> tooltip="fonte-consulta-consumer.ts" URL="src/contracts/fonte-consulta-consumer.ts" fillcolor="#c084fc"] } }
+    "src/contracts/fonte-consulta-consumer.ts" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/gestao-pedidos-atendimento.test.ts" [label=<gestao-pedidos-atendimento.test.ts> tooltip="gestao-pedidos-atendimento.test.ts" URL="src/contracts/gestao-pedidos-atendimento.test.ts" fillcolor="#c084fc"] } }
     "src/contracts/gestao-pedidos-atendimento.test.ts" -> "src/domains/atendimento"
     "src/contracts/gestao-pedidos-atendimento.test.ts" -> "src/contracts/gestao-pedidos-atendimento.ts"
@@ -113,10 +127,12 @@ strict digraph "dependency-cruiser output"{
     "src/contracts/index.ts" -> "src/contracts/configuracao-atendimento.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/configuracao-consumer.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/configuracao-ia.ts" [arrowhead="inv"]
+    "src/contracts/index.ts" -> "src/contracts/detalhe-pedido-parceiro-consumer.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/eventos-parceiro-consumer.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/painel-api.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/contracts/index.ts" -> "src/contracts/persistencia-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/contracts/index.ts" -> "src/contracts/retorno-detalhe-parceiro-consumer.ts" [arrowhead="inv"]
     "src/contracts/index.ts" -> "src/contracts/status-pedido-parceiro-consumer.ts" [arrowhead="inv"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/modelos-ia.ts" [label=<modelos-ia.ts> tooltip="modelos-ia.ts" URL="src/contracts/modelos-ia.ts" fillcolor="#c084fc"] } }
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/monitoramento-consumer.test.ts" [label=<monitoramento-consumer.test.ts> tooltip="monitoramento-consumer.test.ts" URL="src/contracts/monitoramento-consumer.test.ts" fillcolor="#c084fc"] } }
@@ -171,6 +187,13 @@ strict digraph "dependency-cruiser output"{
     "src/contracts/producao-pedido.ts" -> "src/contracts/pedidos-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/recusa-proativa.ts" [label=<recusa-proativa.ts> tooltip="recusa-proativa.ts" URL="src/contracts/recusa-proativa.ts" fillcolor="#c084fc"] } }
     "src/contracts/recusa-proativa.ts" -> "src/domains/atendimento" [arrowhead="onormal" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/retorno-detalhe-parceiro-consumer.test.ts" [label=<retorno-detalhe-parceiro-consumer.test.ts> tooltip="retorno-detalhe-parceiro-consumer.test.ts" URL="src/contracts/retorno-detalhe-parceiro-consumer.test.ts" fillcolor="#c084fc"] } }
+    "src/contracts/retorno-detalhe-parceiro-consumer.test.ts" -> "tests/fixtures/pedidos-parceiro-consumer.ts"
+    "src/contracts/retorno-detalhe-parceiro-consumer.test.ts" -> "src/contracts/detalhe-pedido-parceiro-consumer.ts"
+    "src/contracts/retorno-detalhe-parceiro-consumer.test.ts" -> "src/contracts/retorno-detalhe-parceiro-consumer.ts"
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/retorno-detalhe-parceiro-consumer.ts" [label=<retorno-detalhe-parceiro-consumer.ts> tooltip="retorno-detalhe-parceiro-consumer.ts" URL="src/contracts/retorno-detalhe-parceiro-consumer.ts" fillcolor="#c084fc"] } }
+    "src/contracts/retorno-detalhe-parceiro-consumer.ts" -> "src/contracts/dados-pedido-parceiro-consumer.ts"
+    "src/contracts/retorno-detalhe-parceiro-consumer.ts" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/status-pedido-parceiro-consumer.test.ts" [label=<status-pedido-parceiro-consumer.test.ts> tooltip="status-pedido-parceiro-consumer.test.ts" URL="src/contracts/status-pedido-parceiro-consumer.test.ts" fillcolor="#c084fc"] } }
     "src/contracts/status-pedido-parceiro-consumer.test.ts" -> "src/contracts/status-pedido-parceiro-consumer.ts"
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/status-pedido-parceiro-consumer.ts" [label=<status-pedido-parceiro-consumer.ts> tooltip="status-pedido-parceiro-consumer.ts" URL="src/contracts/status-pedido-parceiro-consumer.ts" fillcolor="#c084fc"] } }
@@ -914,4 +937,5 @@ strict digraph "dependency-cruiser output"{
     "tests/fakes/campanhas-em-memoria.ts" -> "src/contracts/fila-campanhas.ts" [arrowhead="onormal" penwidth="1.0"]
     "tests/fakes/campanhas-em-memoria.ts" -> "src/contracts/operacao-campanhas.ts" [arrowhead="onormal" penwidth="1.0"]
     "tests/fakes/campanhas-em-memoria.ts" -> "crypto" [style="dashed" penwidth="1.0"]
+    subgraph "cluster_tests" {label="tests" subgraph "cluster_tests/fixtures" {label="fixtures" "tests/fixtures/pedidos-parceiro-consumer.ts" [label=<pedidos-parceiro-consumer.ts> tooltip="pedidos-parceiro-consumer.ts" URL="tests/fixtures/pedidos-parceiro-consumer.ts" fillcolor="#ddfeff"] } }
 }

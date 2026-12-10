@@ -1,11 +1,11 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-12-06. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-12-07. Não substitui o Códice, os ADRs nem os documentos proprietários.
 
 Prioridade de engenharia solicitada pelo proprietário: fortalecer o motor antes de ampliar a
 integração Consumer. Sequência e critérios em [`apiconsumer.md`](../../apiconsumer.md#0-fundação-v2-antes-da-ampliação-das-integrações);
-checkpoint V2-F1A em [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md). Os pilotos comerciais continuam
+checkpoints da fundação em [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md). Os pilotos comerciais continuam
 sujeitos às validações já registradas; a fundação não comprova homologação operacional.
 
 O [ADR-0041](../decisions/0041-credencial-padrao-em-backup-isolado.md) autoriza a tentativa
@@ -13,6 +13,12 @@ automática da credencial pública padrão apenas na restauração temporária d
 Credenciais personalizadas salvas no cofre têm prioridade. Um ensaio no executável empacotado,
 com perfil isolado e somente o link da pasta, importou 376 clientes e 621 produtos; a autorização
 financeira ficou desligada nesse ensaio.
+
+A fundação atual acrescenta ciclo SQLite com drenagem e recuperação compartilhada, referência
+sintética de carga, seletor de fontes por consulta e contratos separados para as quatro operações
+do parceiro Consumer. A revisão de prioridade sob saturação está em andamento. A seleção ainda usa
+fakes; publicação durável, composição HTTP e homologação operacional permanecem pendentes.
+Evidência do protocolo e limitações estão em `apiconsumer.md`.
 
 ## 1. Estado em uma frase
 

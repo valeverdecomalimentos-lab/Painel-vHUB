@@ -5,12 +5,12 @@
 
 ## Checkpoint atual
 
-- Data: 2026-12-06
+- Data: 2026-12-09
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `V2-F1A — pedidos individuais, conversa adaptativa e impressão condicionada`
-- Último artefato produzido: ADR-0042 e regressões de ambiguidades, continuidade e produção
+- Último incremento implementado: `V2-F2/F4 e contratos F5 — ciclo SQLite e seleção segura de fonte`
+- Último artefato produzido: ADR-0044, medição sintética e contratos Consumer por direção
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
-- Próximo objetivo menor: `F2 — auditar reversões dos adapters auxiliares e encerramento com operações pendentes`
+- Próximo objetivo menor: `F5 — publicação durável, reconciliação e adapter HTTP com simulador`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
@@ -43,6 +43,22 @@ nos gates próprios; nenhuma delas é necessária para F1. Limites restantes reg
 Próximo objetivo menor: F2, com falhas de rollback nos adapters auxiliares e fechamento durante fila ativa.
 Arquivos alterados: executor/contexto SQLite, regressões, plano Consumer, dono da persistência,
 contexto/checkpoint e grafo. Sem envio, impressão física, credencial ou acesso ao Consumer de produção.
+
+## Checkpoint V2-F2/F4/contratos F5 — 2026-12-09
+
+Ciclo SQLite com recuperação compartilhada, drenagem e admissão limitada; reserva protegida
+para recusa/intervenção e barreira de proatividade do ADR-0044. Seleção de fonte por finalidade,
+loja, origem, schema, data e identidade revalida antes/depois de espera, inclusive validador
+assíncrono. Contratos runtime do polling, detalhe, ODR e status existem com fixtures sintéticas.
+
+`npm run verify` passou: 120 arquivos, 1.620 testes, 376 módulos e 1.414 dependências sem
+violação. Knip mostrou oito sugestões de configuração preexistentes. Carga sintética de 1.536
+transações sem perda/repetição, com resultado em `docs/operations/carga-motor-sqlite.md`.
+Build e 34 testes Electron E2E passaram em 09/12/2026, com interface, quatro abas,
+acessibilidade, pedidos e configuração operacional sem efeitos externos reais.
+O seletor ainda não está composto com fontes reais. A API do Parceiro ainda não publica pedidos
+nem atende HTTP. Sem Premium, o fornecedor não permite testar a fila no PDV; essa limitação
+não impede implementação e simulador local, mas impede afirmar homologação real.
 
 ## Checkpoint V2-F1A — 2026-12-06
 
