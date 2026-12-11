@@ -11,6 +11,16 @@ export const estadoPedidoConsumerSchema = z.enum([
 ]);
 export type EstadoPedidoConsumer = z.infer<typeof estadoPedidoConsumerSchema>;
 
+export class FalhaReconciliacaoConsumer extends Error {
+  constructor(
+    readonly codigo: 'desconhecido' | 'conflito',
+    mensagem: string,
+  ) {
+    super(mensagem);
+    this.name = 'FalhaReconciliacaoConsumer';
+  }
+}
+
 export type EventoStatusConsumer = Readonly<{
   lojaId: string;
   pedidoExternoId: string;

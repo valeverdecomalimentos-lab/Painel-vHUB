@@ -1,7 +1,7 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-12-07. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-12-11. Não substitui o Códice, os ADRs nem os documentos proprietários.
 
 Prioridade de engenharia solicitada pelo proprietário: fortalecer o motor antes de ampliar a
 integração Consumer. Sequência e critérios em [`apiconsumer.md`](../../apiconsumer.md#0-fundação-v2-antes-da-ampliação-das-integrações);
@@ -17,7 +17,8 @@ financeira ficou desligada nesse ensaio.
 A fundação atual acrescenta ciclo SQLite com drenagem e recuperação compartilhada, referência
 sintética de carga, seletor de fontes por consulta e contratos separados para as quatro operações
 do parceiro Consumer. A revisão de prioridade sob saturação está em andamento. A seleção ainda usa
-fakes; publicação durável, composição HTTP e homologação operacional permanecem pendentes.
+fakes; publicação durável e composição HTTP passaram por simulador sintético. A abertura do serviço
+no painel e a homologação operacional permanecem pendentes.
 Evidência do protocolo e limitações estão em `apiconsumer.md`.
 
 ## 1. Estado em uma frase

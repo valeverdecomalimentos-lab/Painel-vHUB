@@ -5,15 +5,33 @@
 
 ## Checkpoint atual
 
-- Data: 2026-12-09
+- Data: 2026-12-11
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `V2-F2/F4 e contratos F5 — ciclo SQLite e seleção segura de fonte`
-- Último artefato produzido: ADR-0044, medição sintética e contratos Consumer por direção
+- Último incremento implementado: `V2-F5 — composição local do protocolo parceiro e simulador sintético`
+- Último artefato produzido: composição das quatro operações Consumer e teste de ciclo HTTP/SQLite
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
-- Próximo objetivo menor: `F5 — publicação durável, reconciliação e adapter HTTP com simulador`
+- Próximo objetivo menor: `F5/F6 — preparar ativação segura e diagnóstico da API do Parceiro sem abrir serviço real`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
+
+## Checkpoint V2-F5 — 2026-12-11
+
+Data: 2026-12-11.
+Objetivo concluído: composição local das quatro operações da API do Parceiro com repositórios
+SQLite e simulador HTTP sintético, sem abrir o serviço no aplicativo.
+Evidências: publicação e evento duráveis, polling repetido com mesmos IDs, detalhe por loja,
+status duplicado e regressivo, ODR atendido, credencial revogada e reabertura da base. Campo
+interno `sequencia` retirado da resposta pública; falhas conhecidas traduzidas em 404/409.
+Validações: `npm run verify` passou na repetição, com 125 arquivos e 1.631 testes; formatação,
+lint, tipos, arquitetura e Knip aprovados. A primeira execução teve 1 timeout de 5 segundos em
+teste anterior do cofre Consumer sob carga; o arquivo isolado passou com 14 testes antes da
+repetição integral. Grafo de dependências regenerado.
+Decisões abertas: ativação, rede, licença/capacidade, parâmetros efetivos e comportamento da
+versão instalada exigem ensaio com Consumer real. Nenhuma credencial ou pedido real foi usado.
+Próximo objetivo menor: preparar diagnóstico e ativação segura, preservando serviço fechado até
+os gates F6; ensaiar o protocolo no PDV quando houver capacidade disponível.
+Arquivos alterados: composição, erros tipados, simulador e documentos de estado F5.
 
 ## Como retomar
 

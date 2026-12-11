@@ -7,6 +7,7 @@ import type {
   RepositorioReconciliacaoConsumer,
   ResultadoReconciliacaoConsumer,
 } from '@contracts/reconciliacao-pedido-consumer';
+import { FalhaReconciliacaoConsumer } from '@contracts/reconciliacao-pedido-consumer';
 import {
   validarRetornoDetalheParceiroConsumer,
   type RetornoDetalheParceiroConsumer,
@@ -63,7 +64,10 @@ export class ReconciliacaoPedidoConsumerSqlite implements RepositorioReconciliac
             TERMINAIS.has(anterior.estado) ||
             PROGRESSO[evento.estado] <= PROGRESSO[anterior.estado]
           )
-            throw new Error('Transição Consumer regressiva ou conflitante.');
+            throw new FalhaReconciliacaoConsumer(
+              'conflito',
+              'Transição Consumer regressiva ou conflitante.',
+            );
         }
         if (anterior?.estado !== evento.estado) {
           this.banco
@@ -224,7 +228,11 @@ export class ReconciliacaoPedidoConsumerSqlite implements RepositorioReconciliac
       WHERE loja_id=? AND pedido_externo_id=?`,
       )
       .get(lojaId, pedidoExternoId) as { detalhe_json: string } | undefined;
-    if (!linha) throw new Error('Pedido Consumer desconhecido nesta loja.');
+    if (!linha)
+      throw new FalhaReconciliacaoConsumer(
+        'desconhecido',
+        'Pedido Consumer desconhecido nesta loja.',
+      );
     return linha.detalhe_json;
   }
 

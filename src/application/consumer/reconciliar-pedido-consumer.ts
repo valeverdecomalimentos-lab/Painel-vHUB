@@ -2,6 +2,7 @@ import type {
   EstadoPedidoConsumer,
   RepositorioReconciliacaoConsumer,
 } from '@contracts/reconciliacao-pedido-consumer';
+import { FalhaReconciliacaoConsumer } from '@contracts/reconciliacao-pedido-consumer';
 import { validarAlteracaoStatusPedidoParceiroConsumer } from '@contracts/status-pedido-parceiro-consumer';
 import { validarRetornoDetalheParceiroConsumer } from '@contracts/retorno-detalhe-parceiro-consumer';
 
@@ -21,7 +22,11 @@ export function criarReconciliadorPedidoConsumer(
     async status(lojaId: string, entrada: unknown) {
       const recebido = validarAlteracaoStatusPedidoParceiroConsumer(entrada);
       const estado = STATUS_DOCUMENTADOS[recebido.status];
-      if (!estado) throw new Error('Status Consumer incompatível com a versão documentada.');
+      if (!estado)
+        throw new FalhaReconciliacaoConsumer(
+          'conflito',
+          'Status Consumer incompatível com a versão documentada.',
+        );
       return repositorio.registrarStatus({
         lojaId,
         pedidoExternoId: recebido.orderId,

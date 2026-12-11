@@ -8,6 +8,8 @@ strict digraph "dependency-cruiser output"{
     "events" [label=<events> tooltip="events" URL="https://nodejs.org/api/events.html" color="grey" fontcolor="grey"]
     "fs" [label=<fs> tooltip="fs" URL="https://nodejs.org/api/fs.html" color="grey" fontcolor="grey"]
     subgraph "cluster_fs" {label="fs" "fs/promises" [label=<promises> tooltip="promises" URL="https://nodejs.org/api/fs.html" color="grey" fontcolor="grey"] }
+    "http" [label=<http> tooltip="http" URL="https://nodejs.org/api/http.html" color="grey" fontcolor="grey"]
+    "net" [label=<net> tooltip="net" URL="https://nodejs.org/api/net.html" color="grey" fontcolor="grey"]
     "node:sqlite" [label=<node:sqlite> tooltip="node:sqlite" URL="https://nodejs.org/api/node:sqlite.html" color="grey" fontcolor="grey"]
     subgraph "cluster_node_modules" {label="node_modules" subgraph "cluster_node_modules/clsx" {label="clsx" "node_modules/clsx/clsx.d.mts" [label=<clsx.d.mts> tooltip="clsx.d.mts" URL="https://www.npmjs.com/package/clsx" fillcolor="#c40b0a1a" shape="folder" fontcolor="#c40b0a"] } }
     subgraph "cluster_node_modules" {label="node_modules" subgraph "cluster_node_modules/electron" {label="electron" "node_modules/electron/index.js" [label=<index.js> tooltip="index.js" URL="https://www.npmjs.com/package/electron" shape="folder" fillcolor="#c40b0a1a" fontcolor="#c40b0a"] } }
@@ -41,6 +43,11 @@ strict digraph "dependency-cruiser output"{
     "src/application/campanhas" -> "src/domains/campanhas"
     "src/application/campanhas" -> "tests/fakes/campanhas-em-memoria.ts"
     subgraph "cluster_src" {label="src" subgraph "cluster_src/application" {label="application" "src/application/consumer" [label=<consumer> tooltip="consumer" URL="src/application/consumer" shape="box3d" fillcolor="#60a5fa"] } }
+    "src/application/consumer" -> "src/contracts/publicacao-pedido-consumer.ts"
+    "src/application/consumer" -> "src/shared/result.ts"
+    "src/application/consumer" -> "src/contracts/reconciliacao-pedido-consumer.ts"
+    "src/application/consumer" -> "src/contracts/retorno-detalhe-parceiro-consumer.ts"
+    "src/application/consumer" -> "src/contracts/status-pedido-parceiro-consumer.ts"
     "src/application/consumer" -> "src/contracts/fonte-consulta-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/application" {label="application" "src/application/index.ts" [label=<index.ts> tooltip="index.ts" URL="src/application/index.ts" fillcolor="#60a5fa"] } }
     "src/application/index.ts" -> "src/application/atendimento" [arrowhead="inv"]
@@ -185,6 +192,12 @@ strict digraph "dependency-cruiser output"{
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/previa-pedido.ts" [label=<previa-pedido.ts> tooltip="previa-pedido.ts" URL="src/contracts/previa-pedido.ts" fillcolor="#c084fc"] } }
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/producao-pedido.ts" [label=<producao-pedido.ts> tooltip="producao-pedido.ts" URL="src/contracts/producao-pedido.ts" fillcolor="#c084fc"] } }
     "src/contracts/producao-pedido.ts" -> "src/contracts/pedidos-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/publicacao-pedido-consumer.ts" [label=<publicacao-pedido-consumer.ts> tooltip="publicacao-pedido-consumer.ts" URL="src/contracts/publicacao-pedido-consumer.ts" fillcolor="#c084fc"] } }
+    "src/contracts/publicacao-pedido-consumer.ts" -> "src/contracts/detalhe-pedido-parceiro-consumer.ts"
+    "src/contracts/publicacao-pedido-consumer.ts" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/reconciliacao-pedido-consumer.ts" [label=<reconciliacao-pedido-consumer.ts> tooltip="reconciliacao-pedido-consumer.ts" URL="src/contracts/reconciliacao-pedido-consumer.ts" fillcolor="#c084fc"] } }
+    "src/contracts/reconciliacao-pedido-consumer.ts" -> "src/contracts/retorno-detalhe-parceiro-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/contracts/reconciliacao-pedido-consumer.ts" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/recusa-proativa.ts" [label=<recusa-proativa.ts> tooltip="recusa-proativa.ts" URL="src/contracts/recusa-proativa.ts" fillcolor="#c084fc"] } }
     "src/contracts/recusa-proativa.ts" -> "src/domains/atendimento" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/contracts" {label="contracts" "src/contracts/retorno-detalhe-parceiro-consumer.test.ts" [label=<retorno-detalhe-parceiro-consumer.test.ts> tooltip="retorno-detalhe-parceiro-consumer.test.ts" URL="src/contracts/retorno-detalhe-parceiro-consumer.test.ts" fillcolor="#c084fc"] } }
@@ -229,20 +242,32 @@ strict digraph "dependency-cruiser output"{
     "src/infrastructure/configuracao" -> "src/contracts/configuracao-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/infrastructure" {label="infrastructure" "src/infrastructure/consumer" [label=<consumer> tooltip="consumer" URL="src/infrastructure/consumer" shape="box3d" fillcolor="#fbbf24"] } }
     "src/infrastructure/consumer" -> "node:sqlite" [style="dashed" penwidth="1.0" arrowhead="onormal"]
-    "src/infrastructure/consumer" -> "path" [style="dashed" penwidth="1.0"]
-    "src/infrastructure/consumer" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/consumer" -> "fs" [style="dashed" penwidth="1.0"]
+    "src/infrastructure/consumer" -> "os" [style="dashed" penwidth="1.0"]
+    "src/infrastructure/consumer" -> "path" [style="dashed" penwidth="1.0"]
+    "src/infrastructure/consumer" -> "src/infrastructure/persistencia"
+    "src/infrastructure/consumer" -> "crypto" [style="dashed" penwidth="1.0"]
+    "src/infrastructure/consumer" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/consumer" -> "child_process" [style="dashed" penwidth="1.0"]
     "src/infrastructure/consumer" -> "src/domains/consumer"
     "src/infrastructure/consumer" -> "src/domains/atendimento"
     "src/infrastructure/consumer" -> "src/domains/retencao"
     "src/infrastructure/consumer" -> "fs/promises" [style="dashed" penwidth="1.0"]
-    "src/infrastructure/consumer" -> "os" [style="dashed" penwidth="1.0"]
-    "src/infrastructure/consumer" -> "crypto" [style="dashed" penwidth="1.0"]
     "src/infrastructure/consumer" -> "stream" [style="dashed" penwidth="1.0"]
     "src/infrastructure/consumer" -> "stream/promises" [style="dashed" penwidth="1.0"]
+    "src/infrastructure/consumer" -> "tests/fixtures/pedidos-parceiro-consumer.ts"
+    "src/infrastructure/consumer" -> "src/contracts/detalhe-pedido-parceiro-consumer.ts"
+    "src/infrastructure/consumer" -> "src/contracts/retorno-detalhe-parceiro-consumer.ts"
+    "src/infrastructure/consumer" -> "http" [style="dashed" penwidth="1.0" arrowhead="onormal"]
+    "src/infrastructure/consumer" -> "net" [style="dashed" penwidth="1.0" arrowhead="onormal"]
+    "src/infrastructure/consumer" -> "src/contracts/eventos-parceiro-consumer.ts"
+    "src/infrastructure/consumer" -> "src/contracts/status-pedido-parceiro-consumer.ts"
+    "src/infrastructure/consumer" -> "node_modules/zod/index.d.cts" [penwidth="1.0"]
     "src/infrastructure/consumer" -> "src/contracts/configuracao-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/consumer" -> "src/contracts/monitoramento-consumer.ts"
+    "src/infrastructure/consumer" -> "src/application/consumer"
+    "src/infrastructure/consumer" -> "src/contracts/publicacao-pedido-consumer.ts"
+    "src/infrastructure/consumer" -> "src/contracts/reconciliacao-pedido-consumer.ts"
     subgraph "cluster_src" {label="src" subgraph "cluster_src/infrastructure" {label="infrastructure" "src/infrastructure/ia" [label=<ia> tooltip="ia" URL="src/infrastructure/ia" shape="box3d" fillcolor="#fbbf24"] } }
     "src/infrastructure/ia" -> "src/contracts/modelos-ia.ts"
     "src/infrastructure/ia" -> "src/contracts/diagnostico-ia.ts"
@@ -259,6 +284,7 @@ strict digraph "dependency-cruiser output"{
     "src/infrastructure/index.ts" -> "src/infrastructure/consumer" [arrowhead="inv"]
     "src/infrastructure/index.ts" -> "src/infrastructure/persistencia" [arrowhead="inv"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/infrastructure" {label="infrastructure" "src/infrastructure/persistencia" [label=<persistencia> tooltip="persistencia" URL="src/infrastructure/persistencia" shape="box3d" fillcolor="#fbbf24"] } }
+    "src/infrastructure/persistencia" -> "node:sqlite" [style="dashed" penwidth="1.0" arrowhead="onormal"]
     "src/infrastructure/persistencia" -> "src/contracts/controle-conversas-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/contracts/gestao-pedidos-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/contracts/ia-pedido.ts" [arrowhead="onormal" penwidth="1.0"]
@@ -269,7 +295,8 @@ strict digraph "dependency-cruiser output"{
     "src/infrastructure/persistencia" -> "src/contracts/producao-pedido.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/contracts/recusa-proativa.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/shared/result.ts"
-    "src/infrastructure/persistencia" -> "node:sqlite" [style="dashed" penwidth="1.0"]
+    "src/infrastructure/persistencia" -> "fs" [style="dashed" penwidth="1.0"]
+    "src/infrastructure/persistencia" -> "node_modules/pino/pino.js" [penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/domains/index.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/contracts/persistencia-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/domains/atendimento" [arrowhead="onormal" penwidth="1.0"]
@@ -277,7 +304,6 @@ strict digraph "dependency-cruiser output"{
     "src/infrastructure/persistencia" -> "crypto" [style="dashed" penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/contracts/continuidade-atendimento.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/infrastructure/persistencia" -> "src/contracts/modelos-ia.ts"
-    "src/infrastructure/persistencia" -> "node_modules/pino/pino.js" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/infrastructure" {label="infrastructure" "src/infrastructure/retencao" [label=<retencao> tooltip="retencao" URL="src/infrastructure/retencao" shape="box3d" fillcolor="#fbbf24"] } }
     "src/infrastructure/retencao" -> "fs/promises" [style="dashed" penwidth="1.0"]
     "src/infrastructure/retencao" -> "os" [style="dashed" penwidth="1.0"]
@@ -480,6 +506,11 @@ strict digraph "dependency-cruiser output"{
     "src/main/notificacao-pedidos.ts" -> "src/contracts/index.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/main/notificacao-pedidos.ts" -> "src/domains/atendimento" [arrowhead="onormal" penwidth="1.0"]
     "src/main/notificacao-pedidos.ts" -> "node_modules/electron/index.js" [penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/operacoes-parceiro-consumer.ts" [label=<operacoes-parceiro-consumer.ts> tooltip="operacoes-parceiro-consumer.ts" URL="src/main/operacoes-parceiro-consumer.ts" fillcolor="#f87171"] } }
+    "src/main/operacoes-parceiro-consumer.ts" -> "src/application/consumer"
+    "src/main/operacoes-parceiro-consumer.ts" -> "src/contracts/publicacao-pedido-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/operacoes-parceiro-consumer.ts" -> "src/contracts/reconciliacao-pedido-consumer.ts"
+    "src/main/operacoes-parceiro-consumer.ts" -> "src/infrastructure/consumer" [arrowhead="onormal" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/pausa-humana-duravel.test.ts" [label=<pausa-humana-duravel.test.ts> tooltip="pausa-humana-duravel.test.ts" URL="src/main/pausa-humana-duravel.test.ts" fillcolor="#f87171"] } }
     "src/main/pausa-humana-duravel.test.ts" -> "src/application/atendimento"
     "src/main/pausa-humana-duravel.test.ts" -> "src/contracts/ia-pedido.ts"
