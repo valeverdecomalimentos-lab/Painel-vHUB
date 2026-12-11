@@ -7,13 +7,31 @@
 
 - Data: 2026-12-11
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `V2-F5 — emissão local de token da API do Parceiro por loja`
-- Último artefato produzido: conferência dos oito campos da tela Consumer 16.0.3.7 e emissão isolada de token
+- Último incremento implementado: `V2-F5 — API local de teste iniciada sob comando do painel`
+- Último artefato produzido: quatro URLs locais, autenticação por loja ativa e diagnóstico de consulta
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
-- Próximo objetivo menor: `F5/F6 — ligar pedido liberado à publicação e preparar ativação segura da API`
+- Próximo objetivo menor: `F5/F6 — validar a conexão no Consumer instalado e definir a publicação comercial`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
+
+## Checkpoint V2-F5 API local — 2026-12-11
+
+Data: 2026-12-11.
+Objetivo concluído: API de teste iniciada/parada pelo painel, restrita a `127.0.0.1:18167`.
+O operador copia as quatro URLs separadas e vê a última chamada autenticada sem expor token em log.
+Evidências: testes de token ausente, porta ocupada, consultas com e sem credencial, troca de loja,
+fila vazia, detalhe inexistente, parada e reabertura. Exemplo oficial do fornecedor confirma
+`GET /api/Order/{orderId}`; a URL base cadastrada precisa ser conferida no Consumer instalado.
+Validações: `npm run verify` aprovado com 126 arquivos e 1.638 testes; formatação, lint,
+tipos, arquitetura e Knip aprovados. `npm run dist -- --publish never` gerou o instalador
+NSIS local `Painel-vHUB-0.1.3-x64.exe`; 34 testes E2E no Electron aprovados.
+Nenhum pedido real foi enviado.
+Decisões abertas: Consumer e vHUB devem rodar no mesmo computador para o modo local. Compatibilidade
+da versão instalada, identidade legal/logo, publicação de pedido real e impressão ainda não aceitas.
+Próximo objetivo menor: testar “Validar e Salvar” no Consumer e o horário autenticado no painel;
+então resolver o vínculo comercial antes de publicar uma venda.
+Arquivos alterados: serviço local, IPC, tela, testes, documentação e grafo.
 
 ## Checkpoint V2-F5 token — 2026-12-11
 

@@ -53,8 +53,51 @@ it('mostra o token do parceiro uma vez e informa que os pedidos ainda não estã
   expect(screen.queryByRole('button', { name: 'Gerar token desta loja' })).not.toBeInTheDocument();
   expect(screen.getByText(/ainda não ativa o servidor nem envia pedidos/)).toBeVisible();
   expect(screen.getByText('CNPJ e Razão Social')).toBeVisible();
-  expect(screen.getByText('Polling (GET)')).toBeVisible();
-  expect(screen.getAllByText('URL indisponível até iniciar o serviço.')).toHaveLength(4);
+  expect(screen.getByText('Quatro URLs GET/POST')).toBeVisible();
+  expect(screen.getByText('As URLs aparecem após iniciar a API local.')).toBeVisible();
+});
+
+it('apresenta as quatro URLs locais somente depois de iniciar o serviço', async () => {
+  vi.spyOn(window.painel.consumer, 'estadoParceiro').mockResolvedValue({
+    ok: true,
+    valor: { configurada: true, revogada: false },
+  });
+  const urls = {
+    polling: 'http://127.0.0.1:18167/api/Polling',
+    detalhe: 'http://127.0.0.1:18167/api/Order',
+    status: 'http://127.0.0.1:18167/api/Order',
+    retornoDetalhe: 'http://127.0.0.1:18167/api/InfoOrderDetail',
+  };
+  vi.spyOn(window.painel.consumer, 'iniciarServicoParceiro').mockResolvedValue({
+    ok: true,
+    valor: { ativo: true, urls },
+  });
+  render(<PainelConsumer />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Iniciar API local' }));
+  expect(await screen.findByDisplayValue(urls.polling)).toBeVisible();
+  expect(screen.getAllByDisplayValue(urls.detalhe)).toHaveLength(2);
+  expect(screen.getByDisplayValue(urls.retornoDetalhe)).toBeVisible();
+});
+
+it('atualiza o horário da chamada autenticada após a validação no Consumer', async () => {
+  const consultar = vi.spyOn(window.painel.consumer, 'servicoParceiro');
+  consultar.mockResolvedValueOnce({ ok: true, valor: { ativo: false, urls: null } });
+  consultar.mockResolvedValueOnce({
+    ok: true,
+    valor: {
+      ativo: true,
+      ultimaConsultaEm: '2026-12-11T12:00:00.000Z',
+      urls: {
+        polling: 'http://127.0.0.1:18167/api/Polling',
+        detalhe: 'http://127.0.0.1:18167/api/Order',
+        status: 'http://127.0.0.1:18167/api/Order',
+        retornoDetalhe: 'http://127.0.0.1:18167/api/InfoOrderDetail',
+      },
+    },
+  });
+  render(<PainelConsumer />);
+  fireEvent.click(screen.getByRole('button', { name: 'Atualizar diagnóstico' }));
+  expect(await screen.findByText(/Última chamada autenticada:/)).toBeVisible();
 });
 
 it('prepara o snapshot persistente apenas para o arquivo confirmado', async () => {

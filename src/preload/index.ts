@@ -115,6 +115,10 @@ import { invocarIpcComLimite } from './invocar-ipc-com-limite';
 import {
   CONSUMER_PARCEIRO_ESTADO,
   CONSUMER_PARCEIRO_EMITIR,
+  CONSUMER_PARCEIRO_SERVICO_ESTADO,
+  CONSUMER_PARCEIRO_SERVICO_INICIAR,
+  CONSUMER_PARCEIRO_SERVICO_PARAR,
+  estadoServicoParceiroConsumerSchema,
   estadoCredencialParceiroConsumerSchema,
   emissaoCredencialParceiroConsumerSchema,
 } from '@contracts/configuracao-parceiro-consumer';
@@ -342,6 +346,30 @@ const api: PainelApi = {
           'A emissão pode ter sido concluída. Consulte o estado antes de repetir.',
         ),
         (valor) => emissaoCredencialParceiroConsumerSchema.parse(valor),
+      ),
+    servicoParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_SERVICO_ESTADO),
+          'A consulta do serviço local excedeu o tempo limite.',
+        ),
+        (valor) => estadoServicoParceiroConsumerSchema.parse(valor),
+      ),
+    iniciarServicoParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_SERVICO_INICIAR),
+          'Confira se o serviço local iniciou antes de repetir.',
+        ),
+        (valor) => estadoServicoParceiroConsumerSchema.parse(valor),
+      ),
+    pararServicoParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_SERVICO_PARAR),
+          'Confira se o serviço local parou antes de repetir.',
+        ),
+        (valor) => estadoServicoParceiroConsumerSchema.parse(valor),
       ),
     monitoramento: async () =>
       validarResultadoMonitorConsumer(

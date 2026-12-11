@@ -18,8 +18,8 @@ A fundação atual acrescenta ciclo SQLite com drenagem e recuperação comparti
 sintética de carga, seletor de fontes por consulta e contratos separados para as quatro operações
 do parceiro Consumer. A revisão de prioridade sob saturação está em andamento. A seleção ainda usa
 fakes; publicação durável e composição HTTP passaram por simulador sintético. O painel emite token
-isolado por loja, sem abrir o servidor. O vínculo com o pedido assistido e a homologação operacional
-permanecem pendentes.
+isolado por loja e inicia, sob comando, uma API de teste restrita ao loopback do mesmo computador.
+O vínculo com o pedido assistido e a homologação operacional permanecem pendentes.
 Evidência do protocolo e limitações estão em `apiconsumer.md`.
 
 ## 1. Estado em uma frase

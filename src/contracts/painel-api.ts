@@ -31,6 +31,7 @@ import type { EntradaCredencialIa, EstadoConfiguracaoIa, ProvedorIa } from './co
 import type {
   EstadoCredencialParceiroConsumer,
   EmissaoCredencialParceiroConsumer,
+  EstadoServicoParceiroConsumer,
 } from './configuracao-parceiro-consumer';
 import type {
   EntradaConfiguracaoAtendimento,
@@ -121,6 +122,9 @@ export type PainelApi = Readonly<{
   consumer: Readonly<{
     estadoParceiro: () => Promise<ResultadoOperacao<EstadoCredencialParceiroConsumer>>;
     emitirTokenParceiro: () => Promise<ResultadoOperacao<EmissaoCredencialParceiroConsumer>>;
+    servicoParceiro: () => Promise<ResultadoOperacao<EstadoServicoParceiroConsumer>>;
+    iniciarServicoParceiro: () => Promise<ResultadoOperacao<EstadoServicoParceiroConsumer>>;
+    pararServicoParceiro: () => Promise<ResultadoOperacao<EstadoServicoParceiroConsumer>>;
     monitoramento: () => Promise<ResultadoOperacao<EstadoMonitorConsumer>>;
     salvarMonitoramento: (
       entrada: ConfiguracaoMonitorConsumer,

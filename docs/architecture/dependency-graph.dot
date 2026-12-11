@@ -488,6 +488,8 @@ strict digraph "dependency-cruiser output"{
     subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/integracoes-consumer.ts" [label=<integracoes-consumer.ts> tooltip="integracoes-consumer.ts" URL="src/main/integracoes-consumer.ts" fillcolor="#f87171"] } }
     "src/main/integracoes-consumer.ts" -> "src/main/contexto-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
     "src/main/integracoes-consumer.ts" -> "src/main/importar-snapshot-consumer.ts"
+    "src/main/integracoes-consumer.ts" -> "src/main/registrar-servico-parceiro-consumer.ts"
+    "src/main/integracoes-consumer.ts" -> "src/main/servico-parceiro-consumer-local.ts"
     "src/main/integracoes-consumer.ts" -> "src/application/atendimento"
     "src/main/integracoes-consumer.ts" -> "src/contracts/configuracao-consumer.ts"
     "src/main/integracoes-consumer.ts" -> "src/contracts/configuracao-parceiro-consumer.ts"
@@ -692,6 +694,11 @@ strict digraph "dependency-cruiser output"{
     "src/main/registrar-perfil-loja.ts" -> "node_modules/electron/index.js" [penwidth="1.0"]
     "src/main/registrar-perfil-loja.ts" -> "path" [style="dashed" penwidth="1.0"]
     "src/main/registrar-perfil-loja.ts" -> "node_modules/pino/pino.js" [penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/registrar-servico-parceiro-consumer.ts" [label=<registrar-servico-parceiro-consumer.ts> tooltip="registrar-servico-parceiro-consumer.ts" URL="src/main/registrar-servico-parceiro-consumer.ts" fillcolor="#f87171"] } }
+    "src/main/registrar-servico-parceiro-consumer.ts" -> "src/main/servico-parceiro-consumer-local.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/registrar-servico-parceiro-consumer.ts" -> "src/contracts/configuracao-parceiro-consumer.ts"
+    "src/main/registrar-servico-parceiro-consumer.ts" -> "src/contracts/operacoes-integracoes.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/registrar-servico-parceiro-consumer.ts" -> "node_modules/electron/index.js" [penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/retomada-rascunho-duravel.test.ts" [label=<retomada-rascunho-duravel.test.ts> tooltip="retomada-rascunho-duravel.test.ts" URL="src/main/retomada-rascunho-duravel.test.ts" fillcolor="#f87171"] } }
     "src/main/retomada-rascunho-duravel.test.ts" -> "src/application/atendimento"
     "src/main/retomada-rascunho-duravel.test.ts" -> "src/contracts/ia-pedido.ts"
@@ -702,6 +709,21 @@ strict digraph "dependency-cruiser output"{
     "src/main/retomada-rascunho-duravel.test.ts" -> "node:sqlite" [style="dashed" penwidth="1.0"]
     "src/main/retomada-rascunho-duravel.test.ts" -> "os" [style="dashed" penwidth="1.0"]
     "src/main/retomada-rascunho-duravel.test.ts" -> "path" [style="dashed" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/servico-parceiro-consumer-local.test.ts" [label=<servico-parceiro-consumer-local.test.ts> tooltip="servico-parceiro-consumer-local.test.ts" URL="src/main/servico-parceiro-consumer-local.test.ts" fillcolor="#f87171"] } }
+    "src/main/servico-parceiro-consumer-local.test.ts" -> "src/main/servico-parceiro-consumer-local.ts"
+    "src/main/servico-parceiro-consumer-local.test.ts" -> "src/infrastructure/consumer"
+    "src/main/servico-parceiro-consumer-local.test.ts" -> "fs" [style="dashed" penwidth="1.0"]
+    "src/main/servico-parceiro-consumer-local.test.ts" -> "http" [style="dashed" penwidth="1.0"]
+    "src/main/servico-parceiro-consumer-local.test.ts" -> "net" [style="dashed" penwidth="1.0" arrowhead="onormal"]
+    "src/main/servico-parceiro-consumer-local.test.ts" -> "os" [style="dashed" penwidth="1.0"]
+    "src/main/servico-parceiro-consumer-local.test.ts" -> "path" [style="dashed" penwidth="1.0"]
+    subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/servico-parceiro-consumer-local.ts" [label=<servico-parceiro-consumer-local.ts> tooltip="servico-parceiro-consumer-local.ts" URL="src/main/servico-parceiro-consumer-local.ts" fillcolor="#f87171"] } }
+    "src/main/servico-parceiro-consumer-local.ts" -> "src/main/operacoes-parceiro-consumer.ts"
+    "src/main/servico-parceiro-consumer-local.ts" -> "src/contracts/configuracao-parceiro-consumer.ts" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/servico-parceiro-consumer-local.ts" -> "src/infrastructure/consumer" [arrowhead="onormal" penwidth="1.0"]
+    "src/main/servico-parceiro-consumer-local.ts" -> "http" [style="dashed" penwidth="1.0" arrowhead="onormal"]
+    "src/main/servico-parceiro-consumer-local.ts" -> "net" [style="dashed" penwidth="1.0" arrowhead="onormal"]
+    "src/main/servico-parceiro-consumer-local.ts" -> "path" [style="dashed" penwidth="1.0"]
     subgraph "cluster_src" {label="src" subgraph "cluster_src/main" {label="main" "src/main/status-whatsapp.ts" [label=<status-whatsapp.ts> tooltip="status-whatsapp.ts" URL="src/main/status-whatsapp.ts" fillcolor="#f87171"] } }
     "src/main/status-whatsapp.ts" -> "src/contracts/operacoes-integracoes.ts"
     "src/main/status-whatsapp.ts" -> "src/infrastructure/whatsapp" [arrowhead="onormal" penwidth="1.0"]

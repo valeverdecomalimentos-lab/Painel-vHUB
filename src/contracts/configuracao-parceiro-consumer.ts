@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 export const CONSUMER_PARCEIRO_ESTADO = 'consumer:parceiro:estado';
 export const CONSUMER_PARCEIRO_EMITIR = 'consumer:parceiro:emitir';
+export const CONSUMER_PARCEIRO_SERVICO_ESTADO = 'consumer:parceiro:servico-estado';
+export const CONSUMER_PARCEIRO_SERVICO_INICIAR = 'consumer:parceiro:servico-iniciar';
+export const CONSUMER_PARCEIRO_SERVICO_PARAR = 'consumer:parceiro:servico-parar';
 
 export const estadoCredencialParceiroConsumerSchema = z.strictObject({
   configurada: z.boolean(),
@@ -18,3 +21,19 @@ export type EstadoCredencialParceiroConsumer = z.infer<
 export type EmissaoCredencialParceiroConsumer = z.infer<
   typeof emissaoCredencialParceiroConsumerSchema
 >;
+
+export const estadoServicoParceiroConsumerSchema = z.discriminatedUnion('ativo', [
+  z.strictObject({ ativo: z.literal(false), urls: z.null() }),
+  z.strictObject({
+    ativo: z.literal(true),
+    ultimaConsultaEm: z.iso.datetime().optional(),
+    urls: z.strictObject({
+      polling: z.url(),
+      detalhe: z.url(),
+      status: z.url(),
+      retornoDetalhe: z.url(),
+    }),
+  }),
+]);
+
+export type EstadoServicoParceiroConsumer = z.infer<typeof estadoServicoParceiroConsumerSchema>;

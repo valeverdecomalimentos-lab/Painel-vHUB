@@ -56,6 +56,11 @@ import { importarSnapshotConsumer } from './importar-snapshot-consumer';
 import { lerFonteConsumerCampanhas } from '@infrastructure/consumer/fonte-consumer-campanhas';
 import { CredencialParceiroConsumerSqlite } from '@infrastructure/consumer/credencial-parceiro-consumer-sqlite';
 import {
+  ServicoParceiroConsumerLocal,
+  caminhoBancoParceiroConsumer,
+} from './servico-parceiro-consumer-local';
+import { registrarServicoParceiroConsumer } from './registrar-servico-parceiro-consumer';
+import {
   CONSUMER_PARCEIRO_ESTADO,
   CONSUMER_PARCEIRO_EMITIR,
 } from '@contracts/configuracao-parceiro-consumer';
@@ -78,6 +83,7 @@ export class IntegracoesConsumer {
   private ultimoAvisoFalhaEmMs = 0;
   private readonly cofre: CofreCredenciaisConsumer;
   private readonly credencialParceiro: CredencialParceiroConsumerSqlite;
+  private readonly servicoParceiro: ServicoParceiroConsumerLocal;
   private readonly projecao: ProjecaoConsumerSqlite;
   private readonly visao: VisaoConsumerProjetada;
   private readonly restaurador = new RestauradorConsumerIsolado();
@@ -103,7 +109,12 @@ export class IntegracoesConsumer {
       join(this.diretorioUsuario, 'segredos', 'credenciais-consumer.v1.json'),
     );
     this.credencialParceiro = new CredencialParceiroConsumerSqlite(
-      join(this.diretorioUsuario, 'parceiro-consumer.sqlite'),
+      caminhoBancoParceiroConsumer(this.diretorioUsuario),
+    );
+    this.servicoParceiro = new ServicoParceiroConsumerLocal(
+      caminhoBancoParceiroConsumer(this.diretorioUsuario),
+      this.credencialParceiro,
+      () => this.contexto.lojaAtiva(),
     );
     this.recuperacao = this.snapshots.recuperar();
     void this.recuperacao.catch(() => undefined);
@@ -188,6 +199,7 @@ export class IntegracoesConsumer {
         this.credencialParceiro.emitirSeAusente(await this.contexto.lojaAtiva()),
       ),
     );
+    registrarServicoParceiroConsumer(this.servicoParceiro, (operacao) => this.executar(operacao));
   }
   async encerrar(): Promise<void> {
     this.encerrando = true;
@@ -198,6 +210,7 @@ export class IntegracoesConsumer {
     this.cancelamento?.abort();
     await Promise.all([this.operacao, this.snapshots.encerrar()]);
     this.projecao.fechar();
+    await this.servicoParceiro.encerrar();
     await this.credencialParceiro.encerrar();
   }
 

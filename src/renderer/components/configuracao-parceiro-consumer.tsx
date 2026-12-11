@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { EstadoCredencialParceiroConsumer } from '@contracts/configuracao-parceiro-consumer';
+import type {
+  EstadoCredencialParceiroConsumer,
+  EstadoServicoParceiroConsumer,
+} from '@contracts/configuracao-parceiro-consumer';
 
 export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
   const { estado, token, ocupado, mensagem, emitir } = useConfiguracaoParceiroConsumer();
@@ -42,6 +45,7 @@ export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
           />
         </label>
       )}
+      <ServicoParceiroConsumer credencialAtiva={estado?.configurada === true && !estado.revogada} />
       {mensagem === null ? null : (
         <p className="mt-2 text-sm" role="status">
           {mensagem}
@@ -64,17 +68,183 @@ function CamposConfiguracaoConsumer(): React.JSX.Element {
         <dd>Endereço público da logo; ainda não configurado.</dd>
         <dt>Token de Acesso</dt>
         <dd>Emitido abaixo para a loja ativa.</dd>
-        <dt>Polling (GET)</dt>
-        <dd>URL indisponível até iniciar o serviço.</dd>
-        <dt>Detalhes do pedido (GET)</dt>
-        <dd>URL indisponível até iniciar o serviço.</dd>
-        <dt>Status do pedido (POST)</dt>
-        <dd>URL indisponível até iniciar o serviço.</dd>
-        <dt>Detalhes devolvidos (POST)</dt>
-        <dd>URL indisponível até iniciar o serviço.</dd>
+        <dt>Quatro URLs GET/POST</dt>
+        <dd>Disponíveis abaixo quando o serviço local for iniciado.</dd>
       </dl>
     </div>
   );
+}
+
+function ServicoParceiroConsumer({
+  credencialAtiva,
+}: Readonly<{ credencialAtiva: boolean }>): React.JSX.Element {
+  const { estado, ocupado, mensagem, mudar, atualizar } = useServicoParceiroConsumer();
+  return (
+    <div className="mt-4 rounded-lg border border-border p-3 text-sm">
+      <p className="font-medium">Serviço local para testar a conexão</p>
+      <p className="mt-1 text-muted-foreground">
+        Funciona apenas se o Consumer estiver neste mesmo computador. Não publica pedidos do
+        atendimento.
+      </p>
+      <ControlesServicoParceiro
+        credencialAtiva={credencialAtiva}
+        ativo={estado?.ativo === true}
+        ocupado={ocupado}
+        mudar={mudar}
+        atualizar={atualizar}
+      />
+      {estado?.urls ? (
+        <UrlsServicoParceiro urls={estado.urls} />
+      ) : (
+        <p className="mt-2 text-muted-foreground">As URLs aparecem após iniciar a API local.</p>
+      )}
+      {estado?.ativo ? (
+        <p className="mt-2 text-muted-foreground" aria-live="polite">
+          {estado.ultimaConsultaEm
+            ? `Última chamada autenticada: ${new Date(estado.ultimaConsultaEm).toLocaleString('pt-BR')}`
+            : 'Nenhuma chamada autenticada nesta sessão.'}
+        </p>
+      ) : null}
+      {mensagem ? (
+        <p className="mt-2" role="status">
+          {mensagem}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ControlesServicoParceiro({
+  credencialAtiva,
+  ativo,
+  ocupado,
+  mudar,
+  atualizar,
+}: Readonly<{
+  credencialAtiva: boolean;
+  ativo: boolean;
+  ocupado: boolean;
+  mudar: (acao: 'iniciar' | 'parar') => Promise<void>;
+  atualizar: () => Promise<void>;
+}>): React.JSX.Element {
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button
+        className="rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50"
+        disabled={!credencialAtiva || ocupado || ativo}
+        onClick={() => {
+          void mudar('iniciar');
+        }}
+        type="button"
+      >
+        Iniciar API local
+      </button>
+      <button
+        className="rounded-md border border-border px-3 py-2 disabled:opacity-50"
+        disabled={ocupado || !ativo}
+        onClick={() => {
+          void mudar('parar');
+        }}
+        type="button"
+      >
+        Parar API local
+      </button>
+      <button
+        className="rounded-md border border-border px-3 py-2 disabled:opacity-50"
+        disabled={ocupado}
+        onClick={() => {
+          void atualizar();
+        }}
+        type="button"
+      >
+        Atualizar diagnóstico
+      </button>
+    </div>
+  );
+}
+
+function UrlsServicoParceiro({
+  urls,
+}: Readonly<{ urls: NonNullable<EstadoServicoParceiroConsumer['urls']> }>): React.JSX.Element {
+  return (
+    <div className="mt-3 grid gap-2">
+      <CampoUrlParceiro titulo="URL do Polling (GET)" valor={urls.polling} />
+      <CampoUrlParceiro titulo="URL para obter os detalhes do pedido (GET)" valor={urls.detalhe} />
+      <CampoUrlParceiro titulo="URL para enviar o status do pedido (POST)" valor={urls.status} />
+      <CampoUrlParceiro
+        titulo="URL para enviar os detalhes do pedido (POST)"
+        valor={urls.retornoDetalhe}
+      />
+      <p className="text-xs text-muted-foreground">
+        O Consumer deve acrescentar o ID do pedido ao final da URL de detalhes. Confira esse formato
+        na validação da versão instalada.
+      </p>
+    </div>
+  );
+}
+
+function CampoUrlParceiro({
+  titulo,
+  valor,
+}: Readonly<{ titulo: string; valor: string }>): React.JSX.Element {
+  return (
+    <label className="block">
+      {titulo}
+      <input
+        className="mt-1 w-full rounded-md border border-input bg-background px-2 py-2 font-mono text-xs"
+        readOnly
+        value={valor}
+      />
+    </label>
+  );
+}
+
+function useServicoParceiroConsumer() {
+  const [estado, definirEstado] = useState<EstadoServicoParceiroConsumer | null>(null);
+  const [ocupado, definirOcupado] = useState(false);
+  const [mensagem, definirMensagem] = useState<string | null>(null);
+  useEffect(() => {
+    let ativo = true;
+    void window.painel.consumer
+      .servicoParceiro()
+      .then((resultado) => {
+        if (!ativo) return;
+        if (resultado.ok) definirEstado(resultado.valor);
+        else definirMensagem(resultado.erro.mensagem);
+      })
+      .catch(() => {
+        if (ativo) definirMensagem('Não foi possível consultar o serviço local.');
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
+  async function mudar(acao: 'iniciar' | 'parar'): Promise<void> {
+    definirOcupado(true);
+    definirMensagem(null);
+    try {
+      const resultado =
+        acao === 'iniciar'
+          ? await window.painel.consumer.iniciarServicoParceiro()
+          : await window.painel.consumer.pararServicoParceiro();
+      if (resultado.ok) definirEstado(resultado.valor);
+      else definirMensagem(resultado.erro.mensagem);
+    } catch {
+      definirMensagem('Não foi possível confirmar o estado. Reabra esta seção antes de repetir.');
+    } finally {
+      definirOcupado(false);
+    }
+  }
+  async function atualizar(): Promise<void> {
+    try {
+      const resultado = await window.painel.consumer.servicoParceiro();
+      if (resultado.ok) definirEstado(resultado.valor);
+      else definirMensagem(resultado.erro.mensagem);
+    } catch {
+      definirMensagem('Não foi possível atualizar o diagnóstico local.');
+    }
+  }
+  return { estado, ocupado, mensagem, mudar, atualizar };
 }
 
 function useConfiguracaoParceiroConsumer() {

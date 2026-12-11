@@ -16,6 +16,7 @@ import { CONSUMER_CREDENCIAL_SALVAR_CHANNEL } from '@contracts/configuracao-cons
 import {
   CONSUMER_PARCEIRO_ESTADO,
   CONSUMER_PARCEIRO_EMITIR,
+  CONSUMER_PARCEIRO_SERVICO_INICIAR,
 } from '@contracts/configuracao-parceiro-consumer';
 import { CredencialParceiroConsumerSqlite } from '@infrastructure/consumer/credencial-parceiro-consumer-sqlite';
 import type * as DrivePublico from '@infrastructure/consumer/google-drive-publico';
@@ -88,6 +89,10 @@ it('emite token do parceiro uma vez por loja e persiste somente o verificador', 
     undefined,
   )) as ResultadoOperacao<{ configurada: boolean }>;
   expect(estadoInicial).toMatchObject({ ok: true, valor: { configurada: false } });
+  expect(await cenario.handlers.get(CONSUMER_PARCEIRO_SERVICO_INICIAR)?.(undefined)).toMatchObject({
+    ok: false,
+    erro: { mensagem: expect.stringContaining('Confira o token') },
+  });
   const emitido = (await cenario.handlers.get(CONSUMER_PARCEIRO_EMITIR)?.(
     undefined,
   )) as ResultadoOperacao<{ token: string }>;
