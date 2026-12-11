@@ -52,6 +52,9 @@ it('mostra o token do parceiro uma vez e informa que os pedidos ainda não estã
   expect(emitir).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: 'Gerar token desta loja' })).not.toBeInTheDocument();
   expect(screen.getByText(/ainda não ativa o servidor nem envia pedidos/)).toBeVisible();
+  expect(screen.getByText('CNPJ e Razão Social')).toBeVisible();
+  expect(screen.getByText('Polling (GET)')).toBeVisible();
+  expect(screen.getAllByText('URL indisponível até iniciar o serviço.')).toHaveLength(4);
 });
 
 it('prepara o snapshot persistente apenas para o arquivo confirmado', async () => {

@@ -8,7 +8,7 @@
 - Data: 2026-12-11
 - Fase: implementação incremental de integrações reais assistidas
 - Último incremento implementado: `V2-F5 — emissão local de token da API do Parceiro por loja`
-- Último artefato produzido: configuração no painel, IPC validado e proteção de emissão simultânea
+- Último artefato produzido: conferência dos oito campos da tela Consumer 16.0.3.7 e emissão isolada de token
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
 - Próximo objetivo menor: `F5/F6 — ligar pedido liberado à publicação e preparar ativação segura da API`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
@@ -16,6 +16,12 @@
 - Grafo autoral: `.knowledge/project-graph.jsonl`
 
 ## Checkpoint V2-F5 token — 2026-12-11
+
+Complemento de 11/12/2026: captura do Consumer Rede (CLIENTE) 16.0.3.7 recebida. A tela pede
+nome do parceiro, CNPJ, razão social, URL da logo, token e quatro URLs GET/POST. Matriz de campos
+e estado em `apiconsumer.md`; painel mostra os campos ainda indisponíveis sem sugerir URLs falsas.
+O botão “Validar e Salvar” e a fila real continuam sem ensaio. Nome do cliente e abertura de pedido
+no PDV exigem publicação de detalhe completo, aceite no Consumer e conferência operacional.
 
 Data: 2026-12-11.
 Objetivo concluído: emissão única de token do parceiro por loja ativa na seção Consumer do painel,

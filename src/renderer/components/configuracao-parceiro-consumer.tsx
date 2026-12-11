@@ -11,6 +11,7 @@ export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
         A credencial identifica esta loja quando o Consumer consulta o vHUB. A emissão ainda não
         ativa o servidor nem envia pedidos; as URLs serão apresentadas após a configuração de rede.
       </p>
+      <CamposConfiguracaoConsumer />
       <p className="mt-3 text-sm" aria-live="polite">
         {estado === null
           ? 'Consultando configuração...'
@@ -47,6 +48,32 @@ export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
         </p>
       )}
     </section>
+  );
+}
+
+function CamposConfiguracaoConsumer(): React.JSX.Element {
+  return (
+    <div className="mt-3 rounded-md bg-muted p-3 text-sm">
+      <p className="font-medium">Campos da tela “Configurar API do Parceiro”</p>
+      <dl className="mt-2 grid gap-1 sm:grid-cols-[minmax(11rem,auto)_1fr]">
+        <dt>Nome do parceiro</dt>
+        <dd>vHUB</dd>
+        <dt>CNPJ e Razão Social</dt>
+        <dd>Dados do responsável legal pelo parceiro; ainda não configurados.</dd>
+        <dt>URL da Logo</dt>
+        <dd>Endereço público da logo; ainda não configurado.</dd>
+        <dt>Token de Acesso</dt>
+        <dd>Emitido abaixo para a loja ativa.</dd>
+        <dt>Polling (GET)</dt>
+        <dd>URL indisponível até iniciar o serviço.</dd>
+        <dt>Detalhes do pedido (GET)</dt>
+        <dd>URL indisponível até iniciar o serviço.</dd>
+        <dt>Status do pedido (POST)</dt>
+        <dd>URL indisponível até iniciar o serviço.</dd>
+        <dt>Detalhes devolvidos (POST)</dt>
+        <dd>URL indisponível até iniciar o serviço.</dd>
+      </dl>
+    </div>
   );
 }
 

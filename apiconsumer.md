@@ -35,6 +35,21 @@ Concentrar a seleção de origem em um caso de uso por consulta. Registrar loja,
 
 **Estado da configuração em 11/12/2026.** A seção Consumer do painel já emite um token por loja ativa, exibe o valor uma vez e conserva apenas o verificador SQLite. Emissões simultâneas não substituem um token ativo. A interface ainda não oferece URLs nem abre o servidor; o token isolado não integra pedidos. O vínculo do pedido completo do WhatsApp à publicação exige revisão comercial, códigos de produtos conferidos e aceite de impressão, antes de prometer abertura automática da notinha com nome e itens no PDV.
 
+**Tela observada do Consumer 16.0.3.7 — captura fornecida pelo proprietário em 11/12/2026.** A janela “Configurar API do Parceiro” pede os campos abaixo e o botão “Validar e Salvar”. Essa captura confirma os rótulos da versão instalada; não comprova que o serviço do vHUB está acessível nem que o PDV aceitou um pedido.
+
+| Campo na tela do Consumer                         | Origem no vHUB                     | Estado                                                                       |
+| ------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------- |
+| Nome do parceiro                                  | Identidade do produto `vHUB`       | Valor conhecido; conferir grafia desejada na instalação.                     |
+| CNPJ e Razão Social                               | Responsável legal pelo parceiro    | Não inferir do CNPJ da loja; dados ainda não configurados.                   |
+| URL da Logo                                       | Ativo público do parceiro          | O ícone local `Void-Cla` não é uma URL pública; hospedagem pendente.         |
+| Token de Acesso                                   | Credencial aleatória da loja ativa | Emissão local implementada; exibição única.                                  |
+| URL do Polling para verificar novos pedidos (GET) | `GET /api/Polling`                 | Rota implementada; falta endereço alcançável e serviço ativo.                |
+| URL para obter os detalhes do pedido (GET)        | `GET /api/Order/{orderId}`         | Rota implementada; formato exato da URL configurada deve ser testado no PDV. |
+| URL para enviar o status do pedido (POST)         | `POST /api/Order`                  | Rota implementada; retorno sintético validado.                               |
+| URL para enviar os detalhes do pedido (POST)      | `POST /api/InfoOrderDetail`        | Rota implementada; retorno sintético validado.                               |
+
+Na homologação, preencher os campos legais verdadeiros, iniciar o serviço no endereço aprovado, testar “Validar e Salvar”, ativar a fila e conferir pedido real com nome, itens, preços, status e impressão. O manual oficial descreve a integração por consulta periódica do Consumer; após a validação, a fila precisa ser ativada para exibir pedidos para atendimento. [Configuração oficial](https://ajuda.programaconsumer.com.br/integracao-api-do-parceiro/)
+
 ## 0. Fundação V2 antes da ampliação das integrações
 
 **Prioridade confirmada em 05/12/2026:** fortalecer o motor existente e evoluir por capacidades substituíveis. A composição continua no `main`, com contratos explícitos, domínio puro e adapters isolados. A extensibilidade será comprovada trocando implementações em testes; carregamento de código arbitrário e um framework genérico de plugins não são requisitos deste incremento.
