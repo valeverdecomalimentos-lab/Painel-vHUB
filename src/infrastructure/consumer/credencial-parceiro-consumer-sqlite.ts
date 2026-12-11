@@ -30,6 +30,14 @@ export class CredencialParceiroConsumerSqlite {
   }
 
   emitir(lojaId: string): Promise<{ token: string }> {
+    return this.emitirInterno(lojaId, false);
+  }
+
+  emitirSeAusente(lojaId: string): Promise<{ token: string }> {
+    return this.emitirInterno(lojaId, true);
+  }
+
+  private emitirInterno(lojaId: string, somenteSeAusente: boolean): Promise<{ token: string }> {
     return this.ciclo.executar(() => {
       validarLoja(lojaId);
       const identificador = randomBytes(16).toString('hex');
@@ -39,6 +47,13 @@ export class CredencialParceiroConsumerSqlite {
       const hash = calcularHash(sal, token);
       this.banco.exec('BEGIN IMMEDIATE');
       try {
+        if (somenteSeAusente) {
+          const existente = this.banco
+            .prepare('SELECT revogada FROM credenciais_parceiro_consumer WHERE loja_id=?')
+            .get(lojaId) as { revogada: number } | undefined;
+          if (existente?.revogada === 0)
+            throw new Error('Já existe um token ativo para esta loja.');
+        }
         this.banco
           .prepare(
             `INSERT INTO credenciais_parceiro_consumer

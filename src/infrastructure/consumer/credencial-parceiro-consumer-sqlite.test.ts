@@ -5,6 +5,22 @@ import { describe, expect, it } from 'vitest';
 import { CredencialParceiroConsumerSqlite } from './credencial-parceiro-consumer-sqlite';
 
 describe('credencial do parceiro Consumer por loja', () => {
+  it('emite uma única credencial ativa sob chamadas simultâneas', async () => {
+    const credenciais = new CredencialParceiroConsumerSqlite(':memory:');
+    try {
+      const resultados = await Promise.allSettled([
+        credenciais.emitirSeAusente('loja-1'),
+        credenciais.emitirSeAusente('loja-1'),
+      ]);
+      const emitidos = resultados.filter((resultado) => resultado.status === 'fulfilled');
+      expect(emitidos).toHaveLength(1);
+      expect(resultados.filter((resultado) => resultado.status === 'rejected')).toHaveLength(1);
+      const token = emitidos[0]?.status === 'fulfilled' ? emitidos[0].value.token : '';
+      expect(await credenciais.resolver(token)).toBe('loja-1');
+    } finally {
+      await credenciais.encerrar();
+    }
+  });
   it('isola lojas, troca o token e recusa segredo alterado', async () => {
     const credenciais = new CredencialParceiroConsumerSqlite(':memory:');
     try {

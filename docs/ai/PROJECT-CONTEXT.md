@@ -17,8 +17,9 @@ financeira ficou desligada nesse ensaio.
 A fundação atual acrescenta ciclo SQLite com drenagem e recuperação compartilhada, referência
 sintética de carga, seletor de fontes por consulta e contratos separados para as quatro operações
 do parceiro Consumer. A revisão de prioridade sob saturação está em andamento. A seleção ainda usa
-fakes; publicação durável e composição HTTP passaram por simulador sintético. A abertura do serviço
-no painel e a homologação operacional permanecem pendentes.
+fakes; publicação durável e composição HTTP passaram por simulador sintético. O painel emite token
+isolado por loja, sem abrir o servidor. O vínculo com o pedido assistido e a homologação operacional
+permanecem pendentes.
 Evidência do protocolo e limitações estão em `apiconsumer.md`.
 
 ## 1. Estado em uma frase

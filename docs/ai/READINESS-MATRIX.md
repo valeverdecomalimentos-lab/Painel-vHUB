@@ -11,7 +11,7 @@
 | F2 — conexão operacional | reversão compartilhada, drenagem e proteção de contexto; revisão de prioridade em andamento | concluir testes de saturação preservando recusas e intervenção                      |
 | F3 — carga               | 1.536 transações sintéticas WAL, gravador único e reabertura íntegra                        | medição ponta a ponta e limites das demais capacidades                              |
 | F4 — seleção de fonte    | contratos e fakes para endereço/catálogo; contingência somente por indisponibilidade        | composição com leitores reais e homologação separada do Firebird vivo               |
-| F5 — protocolo parceiro  | quatro contratos, SQLite, HTTP e composição provados em simulador local sintético           | ativação segura do serviço e homologação no PDV real com capacidade disponível      |
+| F5 — protocolo parceiro  | quatro contratos, SQLite, HTTP, composição local e token por loja no painel                 | publicação do pedido assistido, serviço ativo e homologação no PDV real             |
 | F6 — liberação           | critérios descritos em `apiconsumer.md`                                                     | versão/licença/rede, segurança, responsável por efeito, migração e duas instalações |
 
 ## Estado por objetivo

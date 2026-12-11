@@ -54,6 +54,11 @@ import {
 import { CofreCredenciaisConsumer } from '@infrastructure/configuracao';
 import { importarSnapshotConsumer } from './importar-snapshot-consumer';
 import { lerFonteConsumerCampanhas } from '@infrastructure/consumer/fonte-consumer-campanhas';
+import { CredencialParceiroConsumerSqlite } from '@infrastructure/consumer/credencial-parceiro-consumer-sqlite';
+import {
+  CONSUMER_PARCEIRO_ESTADO,
+  CONSUMER_PARCEIRO_EMITIR,
+} from '@contracts/configuracao-parceiro-consumer';
 
 import type { ContextoConsumer } from './contexto-consumer';
 
@@ -72,6 +77,7 @@ export class IntegracoesConsumer {
   private encerrando = false;
   private ultimoAvisoFalhaEmMs = 0;
   private readonly cofre: CofreCredenciaisConsumer;
+  private readonly credencialParceiro: CredencialParceiroConsumerSqlite;
   private readonly projecao: ProjecaoConsumerSqlite;
   private readonly visao: VisaoConsumerProjetada;
   private readonly restaurador = new RestauradorConsumerIsolado();
@@ -96,6 +102,9 @@ export class IntegracoesConsumer {
     this.cofre = new CofreCredenciaisConsumer(
       join(this.diretorioUsuario, 'segredos', 'credenciais-consumer.v1.json'),
     );
+    this.credencialParceiro = new CredencialParceiroConsumerSqlite(
+      join(this.diretorioUsuario, 'parceiro-consumer.sqlite'),
+    );
     this.recuperacao = this.snapshots.recuperar();
     void this.recuperacao.catch(() => undefined);
   }
@@ -114,6 +123,7 @@ export class IntegracoesConsumer {
     return this.visao.obterEnderecoPorTelefone(lojaId, telefone, Date.now());
   }
   registrar(): void {
+    this.registrarParceiro();
     ipcMain.handle(MONITOR_CONSUMER_OBTER, () => this.executar(() => this.estadoMonitor()));
     ipcMain.handle(MONITOR_CONSUMER_SALVAR, async (_evento, valor: unknown) => {
       const salvo = await this.executar(async () => {
@@ -169,6 +179,16 @@ export class IntegracoesConsumer {
       this.obterPerfilCliente(valor),
     );
   }
+  private registrarParceiro(): void {
+    ipcMain.handle(CONSUMER_PARCEIRO_ESTADO, () =>
+      this.executar(async () => this.credencialParceiro.estado(await this.contexto.lojaAtiva())),
+    );
+    ipcMain.handle(CONSUMER_PARCEIRO_EMITIR, () =>
+      this.executar(async () =>
+        this.credencialParceiro.emitirSeAusente(await this.contexto.lojaAtiva()),
+      ),
+    );
+  }
   async encerrar(): Promise<void> {
     this.encerrando = true;
     if (this.temporizador !== null) clearInterval(this.temporizador);
@@ -178,6 +198,7 @@ export class IntegracoesConsumer {
     this.cancelamento?.abort();
     await Promise.all([this.operacao, this.snapshots.encerrar()]);
     this.projecao.fechar();
+    await this.credencialParceiro.encerrar();
   }
 
   private async obterCredencial(): Promise<ResultadoOperacao<EstadoConfiguracaoConsumer>> {

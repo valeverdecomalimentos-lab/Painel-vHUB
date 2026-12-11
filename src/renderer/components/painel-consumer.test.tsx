@@ -39,6 +39,21 @@ it('valida exatamente o arquivo apresentado pela consulta da pasta', async () =>
   expect(baixar).toHaveBeenCalledExactlyOnceWith(BACKUP.urlArquivo);
 });
 
+it('mostra o token do parceiro uma vez e informa que os pedidos ainda não estão ativos', async () => {
+  const token = `${'a'.repeat(32)}.${'b'.repeat(64)}`;
+  const emitir = vi.spyOn(window.painel.consumer, 'emitirTokenParceiro').mockResolvedValue({
+    ok: true,
+    valor: { token },
+  });
+  render(<PainelConsumer />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Gerar token desta loja' }));
+
+  expect(await screen.findByDisplayValue(token)).toBeVisible();
+  expect(emitir).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: 'Gerar token desta loja' })).not.toBeInTheDocument();
+  expect(screen.getByText(/ainda não ativa o servidor nem envia pedidos/)).toBeVisible();
+});
+
 it('prepara o snapshot persistente apenas para o arquivo confirmado', async () => {
   vi.spyOn(window.painel.consumer, 'consultarDrive').mockResolvedValue({ ok: true, valor: BACKUP });
   const sincronizar = vi.spyOn(window.painel.consumer, 'sincronizarDrive').mockResolvedValue({

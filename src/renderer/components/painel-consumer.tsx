@@ -10,6 +10,7 @@ import type {
   ValidacaoDownloadDrive,
 } from '@contracts/operacoes-integracoes';
 import { ConfiguracaoCredencialConsumer } from './configuracao-credencial-consumer';
+import { ConfiguracaoParceiroConsumer } from './configuracao-parceiro-consumer';
 import { MonitoramentoConsumer } from './monitoramento-consumer';
 
 export function PainelConsumer(): React.JSX.Element {
@@ -28,6 +29,7 @@ export function PainelConsumer(): React.JSX.Element {
           definirVersaoFonte((versao) => versao + 1);
         }}
       />
+      <ConfiguracaoParceiroConsumer />
       <details className="mt-6 rounded-lg border border-border p-4">
         <summary className="cursor-pointer font-medium">
           Ferramentas técnicas de diagnóstico

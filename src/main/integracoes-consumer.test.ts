@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,11 @@ import {
   type ResultadoOperacao,
 } from '@contracts/operacoes-integracoes';
 import { CONSUMER_CREDENCIAL_SALVAR_CHANNEL } from '@contracts/configuracao-consumer';
+import {
+  CONSUMER_PARCEIRO_ESTADO,
+  CONSUMER_PARCEIRO_EMITIR,
+} from '@contracts/configuracao-parceiro-consumer';
+import { CredencialParceiroConsumerSqlite } from '@infrastructure/consumer/credencial-parceiro-consumer-sqlite';
 import type * as DrivePublico from '@infrastructure/consumer/google-drive-publico';
 import { CONSULTAS_GRUPOS_CONSUMER } from '@infrastructure/consumer/consultas-consumer';
 import { MonitorBackupConsumer } from '@infrastructure/consumer/monitor-backup-consumer';
@@ -76,6 +81,47 @@ function iniciar(): IntegracoesConsumer {
   integracoes.registrar();
   return integracoes;
 }
+
+it('emite token do parceiro uma vez por loja e persiste somente o verificador', async () => {
+  iniciar();
+  const estadoInicial = (await cenario.handlers.get(CONSUMER_PARCEIRO_ESTADO)?.(
+    undefined,
+  )) as ResultadoOperacao<{ configurada: boolean }>;
+  expect(estadoInicial).toMatchObject({ ok: true, valor: { configurada: false } });
+  const emitido = (await cenario.handlers.get(CONSUMER_PARCEIRO_EMITIR)?.(
+    undefined,
+  )) as ResultadoOperacao<{ token: string }>;
+  expect(emitido).toMatchObject({
+    ok: true,
+    valor: { token: expect.stringMatching(/^[0-9a-f]{32}\.[0-9a-f]{64}$/u) },
+  });
+  if (!emitido.ok) throw new Error('Emissão recusada.');
+  expect(await cenario.handlers.get(CONSUMER_PARCEIRO_EMITIR)?.(undefined)).toMatchObject({
+    ok: false,
+  });
+  lojaAtiva = 'loja-b';
+  expect(await cenario.handlers.get(CONSUMER_PARCEIRO_ESTADO)?.(undefined)).toMatchObject({
+    ok: true,
+    valor: { configurada: false },
+  });
+  const outro = (await cenario.handlers.get(CONSUMER_PARCEIRO_EMITIR)?.(
+    undefined,
+  )) as ResultadoOperacao<{ token: string }>;
+  expect(outro).toMatchObject({ ok: true });
+  if (!outro.ok) throw new Error('Emissão da segunda loja recusada.');
+  const banco = await readFile(join(diretorio, 'parceiro-consumer.sqlite'));
+  expect(banco.includes(emitido.valor.token)).toBe(false);
+  expect(banco.includes(outro.valor.token)).toBe(false);
+  const reaberto = new CredencialParceiroConsumerSqlite(
+    join(diretorio, 'parceiro-consumer.sqlite'),
+  );
+  try {
+    expect(await reaberto.resolver(emitido.valor.token)).toBe('loja-a');
+    expect(await reaberto.resolver(outro.valor.token)).toBe('loja-b');
+  } finally {
+    await reaberto.encerrar();
+  }
+});
 function simularImportacao(): void {
   vi.spyOn(SnapshotDriveLocal.prototype, 'sincronizar').mockResolvedValue({
     backupEm: null,

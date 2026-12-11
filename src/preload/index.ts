@@ -112,6 +112,12 @@ import type {
   ValidacaoDownloadDrive,
 } from '@contracts/operacoes-integracoes';
 import { invocarIpcComLimite } from './invocar-ipc-com-limite';
+import {
+  CONSUMER_PARCEIRO_ESTADO,
+  CONSUMER_PARCEIRO_EMITIR,
+  estadoCredencialParceiroConsumerSchema,
+  emissaoCredencialParceiroConsumerSchema,
+} from '@contracts/configuracao-parceiro-consumer';
 
 const TEMPO_IMPORTACAO_CONSUMER_MS = 20 * 60_000;
 
@@ -321,6 +327,22 @@ const api: PainelApi = {
     },
   },
   consumer: {
+    estadoParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_ESTADO),
+          'A consulta da credencial do parceiro excedeu o tempo limite.',
+        ),
+        (valor) => estadoCredencialParceiroConsumerSchema.parse(valor),
+      ),
+    emitirTokenParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_EMITIR),
+          'A emissão pode ter sido concluída. Consulte o estado antes de repetir.',
+        ),
+        (valor) => emissaoCredencialParceiroConsumerSchema.parse(valor),
+      ),
     monitoramento: async () =>
       validarResultadoMonitorConsumer(
         await invocarIpcComLimite(
