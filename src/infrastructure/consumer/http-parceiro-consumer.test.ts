@@ -4,6 +4,7 @@ import type { Server } from 'node:http';
 import {
   criarServidorHttpParceiroConsumer,
   type OperacoesHttpParceiroConsumer,
+  type RotaParceiroConsumerHttp,
 } from './http-parceiro-consumer';
 import { validarDetalhePedidoParceiroConsumer } from '@contracts/detalhe-pedido-parceiro-consumer';
 import { validarRetornoDetalheParceiroConsumer } from '@contracts/retorno-detalhe-parceiro-consumer';
@@ -23,8 +24,11 @@ const evento = {
 };
 let servidor: Server | undefined;
 
-async function iniciar(operacoes: OperacoesHttpParceiroConsumer): Promise<string> {
-  servidor = criarServidorHttpParceiroConsumer(operacoes);
+async function iniciar(
+  operacoes: OperacoesHttpParceiroConsumer,
+  observarChamada?: (rota: RotaParceiroConsumerHttp) => void,
+): Promise<string> {
+  servidor = criarServidorHttpParceiroConsumer(operacoes, observarChamada);
   await new Promise<void>((resolve) => servidor!.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${String((servidor.address() as AddressInfo).port)}`;
 }
@@ -70,6 +74,20 @@ async function postar(base: string, rota: string, corpo: string, chave = 'segred
 }
 
 describe('API HTTP do parceiro Consumer em loopback', () => {
+  it('conta somente tentativas autenticadas nas quatro rotas reconhecidas', async () => {
+    const { operacoes } = criarOperacoes();
+    const rotas: RotaParceiroConsumerHttp[] = [];
+    const base = await iniciar(operacoes, (rota) => rotas.push(rota));
+    const headers = { XApiKey: 'segredo-sintetico' };
+    expect((await fetch(`${base}/api/Polling`)).status).toBe(401);
+    expect((await fetch(`${base}/api/Outra`, { headers })).status).toBe(404);
+    expect((await fetch(`${base}/api/Polling`, { headers })).status).toBe(200);
+    expect((await fetch(`${base}/api/Order/${pedido.item.id}`, { headers })).status).toBe(200);
+    expect((await postar(base, '/api/Order', '{')).status).toBe(400);
+    expect((await postar(base, '/api/InfoOrderDetail', JSON.stringify(retorno))).status).toBe(200);
+    expect(rotas).toEqual(['polling', 'detalhe', 'status', 'retornoDetalhe']);
+  });
+
   it('autentica XApiKey antes de retornar a fila ou detalhe', async () => {
     const { operacoes } = criarOperacoes();
     const base = await iniciar(operacoes);

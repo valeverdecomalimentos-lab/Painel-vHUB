@@ -27,6 +27,12 @@ export const estadoServicoParceiroConsumerSchema = z.discriminatedUnion('ativo',
   z.strictObject({
     ativo: z.literal(true),
     ultimaConsultaEm: z.iso.datetime().optional(),
+    chamadas: z.strictObject({
+      polling: z.number().int().nonnegative(),
+      detalhe: z.number().int().nonnegative(),
+      status: z.number().int().nonnegative(),
+      retornoDetalhe: z.number().int().nonnegative(),
+    }),
     urls: z.strictObject({
       polling: z.url(),
       detalhe: z.url(),

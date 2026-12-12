@@ -7,13 +7,27 @@
 
 - Data: 2026-12-12
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `F5 — distinguir conexão Consumer de publicação de pedidos`
-- Último artefato produzido: estado explícito de não envio na configuração e na comanda local
+- Último incremento implementado: `F4/F5 — origem e frescor de produtos e clientes Consumer`
+- Último artefato produzido: código, preço e estoque identificados como dados do backup importado
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
-- Próximo objetivo menor: `definir vínculo comercial e liberação de pedido real ao Consumer`
+- Próximo objetivo menor: `conferir externalCode no cardápio exportado e preparar vínculo comercial`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
+
+## Checkpoint Consumer dados — 2026-12-12
+
+O manual oficial confirma que a API do Parceiro troca pedidos e não fornece consulta de produtos,
+estoque, clientes ou preços. A projeção local foi inspecionada somente por contagens: 664 produtos,
+400 contatos, última origem fechada. O serviço local estava escutando em `127.0.0.1:18167` e a base
+do parceiro tinha zero publicações. As telas de produtos e clientes agora mostram a data do backup e
+informam que são dados importados, não leituras ao vivo. O código do produto é rotulado como código
+do cadastro no backup; o `externalCode` depende de conferência na exportação oficial do cardápio.
+Nenhuma venda, credencial ou dado de cliente foi alterado nessa inspeção.
+O serviço local agora expõe contagens de chamadas autenticadas por rota durante a sessão para
+diagnóstico. Tentativas com resposta de erro entram na contagem; isso não prova aceite pelo PDV.
+`npm run verify` passou com 126 arquivos e 1.643 testes; nenhum pedido real foi publicado neste
+checkpoint.
 
 ## Checkpoint F5 fila vazia — 2026-12-12
 

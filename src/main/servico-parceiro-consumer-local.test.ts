@@ -74,6 +74,7 @@ it('abre somente no loopback, autentica a loja ativa e fecha antes de reabrir', 
     expect((await consultar(tokenB)).status).toBe(401);
     const consultado = servico.estado();
     expect(consultado.ativo && consultado.ultimaConsultaEm).toMatch(/^\d{4}-\d{2}-\d{2}T/u);
+    expect(consultado.ativo && consultado.chamadas.polling).toBe(2);
     expect(
       (
         await fetch(primeiro.urls.detalhe + '/00000000-0000-4000-8000-000000000000', {
@@ -81,13 +82,18 @@ it('abre somente no loopback, autentica a loja ativa e fecha antes de reabrir', 
         })
       ).status,
     ).toBe(404);
+    const aposDetalhe = servico.estado();
+    expect(aposDetalhe.ativo && aposDetalhe.chamadas.detalhe).toBe(1);
     lojaAtiva = 'loja-b';
     expect((await consultar(tokenA)).status).toBe(401);
     expect((await consultar(tokenB)).status).toBe(200);
+    const aposTroca = servico.estado();
+    expect(aposTroca.ativo && aposTroca.chamadas.polling).toBe(3);
     expect(await servico.parar()).toEqual({ ativo: false, urls: null });
     await expect(consultar(tokenB)).rejects.toThrow();
     const reaberto = await servico.iniciar();
     expect(reaberto.ativo).toBe(true);
+    expect(reaberto.ativo && reaberto.chamadas.polling).toBe(0);
     if (!reaberto.urls) throw new Error('URLs locais ausentes após reabrir.');
     expect((await fetch(reaberto.urls.polling, { headers: { XApiKey: tokenB } })).status).toBe(200);
   } finally {

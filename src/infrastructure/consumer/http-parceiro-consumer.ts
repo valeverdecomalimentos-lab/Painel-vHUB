@@ -34,7 +34,12 @@ export type OperacoesHttpParceiroConsumer = Readonly<{
   ) => Promise<'aceito' | 'desconhecido' | 'conflito'>;
 }>;
 
-export function criarServidorHttpParceiroConsumer(operacoes: OperacoesHttpParceiroConsumer) {
+export type RotaParceiroConsumerHttp = 'polling' | 'detalhe' | 'status' | 'retornoDetalhe';
+
+export function criarServidorHttpParceiroConsumer(
+  operacoes: OperacoesHttpParceiroConsumer,
+  observarChamada?: (rota: RotaParceiroConsumerHttp) => void,
+) {
   let ativas = 0;
   const servidor = createServer((req, res) => {
     if (ativas >= LIMITE_CONCORRENCIA) {
@@ -42,7 +47,7 @@ export function criarServidorHttpParceiroConsumer(operacoes: OperacoesHttpParcei
       return;
     }
     ativas += 1;
-    void atender(req, res, operacoes)
+    void atender(req, res, operacoes, observarChamada)
       .catch((erro: unknown) => {
         if (res.headersSent) res.end();
         else if (
@@ -67,6 +72,7 @@ async function atender(
   req: IncomingMessage,
   res: ServerResponse,
   operacoes: OperacoesHttpParceiroConsumer,
+  observarChamada?: (rota: RotaParceiroConsumerHttp) => void,
 ): Promise<void> {
   const cabecalho = req.headers['xapikey'];
   const chave = typeof cabecalho === 'string' ? cabecalho : '';
@@ -79,19 +85,23 @@ async function atender(
     responder(res, 401, 1, 'Credencial inválida.');
     return;
   }
-  await encaminhar(req, res, operacoes, lojaId);
+  await encaminhar(req, res, operacoes, { lojaId, observarChamada });
 }
 
 async function encaminhar(
   req: IncomingMessage,
   res: ServerResponse,
   operacoes: OperacoesHttpParceiroConsumer,
-  lojaId: string,
+  contexto: Readonly<{
+    lojaId: string;
+    observarChamada: ((rota: RotaParceiroConsumerHttp) => void) | undefined;
+  }>,
 ): Promise<void> {
   const caminho = new URL(req.url ?? '/', 'http://localhost').pathname;
   if (req.method === 'GET' && caminho === '/api/Polling') {
+    registrarChamada(contexto.observarChamada, 'polling');
     const eventos = validarConsultaEventosParceiroConsumer(
-      await operacoes.consultarEventos(lojaId),
+      await operacoes.consultarEventos(contexto.lojaId),
     );
     if (eventos.items.length > 100) responder(res, 503, 5, 'Página indisponível.');
     else json(res, 200, eventos);
@@ -99,16 +109,33 @@ async function encaminhar(
   }
   const pedidoId = /^\/api\/Order\/([0-9a-fA-F-]{36})$/u.exec(caminho)?.[1];
   if (req.method === 'GET' && pedidoId) {
-    const detalhe = await operacoes.obterPedido(lojaId, pedidoId);
+    registrarChamada(contexto.observarChamada, 'detalhe');
+    const detalhe = await operacoes.obterPedido(contexto.lojaId, pedidoId);
     if (detalhe) json(res, 200, validarDetalhePedidoParceiroConsumer(detalhe));
     else responder(res, 404, 4, 'Pedido desconhecido.');
     return;
   }
   if (req.method === 'POST') {
-    await encaminharPost(req, res, operacoes, { lojaId, caminho });
+    observarPost(caminho, contexto.observarChamada);
+    await encaminharPost(req, res, operacoes, { lojaId: contexto.lojaId, caminho });
     return;
   }
   responder(res, 404, 4, 'Rota desconhecida.');
+}
+
+function observarPost(
+  caminho: string,
+  observarChamada?: (rota: RotaParceiroConsumerHttp) => void,
+): void {
+  if (caminho === '/api/Order') registrarChamada(observarChamada, 'status');
+  if (caminho === '/api/InfoOrderDetail') registrarChamada(observarChamada, 'retornoDetalhe');
+}
+
+function registrarChamada(
+  observarChamada: ((rota: RotaParceiroConsumerHttp) => void) | undefined,
+  rota: RotaParceiroConsumerHttp,
+): void {
+  observarChamada?.(rota);
 }
 
 async function encaminharPost(

@@ -106,18 +106,44 @@ function ServicoParceiroConsumer({
       ) : (
         <p className="mt-2 text-muted-foreground">As URLs aparecem após iniciar a API local.</p>
       )}
-      {estado?.ativo ? (
-        <p className="mt-2 text-muted-foreground" aria-live="polite">
-          {estado.ultimaConsultaEm
-            ? `Última chamada autenticada: ${new Date(estado.ultimaConsultaEm).toLocaleString('pt-BR')}`
-            : 'Nenhuma chamada autenticada nesta sessão.'}
-        </p>
-      ) : null}
+      {estado?.ativo ? <DiagnosticoChamadasParceiro estado={estado} /> : null}
       {mensagem ? (
         <p className="mt-2" role="status">
           {mensagem}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+function DiagnosticoChamadasParceiro({
+  estado,
+}: Readonly<{
+  estado: Extract<EstadoServicoParceiroConsumer, { ativo: true }>;
+}>): React.JSX.Element {
+  const { chamadas } = estado;
+  return (
+    <div className="mt-3 rounded-md bg-muted p-3 text-sm" aria-live="polite">
+      <p>
+        {estado.ultimaConsultaEm
+          ? `Última chamada autenticada: ${new Date(estado.ultimaConsultaEm).toLocaleString('pt-BR')}`
+          : 'Nenhuma chamada autenticada nesta sessão.'}
+      </p>
+      <p className="mt-2">Chamadas autenticadas por rota nesta sessão:</p>
+      <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-3">
+        <dt>Polling (GET)</dt>
+        <dd>{chamadas.polling}</dd>
+        <dt>Detalhes do pedido (GET)</dt>
+        <dd>{chamadas.detalhe}</dd>
+        <dt>Status do pedido (POST)</dt>
+        <dd>{chamadas.status}</dd>
+        <dt>Detalhes recebidos (POST)</dt>
+        <dd>{chamadas.retornoDetalhe}</dd>
+      </dl>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Contam tentativas autenticadas, mesmo quando a resposta indica erro. Não comprovam que o
+        Consumer aceitou um pedido. Use “Atualizar diagnóstico” para consultar os valores recentes.
+      </p>
     </div>
   );
 }

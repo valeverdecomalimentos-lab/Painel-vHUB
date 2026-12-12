@@ -17,6 +17,7 @@ export class ServicoParceiroConsumerLocal {
   private reconciliacao: ReconciliacaoPedidoConsumerSqlite | null = null;
   private transicao: Promise<unknown> = Promise.resolve();
   private ultimaConsultaEm: string | null = null;
+  private chamadas = { polling: 0, detalhe: 0, status: 0, retornoDetalhe: 0 };
 
   constructor(
     private readonly caminhoBanco: string,
@@ -32,6 +33,7 @@ export class ServicoParceiroConsumerLocal {
     return {
       ativo: true,
       ...(this.ultimaConsultaEm ? { ultimaConsultaEm: this.ultimaConsultaEm } : {}),
+      chamadas: { ...this.chamadas },
       urls: {
         polling: `${base}/api/Polling`,
         detalhe: `${base}/api/Order`,
@@ -61,6 +63,7 @@ export class ServicoParceiroConsumerLocal {
       this.publicacoes = null;
       this.reconciliacao = null;
       this.ultimaConsultaEm = null;
+      this.chamadas = { polling: 0, detalhe: 0, status: 0, retornoDetalhe: 0 };
       try {
         if (servidor)
           await new Promise<void>((resolve, reject) => {
@@ -81,6 +84,7 @@ export class ServicoParceiroConsumerLocal {
   }
 
   private async abrir(): Promise<EstadoServicoParceiroConsumer> {
+    this.chamadas = { polling: 0, detalhe: 0, status: 0, retornoDetalhe: 0 };
     const publicacoes = new PublicacaoPedidoConsumerSqlite(this.caminhoBanco);
     let reconciliacao: ReconciliacaoPedidoConsumerSqlite | null = null;
     try {
@@ -94,7 +98,9 @@ export class ServicoParceiroConsumerLocal {
         },
       };
       const operacoes = criarOperacoesParceiroConsumer(resolver, publicacoes, reconciliacao);
-      const servidor = criarServidorHttpParceiroConsumer(operacoes);
+      const servidor = criarServidorHttpParceiroConsumer(operacoes, (rota) => {
+        this.chamadas[rota] += 1;
+      });
       await new Promise<void>((resolve, reject) => {
         servidor.once('error', reject);
         servidor.listen(this.porta, ENDERECO_LOCAL, () => {

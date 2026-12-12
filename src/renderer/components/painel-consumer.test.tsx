@@ -70,7 +70,11 @@ it('apresenta as quatro URLs locais somente depois de iniciar o serviço', async
   };
   vi.spyOn(window.painel.consumer, 'iniciarServicoParceiro').mockResolvedValue({
     ok: true,
-    valor: { ativo: true, urls },
+    valor: {
+      ativo: true,
+      urls,
+      chamadas: { polling: 0, detalhe: 0, status: 0, retornoDetalhe: 0 },
+    },
   });
   render(<PainelConsumer />);
   fireEvent.click(await screen.findByRole('button', { name: 'Iniciar API local' }));
@@ -88,6 +92,7 @@ it('atualiza o horário da chamada autenticada após a validação no Consumer',
     valor: {
       ativo: true,
       ultimaConsultaEm: '2026-12-11T12:00:00.000Z',
+      chamadas: { polling: 3, detalhe: 1, status: 0, retornoDetalhe: 0 },
       urls: {
         polling: 'http://127.0.0.1:18167/api/Polling',
         detalhe: 'http://127.0.0.1:18167/api/Order',
@@ -99,6 +104,9 @@ it('atualiza o horário da chamada autenticada após a validação no Consumer',
   render(<PainelConsumer />);
   fireEvent.click(screen.getByRole('button', { name: 'Atualizar diagnóstico' }));
   expect(await screen.findByText(/Última chamada autenticada:/)).toBeVisible();
+  expect(screen.getByText('Chamadas autenticadas por rota nesta sessão:')).toBeVisible();
+  expect(screen.getByText('Polling (GET)')).toBeVisible();
+  expect(screen.getByText(/Não comprovam que o Consumer aceitou um pedido/)).toBeVisible();
 });
 
 it('prepara o snapshot persistente apenas para o arquivo confirmado', async () => {
