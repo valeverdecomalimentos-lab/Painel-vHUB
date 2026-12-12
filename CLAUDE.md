@@ -150,6 +150,8 @@ E um revisor dedicado:
 - **`codice-review`** (subagent) — aplica as 12 perguntas do §70 e a Definition of Done do
   §69 sobre o diff, com reprovações automáticas. Use antes de finalizar qualquer tarefa
   que tocou código.
+- **`commit-validated`** (subagent) — revisa validações e cria o commit local pequeno após
+  concluir a tarefa, conforme a regra de auto-commit abaixo.
 
 ### Hook de barreira arquitetural
 
@@ -235,10 +237,22 @@ Log estruturado sempre; **secret nunca aparece em log** (§38).
 Antes: `git status`. Depois: `git diff` e `git diff --check`.
 Nunca sobrescreva trabalho existente sem entender sua origem.
 
-Após validar uma implementação, faça um commit pequeno apenas com os arquivos intencionais.
-O hook tenta publicar automaticamente commits da branch `painel/consumer-v2` quando a árvore
-está limpa; o pre-push executa `npm run verify`. A tarefa diária local tenta novamente. Não use
-`git add -A`, não force push e não contorne bloqueios; veja a skill `push-validated`.
+### Auto-commit obrigatório
+
+Ao concluir uma tarefa de implementação ou documentação, crie automaticamente um commit local
+pequeno com somente os arquivos intencionais, sem pedir confirmação para commits rotineiros.
+Antes do commit, revise o diff e rode `npm run verify` para mudanças de código; para mudanças
+somente de documentação, valide formatação e `git diff --check`.
+
+Não faça commit se a tarefa estiver incompleta, houver falha de validação, conflito com trabalho
+alheio ou gatilho de parada do §98. Corrija falhas e rode a validação novamente; não use
+`--no-verify`, não contorne hooks e não use `git add -A`. Adicione arquivos por caminho explícito,
+use mensagem convencional curta e inclua o trailer de coautoria do Copilot.
+
+Depois, confirme o hash do commit e o estado da árvore. O hook pós-commit pode publicar
+automaticamente commits da branch `painel/consumer-v2`; se a validação de pre-push ou a publicação
+falhar, mantenha o commit local e informe claramente. Não faça push manual para contornar o hook;
+veja a skill `push-validated`.
 
 Commits pequenos e coerentes. Tipos: `feat fix refactor test docs build ci perf security arch chore revert`.
 Um commit não mistura refactor + feature + formatação + dependência.

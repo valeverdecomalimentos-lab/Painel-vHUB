@@ -9,9 +9,9 @@ Use ao concluir uma implementação validada ou ao recuperar um push que ficou p
 
 1. Leia `git status --short --branch`, `git diff --check` e revise o diff da tarefa.
 2. Nunca inclua alterações alheias, dados locais, segredos ou arquivos não revisados.
-   Não use `git add -A` e não crie commits automáticos.
+   Não use `git add -A`; siga a política de auto-commit local definida em `CLAUDE.md`.
 3. Execute `npm run verify`. Corrija falhas da tarefa; não contorne hooks.
-4. Se houver alterações intencionais, faça um commit pequeno com somente seus caminhos.
+4. Se houver alterações intencionais ainda não commitadas, faça um commit pequeno com somente seus caminhos.
    O hook post-commit tentará publicar na branch `painel/consumer-v2`.
 5. Se o push não ocorreu, execute `npm run git:push:validated`. O script publica apenas commits
    dessa branch quando a árvore está limpa e o upstream é `origin/painel/consumer-v2`.
