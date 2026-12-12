@@ -2,6 +2,9 @@
 
 Este roteiro verifica conexão e autenticação no mesmo computador. A fila começa vazia; ele não
 publica um pedido do WhatsApp nem confirma abertura ou impressão de comanda no Consumer.
+Em 12/12/2026, dois pedidos preparados no vHUB não apareceram na fila do Consumer. Esse resultado
+é esperado neste modo: a comanda foi destinada à impressora local e o atendimento não publica
+eventos na API do parceiro.
 
 ## Preparar
 

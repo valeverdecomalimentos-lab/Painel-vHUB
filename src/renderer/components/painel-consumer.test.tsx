@@ -51,7 +51,7 @@ it('mostra o token do parceiro uma vez e informa que os pedidos ainda não estã
   expect(await screen.findByDisplayValue(token)).toBeVisible();
   expect(emitir).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: 'Gerar token desta loja' })).not.toBeInTheDocument();
-  expect(screen.getByText(/ainda não ativa o servidor nem envia pedidos/)).toBeVisible();
+  expect(screen.getByText(/Pedidos do WhatsApp ainda não são enviados ao Consumer/)).toBeVisible();
   expect(screen.getByText('CNPJ e Razão Social')).toBeVisible();
   expect(screen.getByText('Quatro URLs GET/POST')).toBeVisible();
   expect(screen.getByText('As URLs aparecem após iniciar a API local.')).toBeVisible();
@@ -77,6 +77,7 @@ it('apresenta as quatro URLs locais somente depois de iniciar o serviço', async
   expect(await screen.findByDisplayValue(urls.polling)).toBeVisible();
   expect(screen.getAllByDisplayValue(urls.detalhe)).toHaveLength(2);
   expect(screen.getByDisplayValue(urls.retornoDetalhe)).toBeVisible();
+  expect(screen.getByText(/A fila do Consumer permanecerá vazia/)).toBeVisible();
 });
 
 it('atualiza o horário da chamada autenticada após a validação no Consumer', async () => {

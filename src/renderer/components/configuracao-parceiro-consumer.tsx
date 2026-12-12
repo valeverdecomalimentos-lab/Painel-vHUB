@@ -11,15 +11,23 @@ export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
     <section className="mt-6 rounded-lg border border-border p-4">
       <h3 className="text-sm font-medium">API do Parceiro Consumer</h3>
       <p className="mt-2 text-sm text-muted-foreground">
-        A credencial identifica esta loja quando o Consumer consulta o vHUB. A emissão ainda não
-        ativa o servidor nem envia pedidos; as URLs serão apresentadas após a configuração de rede.
+        A credencial identifica esta loja quando o Consumer consulta o vHUB. Inicie a API local
+        abaixo para testar a conexão no mesmo computador.
+      </p>
+      <p
+        className="mt-3 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+        role="status"
+      >
+        <strong>Pedidos do WhatsApp ainda não são enviados ao Consumer.</strong> Token ativo, URLs
+        cadastradas e consulta autenticada confirmam somente a conexão. A fila do Consumer
+        permanecerá vazia até a publicação comercial ser implementada e homologada.
       </p>
       <CamposConfiguracaoConsumer />
       <p className="mt-3 text-sm" aria-live="polite">
         {estado === null
           ? 'Consultando configuração...'
           : estado.configurada && !estado.revogada
-            ? 'Token ativo nesta loja'
+            ? 'Token ativo para teste de conexão; envio de pedidos desativado'
             : 'Nenhum token ativo nesta loja'}
       </p>
       {estado !== null && (!estado.configurada || estado.revogada) ? (

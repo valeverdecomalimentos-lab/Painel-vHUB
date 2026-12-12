@@ -7,13 +7,24 @@
 
 - Data: 2026-12-12
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `WhatsApp — diagnóstico seguro da inicialização e QR em dev`
-- Último artefato produzido: falha visível na área do QR e QR real em perfil temporário isolado
+- Último incremento implementado: `F5 — distinguir conexão Consumer de publicação de pedidos`
+- Último artefato produzido: estado explícito de não envio na configuração e na comanda local
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
-- Próximo objetivo menor: `validar pareamento e restauração no dev com conta de teste própria`
+- Próximo objetivo menor: `definir vínculo comercial e liberação de pedido real ao Consumer`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
+
+## Checkpoint F5 fila vazia — 2026-12-12
+
+O proprietário mostrou dois pedidos preparados no vHUB, restaurante e hortifruti, ausentes da fila
+do Consumer apesar das URLs e do token cadastrados. O pedido local não tem `externalCode`, preço,
+taxa e total conferidos; o atendimento não chama o publicador Consumer. A comanda aceita pela fila
+da impressora é independente da fila do PDV. Corrigidos os rótulos e alertas da tela para distinguir
+esses efeitos, sem publicar pedido real ou alterar dados financeiros. Próximo gate: vínculo de produtos,
+valores, pagamento e política de impressão com conferência antes de oferecer evento `PLC` ao PDV.
+`npm run verify` passou com 126 arquivos e 1.642 testes; o dev recebeu a atualização pela recarga
+do renderer. Nenhum instalador foi gerado neste incremento.
 
 ## Checkpoint WhatsApp dev — 2026-12-12
 

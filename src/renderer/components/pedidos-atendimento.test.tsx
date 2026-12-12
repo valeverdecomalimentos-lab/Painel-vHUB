@@ -37,6 +37,19 @@ const item: PedidoAtendimentoOperacional = {
     ],
   },
 };
+it('separa comanda da impressora local da publicação ainda indisponível no Consumer', async () => {
+  vi.spyOn(window.painel.pedidos, 'listar').mockResolvedValue({
+    ok: true,
+    valor: [{ ...item, pedido: { ...item.pedido, estado: 'aprovado', producaoEmMs: 10 } }],
+  });
+  render(<PedidosAtendimento />);
+
+  expect(
+    await screen.findByText('Em produção · comanda na fila da impressora local'),
+  ).toBeVisible();
+  expect(screen.getByText(/Consumer: pedido não enviado/)).toBeVisible();
+});
+
 it('abre somente cozinha e deixa rascunhos disponíveis por escolha explícita', async () => {
   const listar = vi.spyOn(window.painel.pedidos, 'listar').mockImplementation((consulta) =>
     Promise.resolve({

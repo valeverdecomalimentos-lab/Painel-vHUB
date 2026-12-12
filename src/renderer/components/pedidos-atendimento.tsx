@@ -246,7 +246,7 @@ function ResumoPedido({
             : emConferencia || item.pedido.requerAtendente
               ? 'Conferência obrigatória'
               : item.pedido.producaoEmMs !== undefined
-                ? 'Em produção · comanda enviada'
+                ? 'Em produção · comanda na fila da impressora local'
                 : item.pedido.recebidoNaPrevia
                   ? 'Recebido · pronto para imprimir'
                   : ROTULOS[item.pedido.estado]}
@@ -255,6 +255,10 @@ function ResumoPedido({
       {item.identidade?.nome && item.identidade.telefone ? (
         <p className="mt-1 text-sm">WhatsApp: {item.identidade.telefone}</p>
       ) : null}
+      <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
+        Consumer: pedido não enviado. A API local cadastrada apenas testa a conexão; a publicação de
+        pedidos ainda não está habilitada.
+      </p>
       <ResumoCozinha pedido={item.pedido} />
       {item.pedido.estado === 'rascunho' ? (
         <p className="mt-2 text-sm text-muted-foreground">
@@ -298,7 +302,7 @@ function useOperacaoPedido(item: PedidoAtendimentoOperacional, atualizar: () => 
           r.ok
             ? r.valor.estado === 'cancelada'
               ? 'Impressão cancelada.'
-              : 'Solicitação aceita pela fila da impressora. Confira o papel antes de repetir.'
+              : 'Solicitação aceita pela fila da impressora local; não enviada ao Consumer. Confira o papel antes de repetir.'
             : r.erro.mensagem,
         );
         if (r.ok && r.valor.estado !== 'cancelada') await atualizar();
