@@ -1,4 +1,5 @@
 import type { PratoCardapio } from './pratos-cardapio';
+import { itemEmMontagemPedido, atualizarMontagemPedido } from './montagem-quentinhas';
 import {
   normalizarPedido,
   textoPedido,
@@ -59,7 +60,7 @@ export function avancarPedidoAssistido(
   const adicional = adicionarPratoPedido(pedido, pratos, mensagem);
   if (adicional) return adicional;
   if (observacaoForaDaEtapa(pedido, comando)) {
-    const item = pedido.itens.at(-1);
+    const item = itemEmMontagemPedido(pedido);
     if (item)
       pedido = substituirItem(pedido, {
         ...item,
@@ -73,6 +74,7 @@ export function avancarPedidoAssistido(
     pratos.filter((p) => p.publicado),
     mensagem,
   );
+  pedido = atualizarMontagemPedido(pedido, proximaEtapaRestaurante);
   pedido = ajustarEtapaPreenchida(pedido, atual.etapa);
   if (pedido.estado === 'aguardando_revisao') return responderRevisaoPedido(pedido);
   return resposta(pedido);
@@ -224,7 +226,7 @@ function escolherPrato(
   };
 }
 function preencherItem(pedido: PedidoAssistido, mensagem: string): PedidoAssistido {
-  const item = pedido.itens.at(-1);
+  const item = itemEmMontagemPedido(pedido);
   if (!item) return pedido;
   const comando = comandoDaEtapa(pedido.etapa, mensagem);
   const quantidade = /^\d{1,2}$/.test(comando) ? Number(comando) : null;
@@ -325,7 +327,8 @@ export function substituirItem(
   pedido: PedidoAssistido,
   item: ItemPedidoAssistido,
 ): PedidoAssistido {
-  return { ...pedido, itens: [...pedido.itens.slice(0, -1), item] };
+  const indice = pedido.itemEmMontagem ?? pedido.itens.length - 1;
+  return { ...pedido, itens: pedido.itens.with(indice, item) };
 }
 function semObservacoes(comando: string): boolean {
   return [

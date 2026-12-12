@@ -14,6 +14,16 @@ export async function iniciarPedidoAtendimento(
   config: ConfiguracaoAtendimentoLoja,
   agora: number,
 ): Promise<PedidoAssistido | undefined> {
+  if (await t.obterPedidoAtivo?.(evento.lojaId, evento.contatoId)) return undefined;
+  return criarPedidoNaPublicacao(t, evento, { config, agora });
+}
+
+export async function criarPedidoNaPublicacao(
+  t: TransacaoAtendimento,
+  evento: EventoMensagemRecebida,
+  entrada: Readonly<{ config: ConfiguracaoAtendimentoLoja; agora: number }>,
+): Promise<PedidoAssistido | undefined> {
+  const { config, agora } = entrada;
   const pub = config.publicacaoCardapio;
   if (
     !t.salvarPedido ||
@@ -22,7 +32,6 @@ export async function iniciarPedidoAtendimento(
     !pub.pratos?.some((p) => p.publicado)
   )
     return undefined;
-  if (await t.obterPedidoAtivo?.(evento.lojaId, evento.contatoId)) return undefined;
   const pedido: PedidoAssistido = {
     ...criarPedidoAssistido(
       evento.correlacao,

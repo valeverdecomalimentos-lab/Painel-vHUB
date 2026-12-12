@@ -8,6 +8,7 @@ afterEach(() => {
 });
 
 const SNAPSHOT = {
+  backupEm: '2026-10-05T08:00:00.000Z',
   checksumAbreviado: 'a'.repeat(12),
   extraidoEm: '2026-10-05T09:00:00.000Z',
   id: 1,
@@ -163,6 +164,9 @@ describe('painéis de dados Consumer', () => {
     expect(screen.getByText('Hortifruti')).toBeVisible();
     expect(screen.getByText(/8,50/)).toBeVisible();
     expect(screen.getByText('12')).toBeVisible();
+    expect(screen.getByText('Código de cadastro #11')).toBeVisible();
+    expect(screen.getByText(/backup de 05\/10\/2026/)).toBeVisible();
+    expect(screen.getByText(/não são consultas ao vivo/)).toBeVisible();
   });
 
   it('abre o perfil com compras e conta-corrente do cliente selecionado', async () => {
@@ -180,6 +184,7 @@ describe('painéis de dados Consumer', () => {
 
     expect(await screen.findByText(/2× Banana/)).toBeVisible();
     expect(screen.getByText(/Conta-corrente/)).toBeVisible();
+    expect(screen.getByText(/não são consultas ao vivo ao Consumer/)).toBeVisible();
     expect(window.painel.consumer.obterPerfilCliente).toHaveBeenCalledWith(7);
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "painel-vhub",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "private": true,
   "description": "Painel vHUB - plataforma desktop de cobranca, importacao Consumer/Firebird e automacao WhatsApp",
   "author": "valeverdecomalimentos-lab",
@@ -30,6 +30,7 @@
     "dead:check": "knip",
     "sbom": "cyclonedx-npm --omit dev --output-file docs/releases/sbom.json",
     "audit:deps": "npm audit --audit-level=high",
+    "git:push:validated": "node scripts/push-validated.mjs",
     "changelog": "conventional-changelog -p conventionalcommits -i CHANGELOG.md -s",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run arch:check && npm run dead:check && npm run test",
     "prepare": "lefthook install",

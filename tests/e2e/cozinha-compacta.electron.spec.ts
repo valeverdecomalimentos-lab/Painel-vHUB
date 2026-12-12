@@ -15,6 +15,7 @@ test('cozinha compacta mostra seis quentinhas, impressão direta e rascunhos sep
       pedido: {
         ...base.pedido,
         recebidoNaPrevia: true as const,
+        estado: 'aprovado' as const,
         somenteQuentinhas: true as const,
         itens: [
           'Frango grelhado',
@@ -39,6 +40,15 @@ test('cozinha compacta mostra seis quentinhas, impressão direta e rascunhos sep
         })),
       },
     };
+    const conferencia = {
+      ...recebido,
+      pedido: {
+        ...recebido.pedido,
+        id: 'pedido-conferencia',
+        estado: 'aguardando_revisao' as const,
+        requerAtendente: true as const,
+      },
+    };
     await app.evaluate(
       ({ ipcMain }, dados) => {
         ipcMain.removeHandler('atendimento:pedidos:listar');
@@ -47,9 +57,11 @@ test('cozinha compacta mostra seis quentinhas, impressão direta e rascunhos sep
           valor:
             consulta.grupo === 'cozinha'
               ? [dados.recebido]
-              : consulta.grupo === 'rascunhos'
-                ? [dados.rascunho]
-                : [],
+              : consulta.grupo === 'conferencia'
+                ? [dados.conferencia]
+                : consulta.grupo === 'rascunhos'
+                  ? [dados.rascunho]
+                  : [],
         }));
         ipcMain.removeHandler('atendimento:pedido:imprimir');
         ipcMain.handle('atendimento:pedido:imprimir', () => ({
@@ -57,7 +69,7 @@ test('cozinha compacta mostra seis quentinhas, impressão direta e rascunhos sep
           valor: { estado: 'cancelada' },
         }));
       },
-      { recebido, rascunho },
+      { recebido, conferencia, rascunho },
     );
     await janela.getByRole('button', { name: 'Atendimento', exact: true }).click();
     await janela.getByRole('button', { name: 'Pedidos e cozinha', exact: true }).click();
@@ -85,6 +97,16 @@ test('cozinha compacta mostra seis quentinhas, impressão direta e rascunhos sep
     await janela.getByRole('button', { name: 'Descartar edição' }).click();
     await expect(janela.getByRole('dialog')).toHaveCount(0);
     await expect(cartao.getByRole('button', { name: 'Editar pedido', exact: true })).toBeFocused();
+    await janela.getByRole('button', { name: 'Conferência', exact: true }).click();
+    await expect(janela.getByText('Conferência obrigatória', { exact: true })).toBeVisible();
+    await expect(janela.getByRole('button', { name: 'Aprovar pedido para cozinha' })).toBeVisible();
+    await expect(janela.getByRole('button', { name: 'Imprimir comanda', exact: true })).toHaveCount(
+      0,
+    );
+    await janela.getByRole('button', { name: 'Histórico', exact: true }).click();
+    await expect(
+      janela.getByText('Nenhum pedido concluído ou cancelado nesta loja.'),
+    ).toBeVisible();
     await janela.getByRole('button', { name: 'Rascunhos', exact: true }).click();
     await expect(janela.getByText('Em montagem', { exact: true })).toBeVisible();
     await expect(

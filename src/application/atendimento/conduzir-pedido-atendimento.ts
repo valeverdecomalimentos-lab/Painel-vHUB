@@ -27,6 +27,8 @@ import { aplicarTraducaoHortifruti } from './aplicar-traducao-hortifruti';
 import { receberPedidoNaPrevia } from './receber-pedido-na-previa';
 import { continuarPedidoRecebido } from './continuar-pedido-recebido';
 import { responderPedido } from './responder-pedido-atendimento';
+import { resolverPedidoParaMensagem } from './resolver-pedido-para-mensagem';
+import { protegerAvancoPedido } from './orientacao-montagem-pedido';
 import type { ProdutoHortifrutiPreparado } from './consultar-produto-hortifruti';
 import {
   aplicarEnderecoCadastradoPedido,
@@ -49,15 +51,15 @@ export async function continuarPedidoAtendimento(
     produto?: ProdutoHortifrutiPreparado | undefined;
   }>,
 ): Promise<boolean> {
-  const { config, agora, ia } = entrada;
-  const atual = await t.obterPedidoAtivo?.(evento.lojaId, evento.contatoId);
+  const { config, agora } = entrada;
+  const { pedido: atual, ia, novo } = await resolverPedidoParaMensagem(t, evento, entrada);
   if (!atual || !t.salvarPedido) return false;
   const mensagem = textoRecebidoPedido(evento);
   if (pedeCardapioEmTexto(mensagem)) return preservarSetorCardapio(t, evento, atual);
   if (atual.recebidoNaPrevia) return continuarPedidoRecebido(t, evento, atual, entrada.endereco);
   if (atual.estado === 'aguardando_revisao') return false;
   if (await responderMidiaPedido(t, evento)) return true;
-  if (solicitaReinicioPedido(mensagem, entrada.reiniciar)) {
+  if (solicitaReinicioPedido(mensagem, entrada.reiniciar && !novo)) {
     await cancelarRascunho(t, evento, atual);
     return false;
   }
@@ -204,6 +206,16 @@ function opcoesRespostaPedido(
     ...(publicaEndereco ? { sessaoCanalId: origem.sessaoCanalId } : {}),
   };
 }
+function priorizarCombinacoesLocais(avanco: AvancoPedido | undefined): AvancoPedido | undefined {
+  return avanco &&
+    !avanco.exigeHumano &&
+    (avanco.esclarecimentoNecessario ||
+      avanco.pedido.itens.length > 1 ||
+      avanco.pedido.itemEmMontagem !== undefined)
+    ? avanco
+    : undefined;
+}
+
 function calcularAvanco(
   entrada: Readonly<{
     atual: PedidoAssistido;
@@ -217,6 +229,8 @@ function calcularAvanco(
   const ia = interpretacaoDoSetor(atual, entrada.ia);
   const pratos = config.publicacaoCardapio?.pratos ?? [];
   const rapido = aplicarPedidoRapido(atual, pratos, mensagem, agora);
+  const multiplo = priorizarCombinacoesLocais(rapido);
+  if (multiplo) return protegerAvancoPedido(atual, multiplo, mensagem, pratos);
   const aplicavel = interpretacaoVigente(ia, atual);
   if (ia && !aplicavel)
     return encaminharHumano(
@@ -238,9 +252,10 @@ function calcularAvanco(
     : undefined;
   if (recusa) return recusa;
   try {
-    return assistido
+    const avanco = assistido
       ? { pedido: assistido, texto: respostaPedidoIa(assistido), exigeHumano: false }
       : (rapido ?? avancarPedidoAssistido(atual, pratos, mensagem, agora));
+    return protegerAvancoPedido(atual, avanco, mensagem, pratos);
   } catch {
     return encaminharHumano(
       atual,

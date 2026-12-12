@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { EventoMensagemRecebida } from '@contracts/index';
 import { criarRecebedorMensagemAtendimento } from '@application/atendimento';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PersistenciaAtendimentoSqlite } from '@infrastructure/persistencia';
 
 function criarEvento(alteracoes: Partial<EventoMensagemRecebida> = {}): EventoMensagemRecebida {
@@ -31,6 +31,122 @@ async function comBancoTeste(executar: (caminhoBanco: string) => Promise<void>):
 }
 
 describe('PersistenciaAtendimentoSqlite', () => {
+  it.each(['commit', 'rollback'])(
+    'impede escrita tardia depois de %s, inclusive durante outra transação',
+    async (desfecho) => {
+      await comBancoTeste(async (caminhoBanco) => {
+        const persistencia = new PersistenciaAtendimentoSqlite(caminhoBanco);
+        const eventoTardio = criarEvento({ correlacao: 'fora-do-contexto' });
+        let escreverDepois: () => Promise<unknown> = () => Promise.resolve();
+        try {
+          const resultado = await persistencia.executar(async (contexto) => {
+            escreverDepois = contexto.reservarEvento.bind(contexto, eventoTardio);
+            await contexto.reservarEvento(criarEvento());
+            if (desfecho === 'rollback') throw new Error('Falha sintética.');
+            return 'concluida';
+          });
+          expect(resultado.ok).toBe(desfecho === 'commit');
+          expect(escreverDepois).toThrow('O contexto de atendimento já foi encerrado.');
+          await expect(
+            persistencia.executar(async (contexto) => {
+              expect(escreverDepois).toThrow('O contexto de atendimento já foi encerrado.');
+              return contexto.reservarEvento(eventoTardio);
+            }),
+          ).resolves.toEqual({ ok: true, value: 'reservado' });
+        } finally {
+          persistencia.fechar();
+        }
+      });
+    },
+  );
+
+  it.each(['transacao_aberta', 'reversao_automatica'])(
+    'recupera falha no commit com %s e encerra o contexto',
+    async (estado) => {
+      await comBancoTeste(async (caminhoBanco) => {
+        const persistencia = new PersistenciaAtendimentoSqlite(caminhoBanco);
+        const execOriginal = Object.getOwnPropertyDescriptor(DatabaseSync.prototype, 'exec')
+          ?.value as DatabaseSync['exec'];
+        let falharCommit = true;
+        let escreverDepois: () => Promise<unknown> = () => Promise.resolve();
+        const exec = vi.spyOn(DatabaseSync.prototype, 'exec').mockImplementation(function (
+          this: DatabaseSync,
+          sql: string,
+        ) {
+          if (sql === 'COMMIT' && falharCommit) {
+            falharCommit = false;
+            if (estado === 'reversao_automatica') execOriginal.call(this, 'ROLLBACK');
+            throw new Error('Falha sintética no commit.');
+          }
+          execOriginal.call(this, sql);
+        });
+        try {
+          await expect(
+            persistencia.executar((contexto) => {
+              escreverDepois = contexto.reservarEvento.bind(contexto, criarEvento());
+              return contexto.reservarEvento(criarEvento());
+            }),
+          ).resolves.toMatchObject({ ok: false, error: { recuperavel: true } });
+          expect(escreverDepois).toThrow('O contexto de atendimento já foi encerrado.');
+          await expect(
+            persistencia.executar((contexto) => contexto.reservarEvento(criarEvento())),
+          ).resolves.toEqual({ ok: true, value: 'reservado' });
+        } finally {
+          exec.mockRestore();
+          persistencia.fechar();
+        }
+      });
+    },
+  );
+
+  it('bloqueia a conexão e operações já enfileiradas quando o rollback falha', async () => {
+    await comBancoTeste(async (caminhoBanco) => {
+      const persistencia = new PersistenciaAtendimentoSqlite(caminhoBanco);
+      const execOriginal = Object.getOwnPropertyDescriptor(DatabaseSync.prototype, 'exec')
+        ?.value as DatabaseSync['exec'];
+      const exec = vi.spyOn(DatabaseSync.prototype, 'exec').mockImplementation(function (
+        this: DatabaseSync,
+        sql: string,
+      ) {
+        if (sql === 'ROLLBACK') throw new Error('Falha sintética com informação privada.');
+        execOriginal.call(this, sql);
+      });
+      const operacaoPosterior = vi.fn(() => Promise.resolve('não executar'));
+      try {
+        const falha = persistencia.executar(async (contexto) => {
+          await contexto.reservarEvento(criarEvento());
+          throw new Error('Solicita reversão.');
+        });
+        const posterior = persistencia.executar(operacaoPosterior);
+        for (const resultado of await Promise.all([falha, posterior])) {
+          expect(resultado).toEqual({
+            ok: false,
+            error: {
+              codigo: 'TRANSACAO_ATENDIMENTO_FALHOU',
+              mensagem: 'Não foi possível concluir o atendimento local.',
+              recuperavel: false,
+            },
+          });
+        }
+        expect(operacaoPosterior).not.toHaveBeenCalled();
+        await expect(persistencia.listarPedidos('loja-teste')).rejects.toThrow(
+          'A conexão local precisa ser reaberta após falha de reversão.',
+        );
+      } finally {
+        exec.mockRestore();
+        persistencia.fechar();
+      }
+      const reaberta = new PersistenciaAtendimentoSqlite(caminhoBanco);
+      try {
+        await expect(
+          reaberta.executar((contexto) => contexto.reservarEvento(criarEvento())),
+        ).resolves.toEqual({ ok: true, value: 'reservado' });
+      } finally {
+        reaberta.fechar();
+      }
+    });
+  });
+
   it('preserva menu personalizado, imagem e conversa LID ao reabrir o banco', async () => {
     await comBancoTeste(async (caminhoBanco) => {
       const configuracao = {

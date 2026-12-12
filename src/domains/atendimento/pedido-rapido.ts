@@ -2,6 +2,7 @@ import { aplicarEscolhasIa, respostaPedidoIa, escolhaNegada } from './aplicar-es
 import { avancarPedidoAssistido, type AvancoPedido } from './avancar-pedido';
 import {
   normalizarPedido,
+  itemEmMontagemPedido,
   proximaEtapaRestaurante,
   type PedidoAssistido,
 } from './pedido-assistido';
@@ -11,6 +12,7 @@ import { exigeAtendenteDelivery } from './delivery-quentinhas';
 import { adicionarPratoPedido } from './adicionar-prato-pedido';
 import { resolverEscolha, extrairPreferenciasPedido } from './escolhas-pedido';
 import { extrairDadosEntregaMensagem } from './dados-entrega-mensagem';
+import { aplicarCombinacoesQuentinhas } from './combinacoes-quentinhas';
 type Escolha = Readonly<{ campo: string; valor: string; trecho: string }>;
 export function aplicarPedidoRapido(
   atual: PedidoAssistido,
@@ -19,6 +21,22 @@ export function aplicarPedidoRapido(
   agora: number,
 ): AvancoPedido | undefined {
   if (pedidoRapidoIndisponivel(atual, mensagem)) return undefined;
+  const combinacoes = aplicarCombinacoesQuentinhas(
+    { atual, pratos, mensagem: removerPrefixoNovoPedido(mensagem), agora },
+    (pedido, texto) =>
+      aplicarEscolhasIa({
+        pedido,
+        pratos,
+        mensagem: texto,
+        escolhas: extrairEscolhas(
+          pedido,
+          pratos.filter((p) => p.publicado),
+          texto,
+        ),
+        agora,
+      }),
+  );
+  if (combinacoes) return combinacoes;
   const entrega = aplicarEnderecoDaMensagem(atual, pratos, mensagem, agora);
   if (entrega) return entrega;
   const adicional = adicionarPratoPedido(
@@ -41,6 +59,12 @@ export function aplicarPedidoRapido(
   const pedido = aplicarEscolhasIa({ pedido: atual, pratos, mensagem, escolhas, agora });
   if (!pedido && escolhas.length) return encaminharAmbiguidade(atual, mensagem, agora);
   return pedido ? { pedido, texto: respostaPedidoIa(pedido), exigeHumano: false } : undefined;
+}
+function removerPrefixoNovoPedido(mensagem: string): string {
+  return mensagem.replace(
+    /^\s*(?:(?:oi|ol[áa]|bom dia|boa tarde|boa noite)[,.! ]+)?(?:(?:quero|gostaria de|preciso)(?: fazer)? )?(?:um )?(?:novo|outro) pedido\b[:,.! ]*/iu,
+    '',
+  );
 }
 function encaminharAmbiguidade(
   atual: PedidoAssistido,
@@ -68,7 +92,7 @@ function aplicarParNumerado(
 ): AvancoPedido | undefined {
   const par = /^g\s*(\d{1,2})\s+s\s*(\d{1,2})$/i.exec(mensagem.trim());
   if (!par || atual.etapa !== 'guarnicao') return undefined;
-  const item = atual.itens.at(-1);
+  const item = itemEmMontagemPedido(atual);
   if (
     !item?.prato.opcoesGuarnicao[Number(par[1]) - 1] ||
     !item.prato.opcoesSalada[Number(par[2]) - 1]
@@ -100,9 +124,11 @@ function extrairEscolhas(
     });
   const prato = selecionado
     ? pratos.find((p) => p.nome === selecionado.valor)
-    : atual.itens.at(-1)?.prato;
+    : itemEmMontagemPedido(atual)?.prato;
   if (!prato) return escolhas;
-  const quantidade = quantidadeExpressa(mensagem, atual);
+  const quantidade =
+    quantidadeExpressa(mensagem, atual) ??
+    (selecionado ? quantidadeAntesDoPrato(mensagem, selecionado.trecho, atual) : undefined);
   if (quantidade) escolhas.push({ campo: 'quantidade', ...quantidade });
   const formato =
     /(?:\b|(?<=\d))(qt|ex|rf|quentinhas?|executivos?|refei[cç][aã]o para dois)\b/i.exec(
@@ -176,6 +202,14 @@ function encontrarTrecho(nome: string, mensagem: string): string | undefined {
   }
   return undefined;
 }
+function quantidadeAntesDoPrato(mensagem: string, trechoPrato: string, pedido: PedidoAssistido) {
+  const prefixo = mensagem.slice(0, mensagem.indexOf(trechoPrato));
+  const quantidade =
+    /(?:^|\s)(\d{1,2}|um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+(?:de\s+)?$/iu.exec(
+      prefixo,
+    )?.[1];
+  return quantidade ? quantidadeExpressa(`${quantidade} QT`, pedido) : undefined;
+}
 function quantidadeExpressa(mensagem: string, pedido: PedidoAssistido) {
   const compacto = /(?:^|\s)(\d{1,2})(qt|ex|rf)\b/i.exec(mensagem);
   if (compacto)
@@ -187,7 +221,7 @@ function quantidadeExpressa(mensagem: string, pedido: PedidoAssistido) {
   const trecho =
     expressa ??
     (pedido.etapa === 'quantidade'
-      ? quantidadeIsolada(mensagem, pedido.itens.at(-1)?.formato)
+      ? quantidadeIsolada(mensagem, itemEmMontagemPedido(pedido)?.formato)
       : undefined);
   if (!trecho) return undefined;
   const palavras: Readonly<Record<string, number>> = {
@@ -300,16 +334,17 @@ function pedidoRapidoIndisponivel(atual: PedidoAssistido, mensagem: string): boo
   return (
     atual.estado !== 'rascunho' ||
     atual.setor === 'hortifruti' ||
-    ![
-      'prato',
-      'quantidade',
-      'formato',
-      'guarnicao',
-      'salada',
-      'modalidade',
-      'endereco',
-      'pagamento',
-    ].includes(atual.etapa) ||
+    (!atual.esclarecimentoPendente &&
+      ![
+        'prato',
+        'quantidade',
+        'formato',
+        'guarnicao',
+        'salada',
+        'modalidade',
+        'endereco',
+        'pagamento',
+      ].includes(atual.etapa)) ||
     mensagem.length > 400 ||
     possuiRestricaoSensivelPedido(mensagem) ||
     /\?|\b(preco|valor|custa|disponivel|estoque)\b/.test(normalizarPedido(mensagem))

@@ -3,6 +3,7 @@ import { registrarCampanhas } from './registrar-campanhas';
 import { dialog, ipcMain } from 'electron';
 import { notificarAtualizacaoConsumer } from './notificacao-consumer';
 import { criarNotificadorPedidos } from './notificacao-pedidos';
+import { registrarDadosAtendimento } from './registrar-atendimento-operacional';
 import { criarAvisosProducaoWhatsapp } from './avisos-producao-whatsapp';
 import pino from 'pino';
 import {
@@ -36,11 +37,6 @@ import { PersistenciaAtendimentoSqlite } from '@infrastructure/persistencia';
 import { AtendimentoWhatsapp } from './atendimento-whatsapp';
 import { aguardarDrenagemAtendimento } from './aguardar-drenagem-atendimento';
 import { IdentificarContatosAtendimento } from './identificar-contatos-atendimento';
-import { registrarControleConversas } from './registrar-controle-conversas';
-import { registrarPerfilLoja } from './registrar-perfil-loja';
-import { registrarImpressaoCardapio } from './registrar-impressao-cardapio';
-import { registrarPedidosAtendimento } from './registrar-pedidos-atendimento';
-import { registrarIaPedidos } from './registrar-ia-pedidos';
 import { criarFerramentasIaOperacionais } from './criar-assistente-pedido';
 import { criarConsultaEnderecoPedido } from './criar-consulta-endereco-pedido';
 import { criarConsultaFinanceiraWhatsapp } from './criar-consulta-financeira-whatsapp';
@@ -63,6 +59,7 @@ let contextoOperacional: FonteContextoOperacional | null = null;
 let integracoesConsumer: IntegracoesConsumer | null = null;
 let persistenciaAtendimento: PersistenciaAtendimentoSqlite | null = null;
 let atendimentoWhatsapp: AtendimentoWhatsapp | null = null;
+let prepararImpressaoAutomatica: ReturnType<typeof registrarDadosAtendimento> | undefined;
 let encerrarCampanhas: (() => Promise<void>) | null = null;
 const logAtendimento = pino({ name: 'atendimento-whatsapp' });
 const LIMITE_DRENAGEM_ATENDIMENTO_MS = 30_000;
@@ -88,6 +85,7 @@ export function registrarIntegracoes(
   const identificacao = criarIdentificacaoContatos(persistenciaAtendimento);
   atendimentoWhatsapp = new AtendimentoWhatsapp(persistenciaAtendimento, {
     notificarPedido: criarNotificadorPedidos(persistenciaAtendimento, obterLojaAtiva),
+    prepararImpressaoAutomatica: iniciarImpressaoAutomatica,
     registrarContato: (loja, contato) => identificacao.registrarEntrada(loja, contato),
     ...criarFerramentasIaOperacionais(
       persistenciaAtendimento,
@@ -163,11 +161,11 @@ function registrarAtendimentoOperacional(identificacao: IdentificarContatosAtend
       atendimento: atendimentoWhatsapp,
     })),
   };
-  registrarIaPedidos(persistenciaAtendimento, contextoDados);
-  registrarPedidosAtendimento(persistenciaAtendimento, contextoDados);
-  registrarPerfilLoja(persistenciaAtendimento, contextoDados);
-  registrarImpressaoCardapio(persistenciaAtendimento, contextoDados);
-  registrarControleConversas(persistenciaAtendimento, contextoDados);
+  prepararImpressaoAutomatica = registrarDadosAtendimento(persistenciaAtendimento, contextoDados);
+}
+
+function iniciarImpressaoAutomatica(loja: string, contato: string) {
+  return prepararImpressaoAutomatica?.(loja, contato) ?? Promise.resolve(undefined);
 }
 
 function registrarWhatsapp(): void {
@@ -304,7 +302,7 @@ export function encerrarIntegracoes(): Promise<void> {
       await drenarAtendimentoAntesDeEncerrarCanal();
     } finally {
       await integracoesConsumer?.encerrar();
-      persistenciaAtendimento?.fechar();
+      await persistenciaAtendimento?.encerrar();
       persistenciaAtendimento = null;
       integracoesConsumer = null;
       atendimentoWhatsapp = null;
@@ -341,7 +339,11 @@ async function executarComandoWhatsapp<T>(
   }
   const atual = Promise.resolve()
     .then(operacao)
-    .then(sucesso, (erro: unknown) => falha<T>(erro, codigoFalha, mensagemFalha));
+    .then(sucesso, (erro: unknown) =>
+      erro instanceof FalhaWhatsappWeb
+        ? falha<T>(erro, codigoFalha, mensagemFalha)
+        : { ok: false as const, erro: { codigo: codigoFalha, mensagem: mensagemFalha } },
+    );
   operacaoWhatsapp = atual;
   try {
     return await atual;

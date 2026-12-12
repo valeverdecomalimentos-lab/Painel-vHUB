@@ -10,7 +10,11 @@ import { reconhecerConsultaFinanceira } from './enfileirar-consulta-financeira';
 import { criarContextoIaPedido } from './contexto-ia-pedido';
 import { possuiRestricaoSensivelPedido } from '@domains/atendimento/restricoes-pedido';
 import type { ConversaAtendimento } from '@domains/index';
-import { normalizarPedido, type PedidoAssistido } from '@domains/atendimento/pedido-assistido';
+import {
+  normalizarPedido,
+  itemEmMontagemPedido,
+  type PedidoAssistido,
+} from '@domains/atendimento/pedido-assistido';
 import type { ConfiguracaoAtendimentoLoja, TransacaoAtendimento } from '@contracts/index';
 import { aplicarPedidoRapido } from '@domains/atendimento/pedido-rapido';
 import { adicionarPratoPedido } from '@domains/atendimento/adicionar-prato-pedido';
@@ -165,7 +169,7 @@ function opcoesDaEtapa(
 ): readonly string[] {
   if (pedido.etapa === 'prato')
     return (pub.pratos ?? []).filter((p) => p.publicado).map((p) => p.nome);
-  const item = pedido.itens.at(-1);
+  const item = itemEmMontagemPedido(pedido);
   if (pedido.etapa === 'guarnicao') return item?.prato.opcoesGuarnicao ?? [];
   if (pedido.etapa === 'salada') return item?.prato.opcoesSalada ?? [];
   return pedido.etapa === 'formato' ? ['QT', 'EX', 'RF'] : [];

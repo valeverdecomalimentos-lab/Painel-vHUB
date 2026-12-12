@@ -16,6 +16,7 @@ import {
   conferirImpressoraSalva,
   FalhaImpressoraSalva,
   conferirContextoImpressao,
+  janelaPrincipalImpressao,
 } from './impressoras-disponiveis';
 
 type Contexto = Readonly<{
@@ -60,9 +61,7 @@ export function registrarImpressaoCardapio(
         );
         contexto.validarAtivo();
         if (!cardapioEstaVigente(publicacao, Date.now())) throw new Error('Publicação vencida.');
-        const pai = BrowserWindow.fromWebContents(evento.sender);
-        if (!pai || evento.senderFrame !== evento.sender.mainFrame)
-          throw new Error('Janela indisponível.');
+        const pai = janelaPrincipalImpressao(evento);
         const estado = await imprimirDocumento(documento, perfil.formatoImpressao, pai, {
           impressoraNome: perfil.impressoraNome,
           verificarAntesDeImprimir: () =>

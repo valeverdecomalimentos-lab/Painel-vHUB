@@ -1,3 +1,4 @@
+import { reverterTransacaoSqlite } from './ciclo-conexao-sqlite';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   configuracaoIaPedidoInicial,
@@ -128,7 +129,7 @@ export class IaPedidosSqlite {
       this.banco.exec('COMMIT');
       return reservada;
     } catch (erro) {
-      this.banco.exec('ROLLBACK');
+      reverterTransacaoSqlite(this.banco);
       throw erro;
     }
   }

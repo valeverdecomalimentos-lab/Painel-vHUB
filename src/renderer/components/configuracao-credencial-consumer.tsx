@@ -7,12 +7,14 @@ const ESTADO_INICIAL: EstadoConfiguracaoConsumer = {
   protecaoDisponivel: false,
 };
 
-export function ConfiguracaoCredencialConsumer(): React.JSX.Element {
-  const operacao = useCredencialConsumer();
+export function ConfiguracaoCredencialConsumer({
+  onSalvar,
+}: Readonly<{ onSalvar?: () => void }>): React.JSX.Element {
+  const operacao = useCredencialConsumer(onSalvar);
 
   return (
     <section className="mt-6 rounded-lg border border-border p-4">
-      <p className="text-sm font-medium">Credencial Firebird</p>
+      <p className="text-sm font-medium">Credencial Firebird personalizada</p>
       <DescricaoCofre />
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <CampoCredencial
@@ -70,8 +72,9 @@ export function ConfiguracaoCredencialConsumer(): React.JSX.Element {
 function DescricaoCofre(): React.JSX.Element {
   return (
     <p className="mt-1 text-sm text-muted-foreground">
-      A senha fica cifrada pelo Windows e só é entregue aos processos temporários de restauração e
-      leitura do backup.
+      Sem credencial personalizada, o vHUB tenta o padrão público do Firebird apenas na cópia
+      temporária do backup. Se a loja alterou a senha, informe-a aqui. A senha personalizada fica
+      cifrada pelo Windows.
     </p>
   );
 }
@@ -81,13 +84,13 @@ function EstadoCofre({
 }: Readonly<{ estado: EstadoConfiguracaoConsumer }>): React.JSX.Element {
   return (
     <p className="mt-3 text-xs text-muted-foreground">
-      Principal: {estado.principalConfigurada ? 'configurada' : 'não configurada'} · Fallback:{' '}
-      {estado.fallbackConfigurado ? 'configurado' : 'não configurado'}
+      Personalizada principal: {estado.principalConfigurada ? 'configurada' : 'não configurada'} ·
+      Fallback: {estado.fallbackConfigurado ? 'configurado' : 'não configurado'}
     </p>
   );
 }
 
-function useCredencialConsumer() {
+function useCredencialConsumer(onSalvar?: () => void) {
   const [estado, setEstado] = useState(ESTADO_INICIAL);
   const [usuarioPrincipal, setUsuarioPrincipal] = useState('SYSDBA');
   const [senhaPrincipal, setSenhaPrincipal] = useState('');
@@ -114,7 +117,10 @@ function useCredencialConsumer() {
         setEstado(resultado.valor);
         setSenhaPrincipal('');
         setSenhaFallback('');
-        setMensagem('Credenciais Consumer protegidas neste computador.');
+        onSalvar?.();
+        setMensagem(
+          'Credencial protegida. Se a pasta já estiver salva, a importação foi concluída.',
+        );
       } else setMensagem(resultado.erro.mensagem);
     } catch {
       setMensagem('Não foi possível salvar a credencial Consumer.');

@@ -6,7 +6,23 @@
 - **Evidência:** fluxo em produção do legado, analisado somente para leitura
 - **Limite:** nenhum backup real foi incluído no Git ou enviado para ferramentas externas
 
-## Objetivo
+## Seleção por consulta — fundação V2
+
+`FonteConsultaConsumer` declara loja, identificador da fonte, tipo, versão homologada do schema,
+finalidades e validade máxima. `criarSeletorFonteConsumer` centraliza a escolha para endereço
+cadastrado e catálogo. Cada resultado conserva consulta, origem e data efetiva, distinguindo
+encontrado, ausente, indisponível, vencido e incompatível. A validação dos dados encontrados
+pertence ao caso de uso e é obrigatória; financeiro permanece nas portas e regras existentes.
+
+Somente indisponibilidade explicitamente classificada permite consultar a contingência.
+Ausência, exclusão, identidade ambígua, schema divergente, data futura, fonte vencida e erro
+desconhecido bloqueiam o uso, mesmo com backup disponível. Contexto é revalidado antes e após
+a espera; mudança de loja ou revisão de identidade impede aplicar uma resposta antiga.
+
+O incremento possui contratos, seleção e fakes testados. Ainda não está conectado à interface,
+à projeção existente ou a um leitor Firebird vivo. Não altera o fluxo de importação atual.
+
+## Atualização por backup
 
 Preservar a atualização automática já usada na operação: cada loja informa sua própria pasta do
 Google Drive e o painel importa o backup válido mais recente. Quando uma leitura Firebird autorizada

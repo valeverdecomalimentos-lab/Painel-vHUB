@@ -5,15 +5,109 @@
 
 ## Checkpoint atual
 
-- Data: 2026-10-22
+- Data: 2026-12-12
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `O-13AS — pedido natural incremental e pagamento na retirada`
-- Último artefato produzido: ADR-0039, quantidade antecipada, observações negativas e dados locais fora da ordem
-- Objetivo ativo: `O-13K — entrada real do WhatsApp e resposta transacional`
-- Próximo objetivo menor: reabrir e ensaiar pedido inteiro e fragmentado, retirada sem pagamento e comanda no WhatsApp/papel
+- Último incremento implementado: `F4/F5 — origem e frescor de produtos e clientes Consumer`
+- Último artefato produzido: código, preço e estoque identificados como dados do backup importado
+- Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
+- Próximo objetivo menor: `conferir externalCode no cardápio exportado e preparar vínculo comercial`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
+
+## Checkpoint Consumer dados — 2026-12-12
+
+O manual oficial confirma que a API do Parceiro troca pedidos e não fornece consulta de produtos,
+estoque, clientes ou preços. A projeção local foi inspecionada somente por contagens: 664 produtos,
+400 contatos, última origem fechada. O serviço local estava escutando em `127.0.0.1:18167` e a base
+do parceiro tinha zero publicações. As telas de produtos e clientes agora mostram a data do backup e
+informam que são dados importados, não leituras ao vivo. O código do produto é rotulado como código
+do cadastro no backup; o `externalCode` depende de conferência na exportação oficial do cardápio.
+Nenhuma venda, credencial ou dado de cliente foi alterado nessa inspeção.
+O serviço local agora expõe contagens de chamadas autenticadas por rota durante a sessão para
+diagnóstico. Tentativas com resposta de erro entram na contagem; isso não prova aceite pelo PDV.
+`npm run verify` passou com 126 arquivos e 1.643 testes; nenhum pedido real foi publicado neste
+checkpoint.
+
+## Checkpoint F5 fila vazia — 2026-12-12
+
+O proprietário mostrou dois pedidos preparados no vHUB, restaurante e hortifruti, ausentes da fila
+do Consumer apesar das URLs e do token cadastrados. O pedido local não tem `externalCode`, preço,
+taxa e total conferidos; o atendimento não chama o publicador Consumer. A comanda aceita pela fila
+da impressora é independente da fila do PDV. Corrigidos os rótulos e alertas da tela para distinguir
+esses efeitos, sem publicar pedido real ou alterar dados financeiros. Próximo gate: vínculo de produtos,
+valores, pagamento e política de impressão com conferência antes de oferecer evento `PLC` ao PDV.
+`npm run verify` passou com 126 arquivos e 1.642 testes; o dev recebeu a atualização pela recarga
+do renderer. Nenhum instalador foi gerado neste incremento.
+
+## Checkpoint WhatsApp dev — 2026-12-12
+
+O QR real foi gerado no Electron com perfil temporário isolado, sem parear conta. A tela agora mostra
+falhas de conexão no próprio bloco do QR. O adapter classifica falhas conhecidas de navegador,
+perfil ocupado, permissão e rede com textos sanitizados; erro desconhecido não expõe a exceção bruta.
+Falhas de preparação no processo principal também retornam mensagem segura. A sessão LocalAuth não
+foi apagada ou migrada. `npm run verify` passou: 126 arquivos, 1.641 testes, arquitetura sem violação.
+O dev foi iniciado para ensaio assistido; nenhum instalador novo foi gerado.
+Pendente: ler QR com conta de teste própria, observar pronto/número, fechar e reabrir no mesmo perfil,
+confirmar restauração sem novo QR e realizar os casos P-03 a P-08 do piloto. Não afirmar persistência
+real antes desse ensaio no celular.
+
+## Checkpoint V2-F5 API local — 2026-12-11
+
+Data: 2026-12-11.
+Objetivo concluído: API de teste iniciada/parada pelo painel, restrita a `127.0.0.1:18167`.
+O operador copia as quatro URLs separadas e vê a última chamada autenticada sem expor token em log.
+Evidências: testes de token ausente, porta ocupada, consultas com e sem credencial, troca de loja,
+fila vazia, detalhe inexistente, parada e reabertura. Exemplo oficial do fornecedor confirma
+`GET /api/Order/{orderId}`; a URL base cadastrada precisa ser conferida no Consumer instalado.
+Validações: `npm run verify` aprovado com 126 arquivos e 1.638 testes; formatação, lint,
+tipos, arquitetura e Knip aprovados. `npm run dist -- --publish never` gerou o instalador
+NSIS local `Painel-vHUB-0.1.3-x64.exe`; 34 testes E2E no Electron aprovados.
+Nenhum pedido real foi enviado.
+Decisões abertas: Consumer e vHUB devem rodar no mesmo computador para o modo local. Compatibilidade
+da versão instalada, identidade legal/logo, publicação de pedido real e impressão ainda não aceitas.
+Próximo objetivo menor: testar “Validar e Salvar” no Consumer e o horário autenticado no painel;
+então resolver o vínculo comercial antes de publicar uma venda.
+Arquivos alterados: serviço local, IPC, tela, testes, documentação e grafo.
+
+## Checkpoint V2-F5 token — 2026-12-11
+
+Complemento de 11/12/2026: captura do Consumer Rede (CLIENTE) 16.0.3.7 recebida. A tela pede
+nome do parceiro, CNPJ, razão social, URL da logo, token e quatro URLs GET/POST. Matriz de campos
+e estado em `apiconsumer.md`; painel mostra os campos ainda indisponíveis sem sugerir URLs falsas.
+O botão “Validar e Salvar” e a fila real continuam sem ensaio. Nome do cliente e abertura de pedido
+no PDV exigem publicação de detalhe completo, aceite no Consumer e conferência operacional.
+
+Data: 2026-12-11.
+Objetivo concluído: emissão única de token do parceiro por loja ativa na seção Consumer do painel,
+com retorno pela ponte IPC validada. Token aparece somente na emissão; o banco guarda o verificador.
+Evidências: teste de duas lojas, reabertura e emissão concorrente na mesma loja. A transação recusa
+segunda emissão ativa, preservando o primeiro token. A tela informa que o serviço ainda está fechado.
+Validações: `npm run verify` passou com 125 arquivos e 1.634 testes; tipos, lint, arquitetura e Knip
+aprovados. Grafo de dependências regenerado; nenhum token real foi emitido neste trabalho.
+Decisões abertas: transporte e exposição do servidor, licença/capacidade da instalação, vínculo
+com pedido assistido, regras comerciais e impressão dependem dos gates F5/F6 e homologação real.
+Próximo objetivo menor: projetar a liberação de pedido com códigos e valores conferidos, sem
+publicação automática até fixar as regras comerciais e o responsável por cada efeito.
+Arquivos alterados: contrato, IPC, persistência da credencial existente, tela Consumer, testes e estado.
+
+## Checkpoint V2-F5 — 2026-12-11
+
+Data: 2026-12-11.
+Objetivo concluído: composição local das quatro operações da API do Parceiro com repositórios
+SQLite e simulador HTTP sintético, sem abrir o serviço no aplicativo.
+Evidências: publicação e evento duráveis, polling repetido com mesmos IDs, detalhe por loja,
+status duplicado e regressivo, ODR atendido, credencial revogada e reabertura da base. Campo
+interno `sequencia` retirado da resposta pública; falhas conhecidas traduzidas em 404/409.
+Validações: `npm run verify` passou na repetição, com 125 arquivos e 1.631 testes; formatação,
+lint, tipos, arquitetura e Knip aprovados. A primeira execução teve 1 timeout de 5 segundos em
+teste anterior do cofre Consumer sob carga; o arquivo isolado passou com 14 testes antes da
+repetição integral. Grafo de dependências regenerado.
+Decisões abertas: ativação, rede, licença/capacidade, parâmetros efetivos e comportamento da
+versão instalada exigem ensaio com Consumer real. Nenhuma credencial ou pedido real foi usado.
+Próximo objetivo menor: preparar diagnóstico e ativação segura, preservando serviço fechado até
+os gates F6; ensaiar o protocolo no PDV quando houver capacidade disponível.
+Arquivos alterados: composição, erros tipados, simulador e documentos de estado F5.
 
 ## Como retomar
 
@@ -24,6 +118,66 @@
 5. Executar o objetivo menor mais próximo que não tenha gatilho do §98.
 6. Validar o artefato, atualizar este checkpoint e o grafo.
 7. Parar ao concluir o objetivo menor; não acumular mudanças sem checkpoint.
+
+## Checkpoint V2-F1 — 2026-12-05
+
+Data: 2026-12-05.
+Objetivo concluído: proteção do contexto entregue pelo executor e bloqueio da instância após
+falha de reversão no núcleo SQLite. Plano de fundação F0–F6 em `apiconsumer.md`.
+Evidências: testes novos reproduziram escrita tardia e classificação incorreta antes da correção;
+contratos públicos, schema e políticas permanecem compatíveis. Alterações locais anteriores preservadas.
+Validações: 25 testes direcionados aprovados; `npm run verify` aprovado, com 109 arquivos/1417 testes.
+Formatação, lint, tipos, arquitetura (353 módulos/1321 dependências) e Knip aprovados; oito hints
+preexistentes de configuração não bloqueiam. Revisão dedicada sem bloqueios; ressalvas registradas
+na fundação F2/F3. Grafo DOT regenerado; 179 entidades/427 relações, sem duplicatas ou referências
+ausentes; build aprovado e diff sem erro de whitespace. Consulta ao CI pelo GitHub MCP retornou 404;
+sem validação remota. Sem novo E2E, commit ou publicação.
+Decisões abertas: exposição HTTP, token/rotação, regra de venda exportável e leitura viva continuam
+nos gates próprios; nenhuma delas é necessária para F1. Limites restantes registrados no dono da persistência.
+Próximo objetivo menor: F2, com falhas de rollback nos adapters auxiliares e fechamento durante fila ativa.
+Arquivos alterados: executor/contexto SQLite, regressões, plano Consumer, dono da persistência,
+contexto/checkpoint e grafo. Sem envio, impressão física, credencial ou acesso ao Consumer de produção.
+
+## Checkpoint V2-F2/F4/contratos F5 — 2026-12-09
+
+Ciclo SQLite com recuperação compartilhada, drenagem e admissão limitada; reserva protegida
+para recusa/intervenção e barreira de proatividade do ADR-0044. Seleção de fonte por finalidade,
+loja, origem, schema, data e identidade revalida antes/depois de espera, inclusive validador
+assíncrono. Contratos runtime do polling, detalhe, ODR e status existem com fixtures sintéticas.
+
+`npm run verify` passou: 120 arquivos, 1.620 testes, 376 módulos e 1.414 dependências sem
+violação. Knip mostrou oito sugestões de configuração preexistentes. Carga sintética de 1.536
+transações sem perda/repetição, com resultado em `docs/operations/carga-motor-sqlite.md`.
+Build e 34 testes Electron E2E passaram em 09/12/2026, com interface, quatro abas,
+acessibilidade, pedidos e configuração operacional sem efeitos externos reais.
+O seletor ainda não está composto com fontes reais. A API do Parceiro ainda não publica pedidos
+nem atende HTTP. Sem Premium, o fornecedor não permite testar a fila no PDV; essa limitação
+não impede implementação e simulador local, mas impede afirmar homologação real.
+
+## Checkpoint V2-F1A — 2026-12-06
+
+Data: 2026-12-06.
+Objetivo concluído: combinações individuais, orientação natural, novos pedidos separados e
+impressão automática opcional do ADR-0042; abas Cozinha, Conferência, Rascunhos e Histórico.
+Evidências: correções reproduzidas antes dos fixes incluem perda de negação, perda de escolhas
+ao dividir grupo, IA reduzindo combinações ou contornando esclarecimento, novo contexto cancelado
+por menu expirado e recebimento indevido após dúvida. Pendência agora persiste no reinício e bloqueia
+recebimento/produção até resolução explícita. Os módulos de domínio, aplicação, persistência,
+impressão e interface permanecem separados; contingência depende da capacidade e autorização.
+Validações: `npm run verify` aprovado com 113 arquivos/1484 testes; formatação, lint, tipos,
+arquitetura (364 módulos/1383 dependências) e Knip aprovados. Build e oito E2E Electron aprovados,
+incluindo quatro abas, aprovação, edição, recarga, cancelamento, identidade e ponte sandboxada.
+Revisões independentes encerraram os bloqueios reproduzidos; sem bloqueios conhecidos no escopo.
+Grafo DOT regenerado; grafo autoral com 186 entidades/439 relações, sem duplicatas ou referências
+ausentes. Diff sem erro de whitespace. As oito sugestões preexistentes do Knip não bloqueiam;
+avisos de anotação de dependência no build não alteraram o resultado.
+Decisões abertas: nenhuma para este incremento. Piloto no WhatsApp e no papel continua necessário;
+API oficial WhatsApp e integração Consumer completa seguem no plano, sem ativação por esta entrega.
+Próximo objetivo menor: F2 — revisar reversões dos adapters auxiliares e encerramento com fila ativa,
+com testes de recuperação antes de ampliar integrações externas.
+Arquivos alterados: montagem de quentinhas, orquestração/continuidade, contrato aditivo de pendência,
+filtro de conferência, regressões de domínio/aplicação/E2E, donos, ADR-0042, contexto/checkpoints e grafos.
+Nenhum envio, impressão física, credencial ou acesso ao Consumer de produção foi realizado.
 
 ## Objetivos pequenos
 

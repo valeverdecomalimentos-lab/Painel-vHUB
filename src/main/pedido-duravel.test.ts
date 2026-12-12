@@ -128,7 +128,7 @@ describe('Pedido e outbox na mesma transação', () => {
       expect(await atual.listarPedidos('loja', { grupo: 'cozinha' })).toEqual([]);
       await receber('Sem salada', 'salada');
       await receber('entrega', 'modalidade');
-      const pedido = (await atual.listarPedidos('loja', { grupo: 'cozinha' }))[0]!.pedido;
+      const pedido = (await atual.listarPedidos('loja', { grupo: 'conferencia' }))[0]!.pedido;
       expect(pedido).toMatchObject({
         recebidoNaPrevia: true,
         modalidade: 'entrega',
@@ -186,6 +186,9 @@ describe('Pedido e outbox na mesma transação', () => {
         ],
       });
       expect((await receber.executar(entrada('retirada na loja', 'retirada-norma'))).ok).toBe(true);
+      expect(await atual.listarPedidos('loja', { grupo: 'cozinha' })).toEqual(
+        await atual.listarPedidos('loja'),
+      );
       const pedido = (await atual.listarPedidos('loja', { grupo: 'cozinha' }))[0]!.pedido;
       expect(pedido).toMatchObject({
         recebidoNaPrevia: true,
@@ -832,7 +835,7 @@ describe('IA governada com SQLite real e provedor simulado', () => {
     pedido = (await atual.listarPedidos('loja'))[0]!.pedido;
     expect(pedido.etapa).toBe('modalidade');
     expect((await receber.executar(entrada('entrega', 'nhoque-entrega'))).ok).toBe(true);
-    expect((await atual.listarPedidos('loja', { grupo: 'cozinha' }))[0]!.pedido).toMatchObject({
+    expect((await atual.listarPedidos('loja', { grupo: 'conferencia' }))[0]!.pedido).toMatchObject({
       recebidoNaPrevia: true,
       endereco: 'Rua Sintética, 10',
       formaPagamento: 'dinheiro',

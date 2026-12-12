@@ -43,12 +43,14 @@ function Cabecalho({
       ? 'Consultando a projeção local...'
       : lista.snapshot === null
         ? 'Nenhum snapshot Consumer foi importado nesta loja.'
-        : `${String(lista.registros.length)} produtos · importado em ${formatarData(lista.snapshot.importadoEm)} · checksum ${lista.snapshot.checksumAbreviado}…`;
+        : `${String(lista.registros.length)} produtos · backup de ${lista.snapshot.backupEm ? formatarData(lista.snapshot.backupEm) : 'data não informada'} · importado em ${formatarData(lista.snapshot.importadoEm)} · checksum ${lista.snapshot.checksumAbreviado}…`;
   return (
     <div className="cabecalho-operacional">
       <h2 className="text-xl font-semibold">Produtos e estoque</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Catálogo reutilizável pelo atendimento, cardápio, campanhas e sugestões de venda.
+        Preço e estoque do último backup importado; não são consultas ao vivo. O código de cadastro
+        abaixo precisa ser conferido com o externalCode da exportação do cardápio antes de publicar
+        pedidos. No Consumer: APPS → Pedidos Online → Exportar Cardápio.
       </p>
       <p className="mt-3 text-xs text-muted-foreground">{texto}</p>
     </div>
@@ -81,8 +83,8 @@ function TabelaProdutos({
           <tr>
             <th className="p-3">Produto</th>
             <th className="p-3">Categoria</th>
-            <th className="p-3">Preço</th>
-            <th className="p-3">Estoque</th>
+            <th className="p-3">Preço no backup</th>
+            <th className="p-3">Estoque no backup</th>
             <th className="p-3">Situação</th>
           </tr>
         </thead>
@@ -91,7 +93,7 @@ function TabelaProdutos({
             <tr className="border-b border-border last:border-0" key={produto.id}>
               <td className="p-3 font-medium">
                 {produto.nome}
-                <span className="ml-2 text-xs">#{produto.id}</span>
+                <span className="ml-2 text-xs">Código de cadastro #{produto.id}</span>
               </td>
               <td className="p-3">{produto.categoria ?? 'Sem categoria'}</td>
               <td className="p-3">{formatarMoeda(produto.precoVenda)}</td>

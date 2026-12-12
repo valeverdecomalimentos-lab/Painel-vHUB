@@ -1,3 +1,4 @@
+import { reverterTransacaoSqlite } from './ciclo-conexao-sqlite';
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import type { EntradaImpressaoPedido } from '@contracts/pedidos-atendimento';
@@ -5,6 +6,9 @@ import type { RegistroImpressaoPedido, ControleProducaoPedido } from '@contracts
 import { validarPedidoAssistido } from '@domains/atendimento/pedido-assistido';
 import { PedidosAtendimentoSqlite } from './pedidos-atendimento-sqlite';
 import { TransacaoAtendimentoSqlite } from './transacao-atendimento-sqlite';
+
+import { pedidoPermiteImpressaoAutomatica } from '@domains/atendimento/impressao-automatica-pedido';
+import { PerfilLojaSqlite } from './perfil-loja-sqlite';
 
 class ProducaoPedidosSqlite {
   constructor(private readonly banco: DatabaseSync) {}
@@ -16,14 +20,26 @@ class ProducaoPedidosSqlite {
       CREATE INDEX IF NOT EXISTS impressoes_pedidos_por_pedido ON impressoes_pedidos(loja_id,pedido_id,estado);
       UPDATE impressoes_pedidos SET estado='indeterminada' WHERE estado='reservada';`);
   }
-  reservar(lojaId: string, entrada: EntradaImpressaoPedido): RegistroImpressaoPedido {
+  reservar(
+    lojaId: string,
+    entrada: EntradaImpressaoPedido,
+    automatica?: Readonly<{ impressoraNome: string }>,
+  ): RegistroImpressaoPedido {
     const atual = new PedidosAtendimentoSqlite(this.banco).obter(lojaId, entrada.id);
     if (atual?.pedido.revisao !== entrada.revisao || atual.concluidoEmMs !== undefined)
       throw new Error('Pedido alterado antes da impressão.');
     if (atual.pedido.requerAtendente)
       throw new Error('Confira a solicitação do cliente antes de imprimir.');
+    if (automatica) this.conferirAutomatica(lojaId, atual.pedido, automatica.impressoraNome);
     this.conferirEntradas(lojaId, atual.contatoId);
     if (this.emAndamento(lojaId, entrada.id)) throw new Error('Impressão já iniciada.');
+    if (
+      automatica &&
+      this.banco
+        .prepare('SELECT 1 FROM impressoes_pedidos WHERE loja_id=? AND pedido_id=? LIMIT 1')
+        .get(lojaId, entrada.id)
+    )
+      throw new Error('O pedido já possui uma tentativa de impressão; confira manualmente.');
     const token = randomUUID();
     this.banco
       .prepare('INSERT INTO impressoes_pedidos VALUES (?,?,?,?,?,?,?)')
@@ -36,7 +52,7 @@ class ProducaoPedidosSqlite {
         Date.now(),
         JSON.stringify(atual.pedido),
       );
-    return { token, lojaId, pedidoId: entrada.id };
+    return { token, lojaId, pedidoId: entrada.id, ...(automatica ? { automatica: true } : {}) };
   }
   emAndamento(loja: string, pedido: string): boolean {
     return !!this.banco
@@ -44,6 +60,20 @@ class ProducaoPedidosSqlite {
         "SELECT 1 FROM impressoes_pedidos WHERE loja_id=? AND pedido_id=? AND estado='reservada' LIMIT 1",
       )
       .get(loja, pedido);
+  }
+
+  private conferirAutomatica(
+    loja: string,
+    pedido: Parameters<typeof pedidoPermiteImpressaoAutomatica>[0],
+    impressora: string,
+  ): void {
+    const perfil = new PerfilLojaSqlite(this.banco).obter(loja);
+    if (
+      !pedidoPermiteImpressaoAutomatica(pedido) ||
+      !perfil.impressaoAutomaticaPedidos ||
+      perfil.impressoraNome !== impressora
+    )
+      throw new Error('O pedido ou a política de impressão automática mudou.');
   }
   private conferirEntradas(loja: string, contato: string): void {
     const pendente = this.banco
@@ -91,9 +121,7 @@ class ProducaoPedidosSqlite {
         producaoEmMs: agora,
       },
       {
-        acao: 'imprimir',
-        origem: 'operador_local',
-        motivo: 'Impressão aceita pelo Windows; enviado para produção.',
+        ...movimentoImpressao(registro),
       },
     );
     if (!sessaoCanalId) return undefined;
@@ -134,9 +162,19 @@ export function criarControleProducaoPedidos(
           banco.exec('COMMIT');
           return correlacao;
         } catch (erro) {
-          banco.exec('ROLLBACK');
+          reverterTransacaoSqlite(banco);
           throw erro;
         }
       }),
+  };
+}
+
+function movimentoImpressao(registro: RegistroImpressaoPedido) {
+  return {
+    acao: 'imprimir' as const,
+    origem: registro.automatica ? ('automacao_local' as const) : ('operador_local' as const),
+    motivo: registro.automatica
+      ? 'Impressão automática autorizada pela loja e aceita pelo Windows.'
+      : 'Impressão aceita pelo Windows; enviado para produção.',
   };
 }

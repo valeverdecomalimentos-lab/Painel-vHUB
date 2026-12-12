@@ -149,6 +149,17 @@ const apiTeste: PainelApi = {
     aoMudarStatus: () => () => undefined,
   },
   consumer: {
+    estadoParceiro: () =>
+      Promise.resolve({ ok: true, valor: { configurada: false, revogada: false } }),
+    emitirTokenParceiro: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Emissão indisponível no teste de renderer.' },
+      }),
+    servicoParceiro: () => Promise.resolve({ ok: true, valor: { ativo: false, urls: null } }),
+    iniciarServicoParceiro: () =>
+      Promise.resolve({ ok: false, erro: { codigo: 'TESTE', mensagem: 'Serviço indisponível.' } }),
+    pararServicoParceiro: () => Promise.resolve({ ok: true, valor: { ativo: false, urls: null } }),
     monitoramento: () =>
       Promise.resolve({
         ok: true,

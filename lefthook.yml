@@ -24,13 +24,13 @@ pre-commit:
 pre-push:
   parallel: false
   commands:
-    typecheck:
-      run: npm run typecheck
-    arch:
-      # §10: a barreira arquitetural não é opcional.
-      run: npm run arch:check
-    test:
-      run: npm run test
+    verify:
+      run: npm run verify
+
+post-commit:
+  commands:
+    push-validated:
+      run: node scripts/push-validated.mjs
 
 commit-msg:
   commands:

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PersistenciaAtendimentoSqlite } from '@infrastructure/persistencia';
-import { criarPedidoAssistido } from '@domains/atendimento/pedido-assistido';
+import { criarPedidoAssistido, type PedidoAssistido } from '@domains/atendimento/pedido-assistido';
 import { dataOperacionalAtendimento } from '@domains/atendimento/publicacao-cardapio';
 import type { EntradaEdicaoPedido } from '@contracts/gestao-pedidos-atendimento';
 import type { MensagemSaidaAtendimento } from '@contracts/index';
@@ -83,10 +83,12 @@ function edicao(pedido: Awaited<ReturnType<typeof preparar>>['pedido']): Entrada
 }
 it('cozinha filtra antes do limite e rascunhos omitem conversas sem itens', async () => {
   const { atual, pedido } = await preparar();
+  await atual.revisarPedido('loja', { id: pedido.id, revisao: pedido.revisao, acao: 'aprovar' });
   for (let indice = 0; indice < 105; indice += 1) {
     const rascunho = {
       ...pedido,
       id: `rascunho-${String(indice)}`,
+      itens: pedido.itens.map((item) => ({ ...item, observacoes: '' })),
       estado: 'rascunho' as const,
       atualizadoEmMs: pedido.atualizadoEmMs + indice + 1,
       modalidade: null,
@@ -123,6 +125,127 @@ it('cozinha filtra antes do limite e rascunhos omitem conversas sem itens', asyn
   ).toHaveLength(5);
   expect(await atual.listarPedidos('outra', { grupo: 'cozinha' })).toEqual([]);
 });
+it('migra o índice sem apagar compras e mantém somente um rascunho por contato após reinício', async () => {
+  const { atual, pedido } = await preparar();
+  atual.fechar();
+  persistencia = undefined;
+  const caminho = join(pasta, 'teste.sqlite');
+  const antiga = new DatabaseSync(caminho);
+  try {
+    antiga.exec(`DROP INDEX pedidos_atendimento_rascunho_idx;
+      CREATE UNIQUE INDEX pedidos_atendimento_ativo_idx
+      ON pedidos_atendimento(loja_id,contato_id) WHERE estado IN ('rascunho','aguardando_revisao')`);
+  } finally {
+    antiga.close();
+  }
+  let reaberta = new PersistenciaAtendimentoSqlite(caminho);
+  persistencia = reaberta;
+  const segundo: PedidoAssistido = {
+    ...pedido,
+    id: 'segunda-compra',
+    recebidoNaPrevia: true,
+    atualizadoEmMs: pedido.atualizadoEmMs + 10,
+  };
+  const rascunho: PedidoAssistido = {
+    ...pedido,
+    id: 'terceira-compra',
+    estado: 'rascunho',
+    atualizadoEmMs: pedido.atualizadoEmMs - 1,
+  };
+  for (const registro of [segundo, rascunho])
+    expect((await reaberta.executar((t) => t.salvarPedido!('loja', contato, registro))).ok).toBe(
+      true,
+    );
+  expect(await reaberta.executar((t) => t.obterPedidoAtivo!('loja', contato))).toMatchObject({
+    ok: true,
+    value: { id: rascunho.id },
+  });
+  expect(
+    (
+      await reaberta.executar((t) =>
+        t.salvarPedido!('loja', contato, { ...rascunho, id: 'rascunho-duplicado' }),
+      )
+    ).ok,
+  ).toBe(false);
+  expect(
+    (
+      await reaberta.executar((t) =>
+        t.salvarPedido!('loja', contato, {
+          ...segundo,
+          id: rascunho.id,
+          revisao: 1,
+          atualizadoEmMs: segundo.atualizadoEmMs + 10,
+        }),
+      )
+    ).ok,
+  ).toBe(true);
+  reaberta.fechar();
+  reaberta = new PersistenciaAtendimentoSqlite(caminho);
+  persistencia = reaberta;
+  expect((await reaberta.listarPedidos('loja')).map((item) => item.pedido.id).toSorted()).toEqual(
+    [pedido.id, segundo.id, rascunho.id].toSorted(),
+  );
+  expect(await reaberta.executar((t) => t.obterPedidoAtivo!('loja', contato))).toMatchObject({
+    ok: true,
+    value: { id: rascunho.id },
+  });
+  expect((await reaberta.obterPedido('loja', pedido.id))?.pedido).toEqual(pedido);
+});
+
+it('separa cozinha, conferência, montagem e histórico sem ocultar solicitação livre', async () => {
+  const { atual, pedido } = await preparar();
+  const pronto = { ...pedido, itens: pedido.itens.map((item) => ({ ...item, observacoes: '' })) };
+  const registros: PedidoAssistido[] = [
+    {
+      ...pronto,
+      id: 'pronto',
+      solicitacaoInicial: 'Uma quentinha de bisteca com aipim e salada verde',
+    },
+    { ...pronto, id: 'rascunho', estado: 'rascunho', modalidade: null, formaPagamento: null },
+    { ...pronto, id: 'duvida', requerAtendente: true },
+    {
+      ...criarPedidoAssistido('livre', pedido.dataCardapio, pedido.atualizadoEmMs),
+      setor: 'a_definir',
+      etapa: 'setor',
+      solicitacaoInicial: 'Quero aquele almoço que pedi na semana passada',
+    },
+    {
+      ...pronto,
+      id: 'hortifruti',
+      setor: 'hortifruti',
+      itens: [],
+      listaHortifruti: '2 bananas e 1 mamão',
+    },
+    { ...pronto, id: 'cancelado', estado: 'cancelado' },
+  ];
+  for (const registro of registros)
+    expect((await atual.executar((t) => t.salvarPedido!('loja', registro.id, registro))).ok).toBe(
+      true,
+    );
+  const grupos = ['cozinha', 'conferencia', 'rascunhos', 'concluidos'] as const;
+  const resultados = await Promise.all(
+    grupos.map(async (grupo) =>
+      (await atual.listarPedidos('loja', { grupo })).map((i) => i.pedido.id),
+    ),
+  );
+  expect(resultados[0]).toEqual(['pronto']);
+  expect(resultados[1]?.toSorted()).toEqual(
+    ['duvida', 'hortifruti', 'livre', pedido.id].toSorted(),
+  );
+  expect(resultados[2]).toEqual(['rascunho']);
+  expect(resultados[3]).toEqual(['cancelado']);
+  const identificadores = resultados.flat();
+  expect(new Set(identificadores).size).toBe(identificadores.length);
+  expect(await atual.listarPedidos('outra', { grupo: 'conferencia' })).toEqual([]);
+  await atual.revisarPedido('loja', { id: pedido.id, revisao: pedido.revisao, acao: 'aprovar' });
+  expect(
+    (await atual.listarPedidos('loja', { grupo: 'cozinha' })).map((i) => i.pedido.id),
+  ).toContain(pedido.id);
+  expect(
+    (await atual.listarPedidos('loja', { grupo: 'conferencia' })).map((i) => i.pedido.id),
+  ).not.toContain(pedido.id);
+});
+
 it('libera rascunho incompleto por decisão humana, preserva pendências e pausa o bot sem enviar', async () => {
   const { atual, pedido } = await preparar();
   const parcial = {

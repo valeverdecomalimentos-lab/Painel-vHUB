@@ -29,6 +29,11 @@ import type {
 import type { ConfiguracaoMonitorConsumer, EstadoMonitorConsumer } from './monitoramento-consumer';
 import type { EntradaCredencialIa, EstadoConfiguracaoIa, ProvedorIa } from './configuracao-ia';
 import type {
+  EstadoCredencialParceiroConsumer,
+  EmissaoCredencialParceiroConsumer,
+  EstadoServicoParceiroConsumer,
+} from './configuracao-parceiro-consumer';
+import type {
   EntradaConfiguracaoAtendimento,
   EstadoConfiguracaoAtendimento,
   ImagemCardapioImportada,
@@ -115,6 +120,11 @@ export type PainelApi = Readonly<{
     aoMudarStatus: (ouvinte: (status: StatusWhatsapp) => void) => () => void;
   }>;
   consumer: Readonly<{
+    estadoParceiro: () => Promise<ResultadoOperacao<EstadoCredencialParceiroConsumer>>;
+    emitirTokenParceiro: () => Promise<ResultadoOperacao<EmissaoCredencialParceiroConsumer>>;
+    servicoParceiro: () => Promise<ResultadoOperacao<EstadoServicoParceiroConsumer>>;
+    iniciarServicoParceiro: () => Promise<ResultadoOperacao<EstadoServicoParceiroConsumer>>;
+    pararServicoParceiro: () => Promise<ResultadoOperacao<EstadoServicoParceiroConsumer>>;
     monitoramento: () => Promise<ResultadoOperacao<EstadoMonitorConsumer>>;
     salvarMonitoramento: (
       entrada: ConfiguracaoMonitorConsumer,

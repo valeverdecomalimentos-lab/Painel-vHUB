@@ -32,7 +32,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  artifactName: Painel-vHUB-${version}-${arch}.${ext}
   # §17/§16 ASSINATURA DE CÓDIGO — ver ADR-0003. Sem certificado, o SmartScreen
   # avisa o usuário a cada instalação. Preencher quando o certificado existir:
   # signtoolOptions:

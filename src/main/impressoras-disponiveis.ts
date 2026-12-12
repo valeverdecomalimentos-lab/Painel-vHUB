@@ -27,7 +27,12 @@ export class FalhaImpressoraSalva extends Error {
 }
 export function janelaPrincipalImpressao(evento: IpcMainInvokeEvent): BrowserWindow {
   const pai = BrowserWindow.fromWebContents(evento.sender);
-  if (!pai || pai.isDestroyed() || evento.senderFrame !== evento.sender.mainFrame)
+  if (
+    !pai ||
+    !(pai instanceof BrowserWindow) ||
+    pai.isDestroyed() ||
+    evento.senderFrame !== evento.sender.mainFrame
+  )
     throw new Error('Janela indisponível.');
   return pai;
 }

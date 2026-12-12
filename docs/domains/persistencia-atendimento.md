@@ -62,6 +62,40 @@ ser aditiva, possuir teste de reinício e preservar o último banco íntegro.
 
 ## Fluxo transacional
 
+### Limite do contexto e falha de reversão — fundação V2
+
+O contexto `TransacaoAtendimento` entregue por `PersistenciaAtendimentoSqlite.executar` só pode
+ser utilizado durante o callback. O executor o encerra em `finally`, após commit ou tentativa
+de rollback. Leitura e escrita posteriores falham antes de acessar a conexão, inclusive quando
+o callback guarda um método com `bind` e tenta usá-lo durante outra transação.
+
+O núcleo verifica `isOpen` e `isTransaction` antes da reversão. Ausência de transação após uma
+reversão automática não é falha. Se a reversão não puder ser concluída, a instância marca a
+conexão como comprometida e bloqueia as próximas operações da fila, incluindo as já enfileiradas.
+`executar` conserva o código de erro e retorna `recuperavel: false`; os demais métodos rejeitam
+com mensagem sanitizada. A recuperação exige fechar e reabrir a base; não há reconexão automática.
+Não expor o erro bruto do banco, que pode conter dados privados.
+
+Regressões cobrem commit, rollback, método retido, falha de commit com e sem transação ainda
+aberta, reversão malsucedida, fila bloqueada e reabertura sem persistir o evento não confirmado.
+O schema e as políticas de envio/financeiro não mudam neste incremento.
+
+Essa proteção não constitui isolamento de código hostil nem sandbox de plugins. A fundação F2
+estende a mesma marca de conexão comprometida aos adapters de continuidade, conversa, IA,
+pausa humana, pedidos, perfil e produção. Falha de reversão em qualquer deles impede reutilizar
+a conexão pelo núcleo ou por outro adapter; mensagens públicas permanecem sanitizadas.
+
+`encerrar()` interrompe a admissão e drena o trabalho aceito antes de fechar. Chamadas repetidas
+compartilham o encerramento. `fechar()` continua disponível quando o ciclo está ocioso e recusa
+fechar durante operação ativa ou pendente. O teardown aguarda a drenagem. Callback sem término
+ainda pode bloquear o gravador: timeout não cancela seu trabalho e não autoriza liberar a conexão.
+
+O ciclo registra contadores, espera e execução sem conteúdo de pedidos. A admissão tem limite
+explícito, incluindo operação ativa e pendentes; saturação recusa a entrada sem executar o callback.
+O [ensaio de carga](../operations/carga-motor-sqlite.md) mede a primeira referência sintética.
+Medição ponta a ponta e demais limites continuam na
+[fundação V2](../../apiconsumer.md#0-fundação-v2-antes-da-ampliação-das-integrações).
+
 ```mermaid
 sequenceDiagram
   participant Canal as Evento normalizado
@@ -82,6 +116,18 @@ sequenceDiagram
 ```
 
 ## Limites e próxima fatia
+
+O [ADR-0042](../decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md) permite
+vários pedidos recebidos de um contato, com somente um rascunho em montagem. O índice exclusivo
+de rascunhos é criado antes da retirada da restrição antiga sobre rascunhos/recebidos. A leitura
+prioriza o rascunho e depois o recebido mais recente. Reabertura preserva pedidos e revisões;
+um novo pedido não cancela, aprova ou encerra o anterior implicitamente. Downgrade que exija a
+restrição antiga pode falhar e precisa de ensaio em cópia antes de qualquer troca de versão.
+
+`itemEmMontagem`, `tentativasSemAvanco` e `esclarecimentoPendente` são metadados opcionais do JSON validado. Ausência
+preserva o significado anterior; não há reprocessamento de históricos. A reserva de impressão
+automática reconfere perfil, destino e revisão na fila SQLite, e uma tentativa anterior impede
+repetição automática. Auditoria distingue `automacao_local` de ações do funcionário.
 
 O [ADR-0023](../decisions/0023-reinicio-menu-e-continuidade-ia.md) acrescenta ciclos, sequência de
 chegada, esperas e auditoria mínima. MENU, retomada e Assumir invalidam pendentes reativas anteriores

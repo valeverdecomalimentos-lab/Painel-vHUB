@@ -24,10 +24,13 @@ cancelamento/conclusão por botão, sem caixas de seleção repetidas.
 
 ## Decisão
 
+O ADR-0041 substitui somente a exigência de credencial salva e a vedação da tentativa padrão na
+restauração isolada. As demais regras desta decisão continuam válidas.
+
 Na abertura, o vHUB tenta baixar, validar, restaurar isoladamente, extrair e projetar o backup da
-loja ativa quando houver pasta Drive e credencial Firebird protegida já salvas. A credencial fica no
-`safeStorage` do Windows; não há senha padrão embutida, registro em log ou retorno pela interface.
-Sem configuração completa, a abertura apenas mantém a verificação de metadados. Erro, troca da loja
+loja ativa quando houver pasta Drive salva. O ADR-0041 permite a credencial padrão pública somente
+na cópia temporária; credenciais personalizadas ficam no `safeStorage` do Windows. Não há registro
+de senha em log nem retorno pela interface. Sem pasta, não há importação. Erro, troca da loja
 ativa ou arquivo inválido preservam o último snapshot fechado e geram aviso sem detalhes sensíveis.
 Não há conexão, escuta ou gravação no Firebird de produção.
 

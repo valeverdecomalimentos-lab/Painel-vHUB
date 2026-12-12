@@ -1,5 +1,9 @@
 # ADR-0037 — Cozinha após montagem e várias quentinhas
 
+> O [ADR-0042](0042-pedidos-individuais-conversa-e-impressao-automatica.md) refina as abas,
+> admite combinações explícitas na mesma mensagem e autoriza impressão automática condicionada.
+> As demais garantias desta decisão permanecem vigentes.
+
 - **Status:** aceito pelo proprietário nesta sessão
 - **Data:** 2026-10-20
 - **Dono:** Pedidos assistidos

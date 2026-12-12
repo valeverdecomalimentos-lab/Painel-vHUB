@@ -18,7 +18,7 @@ import {
 
 it('consulta antiga é compatível e cursor é estrito, sem loja ou autoridade financeira', () => {
   expect(validarConsultaPedidos(undefined)).toEqual({ grupo: 'todos' });
-  for (const grupo of ['cozinha', 'rascunhos'])
+  for (const grupo of ['cozinha', 'conferencia', 'rascunhos'])
     expect(validarConsultaPedidos({ grupo })).toEqual({ grupo });
   expect(
     validarConsultaPedidos({ grupo: 'abertos', antesDe: { id: 'p', atualizadoEmMs: 10 } }),
@@ -53,6 +53,8 @@ it('histórico rejeita campos extras, instante divergente e tamanho acima do lim
   const pedido = criarPedidoAssistido('p', '2026-10-11', 10);
   const movimento = { acao: 'criado', origem: 'cliente', motivo: '', registradoEmMs: 10, pedido };
   expect(validarHistoricoPedido([movimento])).toEqual([movimento]);
+  const automatico = { ...movimento, acao: 'imprimir', origem: 'automacao_local' };
+  expect(validarHistoricoPedido([automatico])).toEqual([automatico]);
   expect(() => validarHistoricoPedido([{ ...movimento, registradoEmMs: 11 }])).toThrow();
   expect(() => validarHistoricoPedido([{ ...movimento, chave: 'segredo-sintetico' }])).toThrow();
   expect(() => validarHistoricoPedido(Array.from({ length: 201 }, () => movimento))).toThrow();

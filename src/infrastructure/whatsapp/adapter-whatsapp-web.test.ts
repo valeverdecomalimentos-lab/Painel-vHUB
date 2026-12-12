@@ -144,6 +144,38 @@ afterEach(() => {
 });
 
 describe('AdapterWhatsappWeb', () => {
+  it('explica sessão ocupada sem expor a falha bruta do navegador', async () => {
+    const cliente = new ClienteWhatsappFake();
+    cliente.inicializar.mockRejectedValueOnce(
+      Object.assign(new Error('SingletonLock em C:/dados/segredo'), { code: 'EBUSY' }),
+    );
+    const { adapter } = criarCenario({ cliente });
+
+    await adapter.iniciar();
+    await vi.waitFor(() => {
+      expect(adapter.consultarStatus().estado).toBe('falhou');
+    });
+
+    expect(adapter.consultarStatus().erro).toMatch(/sessão local.*em uso/iu);
+    expect(JSON.stringify(adapter.consultarStatus())).not.toContain('segredo');
+    await adapter.encerrar();
+  });
+
+  it('mostra orientação segura quando a inicialização rejeita erro desconhecido', async () => {
+    const cliente = new ClienteWhatsappFake();
+    cliente.inicializar.mockRejectedValueOnce(new Error('cookie=segredo-da-sessão'));
+    const { adapter } = criarCenario({ cliente });
+
+    await adapter.iniciar();
+    await vi.waitFor(() => {
+      expect(adapter.consultarStatus().estado).toBe('falhou');
+    });
+
+    expect(adapter.consultarStatus().erro).toMatch(/Chrome ou Edge, internet/);
+    expect(JSON.stringify(adapter.consultarStatus())).not.toContain('segredo-da-sessão');
+    await adapter.encerrar();
+  });
+
   it('reconfere prazo após carregar a imagem e não envia cardápio vencido durante a leitura', async () => {
     const { adapter, cliente, avancarRelogio } = criarCenario();
     await deixarPronto(adapter, cliente);

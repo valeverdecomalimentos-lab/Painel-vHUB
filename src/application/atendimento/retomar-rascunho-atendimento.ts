@@ -48,9 +48,7 @@ export async function retomarOuResponderDuvida(
   if (entrada.temConsultaProduto) return undefined;
   if (e.conteudo.tipo === 'texto' && resolverOpcaoMenu(e.conteudo.texto) === 'cardapio')
     return undefined;
-  return (await enfileirarDuvidaAtendimento(t, e))
-    ? ('orientacao_enfileirada' as const)
-    : undefined;
+  return enfileirarDuvidaAtendimento(t, e, entrada.config, entrada.agora);
 }
 async function executarRetomadaRascunho(
   t: TransacaoAtendimento,
