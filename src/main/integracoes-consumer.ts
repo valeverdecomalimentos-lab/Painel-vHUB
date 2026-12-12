@@ -60,6 +60,7 @@ import {
   caminhoBancoParceiroConsumer,
 } from './servico-parceiro-consumer-local';
 import { registrarServicoParceiroConsumer } from './registrar-servico-parceiro-consumer';
+import { registrarCatalogoConsumer } from './registrar-catalogo-consumer';
 import {
   CONSUMER_PARCEIRO_ESTADO,
   CONSUMER_PARCEIRO_EMITIR,
@@ -135,6 +136,9 @@ export class IntegracoesConsumer {
   }
   registrar(): void {
     this.registrarParceiro();
+    registrarCatalogoConsumer(this.diretorioUsuario, this.contexto, (operacao) =>
+      this.executar(operacao),
+    );
     ipcMain.handle(MONITOR_CONSUMER_OBTER, () => this.executar(() => this.estadoMonitor()));
     ipcMain.handle(MONITOR_CONSUMER_SALVAR, async (_evento, valor: unknown) => {
       const salvo = await this.executar(async () => {

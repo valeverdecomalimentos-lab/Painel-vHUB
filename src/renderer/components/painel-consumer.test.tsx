@@ -57,6 +57,22 @@ it('mostra o token do parceiro uma vez e informa que os pedidos ainda não estã
   expect(screen.getByText('As URLs aparecem após iniciar a API local.')).toBeVisible();
 });
 
+it('importa o cardápio exportado e mostra a origem dos preços e códigos', async () => {
+  const importar = vi.spyOn(window.painel.consumer, 'importarCatalogo').mockResolvedValue({
+    ok: true,
+    valor: {
+      quantidadeProdutos: 516,
+      importadoEm: '2026-12-12T12:35:00.000Z',
+      sha256: 'a'.repeat(64),
+    },
+  });
+  render(<PainelConsumer />);
+  fireEvent.click(screen.getByRole('button', { name: 'Importar planilha .xlsx do Consumer' }));
+  expect(importar).toHaveBeenCalledOnce();
+  expect(await screen.findByText(/516 produtos · importado em/)).toBeVisible();
+  expect(screen.getByText(/Preços e códigos vêm da planilha exportada/)).toBeVisible();
+});
+
 it('apresenta as quatro URLs locais somente depois de iniciar o serviço', async () => {
   vi.spyOn(window.painel.consumer, 'estadoParceiro').mockResolvedValue({
     ok: true,

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import type {
   EstadoCredencialParceiroConsumer,
   EstadoServicoParceiroConsumer,
 } from '@contracts/configuracao-parceiro-consumer';
+import { CatalogoParceiroConsumer } from './catalogo-parceiro-consumer';
 
 export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
   const { estado, token, ocupado, mensagem, emitir } = useConfiguracaoParceiroConsumer();
@@ -23,6 +24,7 @@ export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
         permanecerá vazia até a publicação comercial ser implementada e homologada.
       </p>
       <CamposConfiguracaoConsumer />
+      <CatalogoParceiroConsumer />
       <p className="mt-3 text-sm" aria-live="polite">
         {estado === null
           ? 'Consultando configuração...'

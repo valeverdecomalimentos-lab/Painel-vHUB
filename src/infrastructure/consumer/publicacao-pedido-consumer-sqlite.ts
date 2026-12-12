@@ -112,6 +112,14 @@ export class PublicacaoPedidoConsumerSqlite implements RepositorioPublicacaoCons
     });
   }
 
+  consultarLocal(lojaId: string, pedidoLocalId: string): Promise<PublicacaoPedidoConsumer | null> {
+    return this.ciclo.executar(() => {
+      if (!lojaId || !pedidoLocalId) throw new Error('Consulta inválida.');
+      const linha = this.buscarLocal(lojaId, pedidoLocalId);
+      return Promise.resolve(linha ? this.converter(linha) : null);
+    });
+  }
+
   listarEventos(
     lojaId: string,
     limite: number,

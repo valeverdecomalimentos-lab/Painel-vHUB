@@ -149,6 +149,22 @@ const apiTeste: PainelApi = {
     aoMudarStatus: () => () => undefined,
   },
   consumer: {
+    prepararPedido: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Conferência indisponível no teste de renderer.' },
+      }),
+    publicarPedido: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Publicação indisponível no teste de renderer.' },
+      }),
+    estadoCatalogo: () => Promise.resolve({ ok: true, valor: null }),
+    importarCatalogo: () =>
+      Promise.resolve({
+        ok: false,
+        erro: { codigo: 'TESTE', mensagem: 'Importação indisponível no teste de renderer.' },
+      }),
     estadoParceiro: () =>
       Promise.resolve({ ok: true, valor: { configurada: false, revogada: false } }),
     emitirTokenParceiro: () =>

@@ -122,6 +122,18 @@ import {
   estadoCredencialParceiroConsumerSchema,
   emissaoCredencialParceiroConsumerSchema,
 } from '@contracts/configuracao-parceiro-consumer';
+import {
+  CONSUMER_CATALOGO_ESTADO,
+  CONSUMER_CATALOGO_IMPORTAR,
+  estadoCatalogoConsumerSchema,
+} from '@contracts/catalogo-exportado-consumer';
+import {
+  CONSUMER_PEDIDO_PREPARAR,
+  CONSUMER_PEDIDO_PUBLICAR,
+  entradaPublicacaoAtendimentoConsumerSchema,
+  resumoPublicacaoAtendimentoConsumerSchema,
+  comprovantePublicacaoAtendimentoConsumerSchema,
+} from '@contracts/publicacao-atendimento-consumer';
 
 const TEMPO_IMPORTACAO_CONSUMER_MS = 20 * 60_000;
 
@@ -331,6 +343,44 @@ const api: PainelApi = {
     },
   },
   consumer: {
+    prepararPedido: async (entrada) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(
+            CONSUMER_PEDIDO_PREPARAR,
+            entradaPublicacaoAtendimentoConsumerSchema.parse(entrada),
+          ),
+          'A conferência do pedido excedeu o tempo limite.',
+        ),
+        (valor) => resumoPublicacaoAtendimentoConsumerSchema.parse(valor),
+      ),
+    publicarPedido: async (entrada) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(
+            CONSUMER_PEDIDO_PUBLICAR,
+            entradaPublicacaoAtendimentoConsumerSchema.parse(entrada),
+          ),
+          'A publicação pode ter sido concluída. Confira o Consumer antes de repetir.',
+        ),
+        (valor) => comprovantePublicacaoAtendimentoConsumerSchema.parse(valor),
+      ),
+    estadoCatalogo: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_CATALOGO_ESTADO),
+          'A consulta do cardápio Consumer excedeu o tempo limite.',
+        ),
+        (valor) => estadoCatalogoConsumerSchema.nullable().parse(valor),
+      ),
+    importarCatalogo: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_CATALOGO_IMPORTAR),
+          'A importação pode ter sido concluída. Consulte o estado antes de repetir.',
+        ),
+        (valor) => estadoCatalogoConsumerSchema.nullable().parse(valor),
+      ),
     estadoParceiro: async () =>
       validarResultadoPedidoOperacao(
         await invocarIpcComLimite(

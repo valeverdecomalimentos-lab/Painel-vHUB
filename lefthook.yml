@@ -13,7 +13,7 @@ pre-commit:
 
     lint:
       glob: "*.{ts,tsx}"
-      run: npx eslint --max-warnings 0 {staged_files}
+      run: node node_modules/eslint/bin/eslint.js --max-warnings 0 {staged_files}
 
     secrets:
       # §17: nada de credencial no git. Rede de segurança grosseira e barata —

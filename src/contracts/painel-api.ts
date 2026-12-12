@@ -33,6 +33,12 @@ import type {
   EmissaoCredencialParceiroConsumer,
   EstadoServicoParceiroConsumer,
 } from './configuracao-parceiro-consumer';
+import type { EstadoCatalogoConsumer } from './catalogo-exportado-consumer';
+import type {
+  EntradaPublicacaoAtendimentoConsumer,
+  ResumoPublicacaoAtendimentoConsumer,
+  ComprovantePublicacaoAtendimentoConsumer,
+} from './publicacao-atendimento-consumer';
 import type {
   EntradaConfiguracaoAtendimento,
   EstadoConfiguracaoAtendimento,
@@ -120,6 +126,14 @@ export type PainelApi = Readonly<{
     aoMudarStatus: (ouvinte: (status: StatusWhatsapp) => void) => () => void;
   }>;
   consumer: Readonly<{
+    prepararPedido: (
+      entrada: EntradaPublicacaoAtendimentoConsumer,
+    ) => Promise<ResultadoOperacao<ResumoPublicacaoAtendimentoConsumer>>;
+    publicarPedido: (
+      entrada: EntradaPublicacaoAtendimentoConsumer,
+    ) => Promise<ResultadoOperacao<ComprovantePublicacaoAtendimentoConsumer>>;
+    estadoCatalogo: () => Promise<ResultadoOperacao<EstadoCatalogoConsumer | null>>;
+    importarCatalogo: () => Promise<ResultadoOperacao<EstadoCatalogoConsumer | null>>;
     estadoParceiro: () => Promise<ResultadoOperacao<EstadoCredencialParceiroConsumer>>;
     emitirTokenParceiro: () => Promise<ResultadoOperacao<EmissaoCredencialParceiroConsumer>>;
     servicoParceiro: () => Promise<ResultadoOperacao<EstadoServicoParceiroConsumer>>;
