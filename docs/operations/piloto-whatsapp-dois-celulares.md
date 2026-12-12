@@ -1,5 +1,20 @@
 # Piloto real com dois celulares
 
+## Ensaio em desenvolvimento — 12/12/2026
+
+Execute `npm run dev` e abra **Atendimento → Gerar QR Code e conectar**. O QR foi gerado em
+perfil temporário isolado nesta data, sem pareamento. Para validar a sessão real, leia o QR com
+uma conta de teste própria e confira **Estado: conectado** e o número exibido. Não registre o QR,
+arquivos da sessão ou conversas no repositório.
+
+Feche o painel, encerre o comando dev e inicie `npm run dev` novamente no mesmo perfil do Windows.
+Clique em **Gerar QR Code e conectar**: a sessão válida deve voltar a **conectado** sem novo QR.
+Se aparecer QR ou falha, anote apenas o estado e a mensagem sanitizada da tela. Não apague a pasta
+da sessão para tentar corrigir. Confirme no celular em **Aparelhos conectados** se o vínculo persiste.
+
+Somente depois da conexão estável, use as contas próprias A e B dos casos abaixo. O envio de teste
+é manual e unitário; confira no B antes de repetir qualquer operação de resultado incerto.
+
 Data: 2026-09-30. Escopo autorizado: duas contas próprias do proprietário, uma operando como loja
 e outra como destinatário. Este ensaio valida o canal real e a recuperação de sessão. Não substitui
 o programa anterior nem comprova prontidão de todas as funcionalidades da loja.

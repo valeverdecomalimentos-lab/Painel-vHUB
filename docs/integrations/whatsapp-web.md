@@ -82,6 +82,12 @@ Em 2026-09-29, o smoke local abriu o navegador pelo Electron e gerou QR real em 
 O perfil foi removido ao final. A validação de pareamento, persistência da sessão e envio/recebimento
 com contato autorizado depende da ação do operador na interface.
 
+Em 2026-12-12, o QR foi gerado novamente no Electron de desenvolvimento com perfil temporário
+isolado, sem parear conta. Falhas conhecidas de navegador, perfil ocupado, permissão e rede recebem
+orientação sanitizada na área de conexão; erro desconhecido também aparece sem revelar o detalhe bruto.
+O ensaio com conta própria e a restauração após reinício seguem o
+[roteiro operacional](../operations/piloto-whatsapp-dois-celulares.md).
+
 ## Fronteira do adapter
 
 ```text

@@ -5,15 +5,27 @@
 
 ## Checkpoint atual
 
-- Data: 2026-12-11
+- Data: 2026-12-12
 - Fase: implementação incremental de integrações reais assistidas
-- Último incremento implementado: `V2-F5 — API local de teste iniciada sob comando do painel`
-- Último artefato produzido: quatro URLs locais, autenticação por loja ativa e diagnóstico de consulta
+- Último incremento implementado: `WhatsApp — diagnóstico seguro da inicialização e QR em dev`
+- Último artefato produzido: falha visível na área do QR e QR real em perfil temporário isolado
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
-- Próximo objetivo menor: `F5/F6 — validar a conexão no Consumer instalado e definir a publicação comercial`
+- Próximo objetivo menor: `validar pareamento e restauração no dev com conta de teste própria`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
+
+## Checkpoint WhatsApp dev — 2026-12-12
+
+O QR real foi gerado no Electron com perfil temporário isolado, sem parear conta. A tela agora mostra
+falhas de conexão no próprio bloco do QR. O adapter classifica falhas conhecidas de navegador,
+perfil ocupado, permissão e rede com textos sanitizados; erro desconhecido não expõe a exceção bruta.
+Falhas de preparação no processo principal também retornam mensagem segura. A sessão LocalAuth não
+foi apagada ou migrada. `npm run verify` passou: 126 arquivos, 1.641 testes, arquitetura sem violação.
+O dev foi iniciado para ensaio assistido; nenhum instalador novo foi gerado.
+Pendente: ler QR com conta de teste própria, observar pronto/número, fechar e reabrir no mesmo perfil,
+confirmar restauração sem novo QR e realizar os casos P-03 a P-08 do piloto. Não afirmar persistência
+real antes desse ensaio no celular.
 
 ## Checkpoint V2-F5 API local — 2026-12-11
 

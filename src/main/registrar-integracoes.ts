@@ -339,7 +339,11 @@ async function executarComandoWhatsapp<T>(
   }
   const atual = Promise.resolve()
     .then(operacao)
-    .then(sucesso, (erro: unknown) => falha<T>(erro, codigoFalha, mensagemFalha));
+    .then(sucesso, (erro: unknown) =>
+      erro instanceof FalhaWhatsappWeb
+        ? falha<T>(erro, codigoFalha, mensagemFalha)
+        : { ok: false as const, erro: { codigo: codigoFalha, mensagem: mensagemFalha } },
+    );
   operacaoWhatsapp = atual;
   try {
     return await atual;

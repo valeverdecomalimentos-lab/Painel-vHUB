@@ -19,6 +19,26 @@ async function prepararEnvio() {
 }
 
 describe('conexão por QR do WhatsApp', () => {
+  it('mostra falha de conexão junto ao QR sem revelar o erro interno', async () => {
+    vi.spyOn(window.painel.whatsapp, 'iniciar').mockResolvedValue({
+      ok: false,
+      erro: { codigo: 'FALHA_INICIALIZACAO', mensagem: 'Confira Chrome ou Edge.' },
+    });
+    render(<PainelAtendimento />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Gerar QR Code e conectar' }));
+
+    const aviso = await screen.findByRole('alert');
+    const blocoConexao = screen.getByRole('heading', {
+      name: 'Conectar WhatsApp por QR Code',
+    }).parentElement;
+    expect(blocoConexao).toContainElement(aviso);
+    expect(aviso).toHaveTextContent('Confira Chrome ou Edge.');
+    expect(
+      screen.getByRole('button', { name: 'Enviar teste agora' }).closest('form'),
+    ).not.toContainElement(aviso);
+  });
+
   it('inicia o QR sem solicitar identificador de loja ao operador', async () => {
     const status = await window.painel.whatsapp.status();
     const iniciar = vi.spyOn(window.painel.whatsapp, 'iniciar').mockResolvedValue({
