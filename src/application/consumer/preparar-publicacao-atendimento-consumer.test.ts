@@ -5,6 +5,7 @@ import type { CatalogoExportadoConsumer } from '@contracts/catalogo-exportado-co
 import type { PedidoAtendimentoOperacional } from '@contracts/pedidos-atendimento';
 import type { EntradaPublicacaoAtendimentoConsumer } from '@contracts/publicacao-atendimento-consumer';
 import { prepararPublicacaoAtendimentoConsumer } from './preparar-publicacao-atendimento-consumer';
+import { liberacaoPedidoConsumerSchema } from '@contracts/publicacao-pedido-consumer';
 
 const prato = {
   id: 'bisteca',
@@ -38,7 +39,7 @@ function cenario() {
     contatoId: '5522999999999',
     identidade: { nome: 'Cliente Sintético', telefone: '5522999999999' },
     pedido: {
-      ...criarPedidoAssistido('pedido-1', '2026-12-12', 100),
+      ...criarPedidoAssistido('pedido-1', '2026-12-12', Date.parse('2026-12-12T12:30:00.000Z')),
       revisao: 2,
       estado: 'aguardando_revisao',
       recebidoNaPrevia: true,
@@ -71,6 +72,15 @@ function cenario() {
 }
 
 describe('preparação comercial para o Consumer', () => {
+  it('gera payload válido e estável para evitar duplicação na repetição', () => {
+    const primeira = prepararPublicacaoAtendimentoConsumer(cenario());
+    const outra = prepararPublicacaoAtendimentoConsumer({
+      ...cenario(),
+      agoraMs: Date.parse('2026-12-12T13:05:00.000Z'),
+    });
+    expect(outra.liberacao).toEqual(primeira.liberacao);
+    expect(liberacaoPedidoConsumerSchema.safeParse(primeira.liberacao).success).toBe(true);
+  });
   it('usa o código e preço exportados e preserva nome, endereço e escolhas', () => {
     const { resumo, liberacao } = prepararPublicacaoAtendimentoConsumer(cenario());
     expect(resumo).toMatchObject({

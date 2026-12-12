@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 export const CONSUMER_PEDIDO_PREPARAR = 'consumer:pedido:preparar';
 export const CONSUMER_PEDIDO_PUBLICAR = 'consumer:pedido:publicar';
+export const CONSUMER_PEDIDO_ESTADO = 'consumer:pedido:estado';
+
+export const referenciaPublicacaoAtendimentoConsumerSchema = z.strictObject({
+  id: z.string().min(1).max(256),
+});
 
 export const entradaPublicacaoAtendimentoConsumerSchema = z.strictObject({
   id: z.string().min(1).max(256),
@@ -38,6 +43,12 @@ export const comprovantePublicacaoAtendimentoConsumerSchema = z.strictObject({
   oferecidoEmMs: z.number().int().positive(),
 });
 
+export const estadoPublicacaoAtendimentoConsumerSchema = z.strictObject({
+  pedidoExternoId: z.uuid(),
+  oferecidoEmMs: z.number().int().positive(),
+  consultadoEmMs: z.number().int().positive().nullable(),
+});
+
 export type EntradaPublicacaoAtendimentoConsumer = z.infer<
   typeof entradaPublicacaoAtendimentoConsumerSchema
 >;
@@ -46,4 +57,7 @@ export type ResumoPublicacaoAtendimentoConsumer = z.infer<
 >;
 export type ComprovantePublicacaoAtendimentoConsumer = z.infer<
   typeof comprovantePublicacaoAtendimentoConsumerSchema
+>;
+export type EstadoPublicacaoAtendimentoConsumer = z.infer<
+  typeof estadoPublicacaoAtendimentoConsumerSchema
 >;

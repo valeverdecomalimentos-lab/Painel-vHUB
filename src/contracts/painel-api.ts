@@ -38,6 +38,7 @@ import type {
   EntradaPublicacaoAtendimentoConsumer,
   ResumoPublicacaoAtendimentoConsumer,
   ComprovantePublicacaoAtendimentoConsumer,
+  EstadoPublicacaoAtendimentoConsumer,
 } from './publicacao-atendimento-consumer';
 import type {
   EntradaConfiguracaoAtendimento,
@@ -126,6 +127,9 @@ export type PainelApi = Readonly<{
     aoMudarStatus: (ouvinte: (status: StatusWhatsapp) => void) => () => void;
   }>;
   consumer: Readonly<{
+    estadoPedido: (
+      id: string,
+    ) => Promise<ResultadoOperacao<EstadoPublicacaoAtendimentoConsumer | null>>;
     prepararPedido: (
       entrada: EntradaPublicacaoAtendimentoConsumer,
     ) => Promise<ResultadoOperacao<ResumoPublicacaoAtendimentoConsumer>>;

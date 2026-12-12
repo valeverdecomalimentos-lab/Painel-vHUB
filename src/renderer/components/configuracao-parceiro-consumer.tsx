@@ -19,9 +19,10 @@ export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
         className="mt-3 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
         role="status"
       >
-        <strong>Pedidos do WhatsApp ainda não são enviados ao Consumer.</strong> Token ativo, URLs
-        cadastradas e consulta autenticada confirmam somente a conexão. A fila do Consumer
-        permanecerá vazia até a publicação comercial ser implementada e homologada.
+        <strong>O envio ao Consumer exige conferência manual neste teste.</strong> Importe o
+        cardápio exportado e confira cada pedido em Pedidos e cozinha. Token e URLs confirmam apenas
+        a conexão; a publicação fica registrada por pedido e não deve ser repetida sem consultar o
+        estado.
       </p>
       <CamposConfiguracaoConsumer />
       <CatalogoParceiroConsumer />
@@ -29,7 +30,7 @@ export function ConfiguracaoParceiroConsumer(): React.JSX.Element {
         {estado === null
           ? 'Consultando configuração...'
           : estado.configurada && !estado.revogada
-            ? 'Token ativo para teste de conexão; envio de pedidos desativado'
+            ? 'Token ativo; publicação manual disponível em cada pedido elegível'
             : 'Nenhum token ativo nesta loja'}
       </p>
       {estado !== null && (!estado.configurada || estado.revogada) ? (
@@ -93,8 +94,8 @@ function ServicoParceiroConsumer({
     <div className="mt-4 rounded-lg border border-border p-3 text-sm">
       <p className="font-medium">Serviço local para testar a conexão</p>
       <p className="mt-1 text-muted-foreground">
-        Funciona apenas se o Consumer estiver neste mesmo computador. Não publica pedidos do
-        atendimento.
+        Funciona apenas se o Consumer estiver neste mesmo computador. Pedidos conferidos podem ser
+        disponibilizados manualmente em Pedidos e cozinha.
       </p>
       <ControlesServicoParceiro
         credencialAtiva={credencialAtiva}

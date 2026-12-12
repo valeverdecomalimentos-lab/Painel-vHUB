@@ -179,7 +179,7 @@ function montarLiberacao(
   telefone: string,
 ): LiberacaoPedidoConsumer {
   const { pedido, entrada } = contexto;
-  const instante = new Date(contexto.agoraMs).toISOString();
+  const instante = new Date(pedido.pedido.atualizadoEmMs).toISOString();
   const total = resumo.totalCentavos / 100;
   return {
     lojaId: contexto.lojaId,
@@ -234,7 +234,9 @@ function montarCliente(
     phone: {
       number: telefone,
       localizer: contexto.gerarId(`${contexto.pedido.pedido.id}:localizador`),
-      localizerExpiration: new Date(contexto.agoraMs + 24 * 60 * 60_000).toISOString(),
+      localizerExpiration: new Date(
+        Date.parse(contexto.entrada.previsaoEntregaEm) + 24 * 60 * 60_000,
+      ).toISOString(),
     },
   };
 }

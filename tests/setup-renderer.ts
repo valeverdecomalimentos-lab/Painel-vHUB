@@ -149,6 +149,7 @@ const apiTeste: PainelApi = {
     aoMudarStatus: () => () => undefined,
   },
   consumer: {
+    estadoPedido: () => Promise.resolve({ ok: true, valor: null }),
     prepararPedido: () =>
       Promise.resolve({
         ok: false,

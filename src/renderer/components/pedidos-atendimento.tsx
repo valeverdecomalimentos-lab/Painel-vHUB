@@ -13,6 +13,7 @@ import { PreviaComanda } from './previa-comanda';
 import { EncerramentoPedido } from './encerramento-pedido';
 import { JanelaDetalhes } from './janela-detalhes';
 import { ResumoCozinha } from './resumo-cozinha';
+import { PublicacaoPedidoConsumer } from './publicacao-pedido-consumer';
 
 export function PedidosAtendimento(): React.JSX.Element {
   const lista = useListaPedidosAtendimento();
@@ -129,6 +130,7 @@ function RevisaoPedido({
       data-situacao={item.concluidoEmMs !== undefined ? 'concluido' : item.pedido.estado}
     >
       <ResumoPedido item={item} emConferencia={emConferencia} />
+      <PublicacaoPedidoConsumer item={item} />
       {!encerrado ? (
         <div className="acoes-pedido-cozinha">
           <AcoesRevisaoPedido item={item} operacao={operacao} emConferencia={emConferencia} />
@@ -255,10 +257,6 @@ function ResumoPedido({
       {item.identidade?.nome && item.identidade.telefone ? (
         <p className="mt-1 text-sm">WhatsApp: {item.identidade.telefone}</p>
       ) : null}
-      <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
-        Consumer: pedido não enviado. A API local cadastrada apenas testa a conexão; a publicação de
-        pedidos ainda não está habilitada.
-      </p>
       <ResumoCozinha pedido={item.pedido} />
       {item.pedido.estado === 'rascunho' ? (
         <p className="mt-2 text-sm text-muted-foreground">

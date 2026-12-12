@@ -5,6 +5,8 @@ import pino from 'pino';
 import {
   CONSUMER_PEDIDO_PREPARAR,
   CONSUMER_PEDIDO_PUBLICAR,
+  CONSUMER_PEDIDO_ESTADO,
+  referenciaPublicacaoAtendimentoConsumerSchema,
   entradaPublicacaoAtendimentoConsumerSchema,
   type EntradaPublicacaoAtendimentoConsumer,
 } from '@contracts/publicacao-atendimento-consumer';
@@ -39,6 +41,12 @@ export function registrarPublicacaoPedidoConsumer(
   persistencia: Persistencia,
   contexto: Contexto,
 ): void {
+  ipcMain.handle(CONSUMER_PEDIDO_ESTADO, (_evento, valor: unknown) =>
+    executar(contexto, async (lojaId) => {
+      const { id } = referenciaPublicacaoAtendimentoConsumerSchema.parse(valor);
+      return consultarEstado(contexto.diretorioUsuario, lojaId, id);
+    }),
+  );
   ipcMain.handle(CONSUMER_PEDIDO_PREPARAR, (_evento, valor: unknown) =>
     executar(contexto, async (lojaId) => {
       const entrada = entradaPublicacaoAtendimentoConsumerSchema.parse(valor);
@@ -108,6 +116,24 @@ async function publicar(diretorioUsuario: string, liberacao: LiberacaoPedidoCons
       eventoId: resultado.value.eventoId,
       oferecidoEmMs: resultado.value.oferecidoEmMs,
     };
+  } finally {
+    await repositorio.encerrar();
+  }
+}
+
+async function consultarEstado(diretorioUsuario: string, lojaId: string, pedidoLocalId: string) {
+  const repositorio = new PublicacaoPedidoConsumerSqlite(
+    join(diretorioUsuario, 'parceiro-consumer.sqlite'),
+  );
+  try {
+    const publicacao = await repositorio.consultarLocal(lojaId, pedidoLocalId);
+    return publicacao
+      ? {
+          pedidoExternoId: publicacao.pedidoExternoId,
+          oferecidoEmMs: publicacao.oferecidoEmMs,
+          consultadoEmMs: publicacao.consultadoEmMs,
+        }
+      : null;
   } finally {
     await repositorio.encerrar();
   }

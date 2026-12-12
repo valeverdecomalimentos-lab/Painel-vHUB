@@ -37,7 +37,7 @@ const item: PedidoAtendimentoOperacional = {
     ],
   },
 };
-it('separa comanda da impressora local da publicação ainda indisponível no Consumer', async () => {
+it('separa comanda da impressora local da publicação manual no Consumer', async () => {
   vi.spyOn(window.painel.pedidos, 'listar').mockResolvedValue({
     ok: true,
     valor: [{ ...item, pedido: { ...item.pedido, estado: 'aprovado', producaoEmMs: 10 } }],
@@ -47,8 +47,94 @@ it('separa comanda da impressora local da publicação ainda indisponível no Co
   expect(
     await screen.findByText('Em produção · comanda na fila da impressora local'),
   ).toBeVisible();
-  expect(screen.getByText(/Consumer: pedido não enviado/)).toBeVisible();
+  expect(await screen.findByText(/Consumer: pedido ainda não publicado/)).toBeVisible();
 });
+
+it('mostra falha na consulta do estado e permite consultar novamente', async () => {
+  vi.spyOn(window.painel.pedidos, 'listar').mockResolvedValue({ ok: true, valor: [item] });
+  vi.spyOn(window.painel.consumer, 'estadoPedido')
+    .mockResolvedValueOnce({
+      ok: false,
+      erro: { codigo: 'CONSULTA_INDISPONIVEL', mensagem: 'Consulta indisponível.' },
+    })
+    .mockResolvedValueOnce({ ok: true, valor: null });
+  render(<PedidosAtendimento />);
+  expect(await screen.findByText('Consulta indisponível.')).toBeVisible();
+  expect(screen.getByText('Estado da publicação Consumer não confirmado')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Atualizar estado no Consumer' }));
+  expect(await screen.findByText('Consumer: pedido ainda não publicado')).toBeVisible();
+});
+
+it('confere valores antes de disponibilizar o pedido e mostra a leitura pendente', async () => {
+  vi.spyOn(window.painel.pedidos, 'listar').mockResolvedValue({
+    ok: true,
+    valor: [
+      {
+        ...item,
+        pedido: {
+          ...item.pedido,
+          estado: 'aprovado',
+          setor: 'restaurante',
+          modalidade: 'entrega',
+          endereco: 'Rua Teste, 43, Centro, Cabo Frio, RJ, 28925-680',
+        },
+      },
+    ],
+  });
+  const { preparar, publicar } = configurarPublicacaoConsumer();
+  render(<PedidosAtendimento />);
+  fireEvent.change(await screen.findByLabelText('Taxa de entrega confirmada (R$)'), {
+    target: { value: '5.00' },
+  });
+  fireEvent.change(screen.getByLabelText('Previsão de entrega confirmada'), {
+    target: { value: '2026-12-12T15:00' },
+  });
+  fireEvent.change(screen.getByLabelText('Forma de pagamento confirmada'), {
+    target: { value: 'PIX' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Conferir códigos e valores' }));
+  expect(await screen.findByText(/Produtos R\$\s*49,80/)).toBeVisible();
+  expect(preparar).toHaveBeenCalledOnce();
+  expect(publicar).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar envio para o Consumer' }));
+  expect(await screen.findByText(/leitura pendente/)).toBeVisible();
+  expect(publicar).toHaveBeenCalledOnce();
+});
+
+function configurarPublicacaoConsumer() {
+  vi.spyOn(window.painel.consumer, 'estadoCatalogo').mockResolvedValue({
+    ok: true,
+    valor: {
+      quantidadeProdutos: 1,
+      importadoEm: '2026-12-12T12:00:00.000Z',
+      sha256: 'a'.repeat(64),
+    },
+  });
+  const preparar = vi.spyOn(window.painel.consumer, 'prepararPedido').mockResolvedValue({
+    ok: true,
+    valor: {
+      catalogoSha256: 'a'.repeat(64),
+      pedidoId: 'p',
+      revisao: 5,
+      cliente: 'Cliente Teste',
+      endereco: 'Rua Teste, 43, Centro, Cabo Frio, RJ, 28925-680',
+      produtos: [{ codigo: '401', nome: 'QT Bisteca', quantidade: 2, precoUnitarioCentavos: 2490 }],
+      subtotalCentavos: 4980,
+      taxaEntregaCentavos: 500,
+      totalCentavos: 5480,
+      metodoPagamento: 'PIX',
+    },
+  });
+  const publicar = vi.spyOn(window.painel.consumer, 'publicarPedido').mockResolvedValue({
+    ok: true,
+    valor: {
+      pedidoExternoId: '00000000-0000-4000-8000-000000000001',
+      eventoId: '00000000-0000-4000-8000-000000000002',
+      oferecidoEmMs: Date.now(),
+    },
+  });
+  return { preparar, publicar };
+}
 
 it('abre somente cozinha e deixa rascunhos disponíveis por escolha explícita', async () => {
   const listar = vi.spyOn(window.painel.pedidos, 'listar').mockImplementation((consulta) =>

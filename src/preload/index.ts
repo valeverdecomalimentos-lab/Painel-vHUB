@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- A ponte IPC do painel agrupa os contratos expostos ao renderer. */
 import { contextBridge, ipcRenderer } from 'electron';
 import { apiCampanhas } from './api-campanhas';
 import { PEDIDO_PREVIA, validarPreviaPedido } from '@contracts/previa-pedido';
@@ -130,13 +131,14 @@ import {
 import {
   CONSUMER_PEDIDO_PREPARAR,
   CONSUMER_PEDIDO_PUBLICAR,
+  CONSUMER_PEDIDO_ESTADO,
+  referenciaPublicacaoAtendimentoConsumerSchema,
   entradaPublicacaoAtendimentoConsumerSchema,
   resumoPublicacaoAtendimentoConsumerSchema,
   comprovantePublicacaoAtendimentoConsumerSchema,
+  estadoPublicacaoAtendimentoConsumerSchema,
 } from '@contracts/publicacao-atendimento-consumer';
-
 const TEMPO_IMPORTACAO_CONSUMER_MS = 20 * 60_000;
-
 const api: PainelApi = {
   campanhas: apiCampanhas,
   pedidos: {
@@ -343,6 +345,17 @@ const api: PainelApi = {
     },
   },
   consumer: {
+    estadoPedido: async (id) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(
+            CONSUMER_PEDIDO_ESTADO,
+            referenciaPublicacaoAtendimentoConsumerSchema.parse({ id }),
+          ),
+          'A consulta da publicação excedeu o tempo limite.',
+        ),
+        (valor) => estadoPublicacaoAtendimentoConsumerSchema.nullable().parse(valor),
+      ),
     prepararPedido: async (entrada) =>
       validarResultadoPedidoOperacao(
         await invocarIpcComLimite(
@@ -490,5 +503,4 @@ const api: PainelApi = {
       >,
   },
 };
-
 contextBridge.exposeInMainWorld('painel', api);

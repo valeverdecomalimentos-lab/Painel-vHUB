@@ -10,10 +10,24 @@
 - Último incremento implementado: `F4/F5 — origem e frescor de produtos e clientes Consumer`
 - Último artefato produzido: código, preço e estoque identificados como dados do backup importado
 - Objetivo ativo: `V2 — fortalecer o motor antes de ampliar a integração Consumer`
-- Próximo objetivo menor: `conferir externalCode no cardápio exportado e preparar vínculo comercial`
+- Próximo objetivo menor: `testar pedido de entrega no Consumer instalado e conferir aceite, valores e duplicação`
 - Código de domínio autorizado: sim, de forma incremental e com contratos/fakes antes de adapters
 - Legado externo: somente leitura
 - Grafo autoral: `.knowledge/project-graph.jsonl`
+
+## Checkpoint de publicação manual Consumer — 2026-12-12
+
+O cardápio `.xlsx` exportado foi conferido contra o backup: 516 códigos e nomes coincidem, mas os
+preços no backup estão zerados. A planilha é fonte provisória de código e preço. O painel importa o
+arquivo por loja e só disponibiliza manualmente pedidos completos de restaurante com entrega após
+conferência explícita de taxa, prazo, pagamento, cliente, endereço, itens e total. A API registra o
+evento uma vez, e a interface distingue publicação de leitura do detalhe pelo Consumer. Os testes
+sintéticos passaram; aceite no Consumer instalado e disponibilidade real dos produtos permanecem
+pendentes. Não criar instalador nesta fase de desenvolvimento.
+
+Após homologar esse ciclo, planejar retenção de clientes com consentimento, fonte de vendas recente,
+limites de frequência, aprovação da equipe e grupo de controle. Nenhuma mensagem de retenção é
+autorizada por este checkpoint.
 
 ## Checkpoint Consumer dados — 2026-12-12
 
