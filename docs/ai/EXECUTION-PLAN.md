@@ -29,6 +29,13 @@ Após homologar esse ciclo, planejar retenção de clientes com consentimento, f
 limites de frequência, aprovação da equipe e grupo de controle. Nenhuma mensagem de retenção é
 autorizada por este checkpoint.
 
+## Diagnóstico de retirada — 2026-12-14
+
+Captura de teste mostrou retirada na loja com pagamento a combinar. A publicação manual vigente
+somente aceita entrega do restaurante com pagamento confirmado. O painel passou a mostrar esse
+bloqueio no pedido, sem atribuir a fila vazia a falha da API. Teste operacional pendente: novo pedido
+de entrega, API local ativa, polling autenticado, detalhe consultado e aceite visível no Consumer.
+
 ## Checkpoint Consumer dados — 2026-12-12
 
 O manual oficial confirma que a API do Parceiro troca pedidos e não fornece consulta de produtos,

@@ -48,6 +48,12 @@ it('separa comanda da impressora local da publicação manual no Consumer', asyn
     await screen.findByText('Em produção · comanda na fila da impressora local'),
   ).toBeVisible();
   expect(await screen.findByText(/Consumer: pedido ainda não publicado/)).toBeVisible();
+  expect(
+    screen.getByText(/Retirada na loja ainda não pode ser publicada no Consumer/),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Conferir códigos e valores' }),
+  ).not.toBeInTheDocument();
 });
 
 it('mostra falha na consulta do estado e permite consultar novamente', async () => {
@@ -61,7 +67,7 @@ it('mostra falha na consulta do estado e permite consultar novamente', async () 
   render(<PedidosAtendimento />);
   expect(await screen.findByText('Consulta indisponível.')).toBeVisible();
   expect(screen.getByText('Estado da publicação Consumer não confirmado')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Atualizar estado no Consumer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Atualizar estado da publicação' }));
   expect(await screen.findByText('Consumer: pedido ainda não publicado')).toBeVisible();
 });
 

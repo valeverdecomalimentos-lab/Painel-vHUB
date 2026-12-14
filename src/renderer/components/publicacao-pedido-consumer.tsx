@@ -35,7 +35,7 @@ export function PublicacaoPedidoConsumer({
       carregado={carregado}
       publicacao={publicacao}
       mensagem={mensagem}
-      elegivel={pedidoElegivel(item)}
+      motivoBloqueio={motivoBloqueioPedido(item)}
       catalogo={catalogo}
       formulario={formulario}
       ocupado={ocupado}
@@ -150,7 +150,7 @@ type PropriedadesConteudo = Readonly<{
   carregado: boolean;
   publicacao: EstadoPublicacaoAtendimentoConsumer | null;
   mensagem: string | null;
-  elegivel: boolean;
+  motivoBloqueio: string | null;
   catalogo: EstadoCatalogoConsumer | null;
   formulario: Formulario;
   ocupado: boolean;
@@ -169,9 +169,14 @@ function ConteudoPublicacaoConsumer(props: PropriedadesConteudo): React.JSX.Elem
         mensagem={props.mensagem}
       />
       <button className="botao-secundario mt-2" onClick={props.atualizar} type="button">
-        Atualizar estado no Consumer
+        Atualizar estado da publicação
       </button>
-      {!props.publicacao && props.elegivel ? (
+      {!props.publicacao && props.motivoBloqueio ? (
+        <p className="mt-2 text-amber-700" role="status">
+          {props.motivoBloqueio}
+        </p>
+      ) : null}
+      {!props.publicacao && props.motivoBloqueio === null ? (
         <FormularioPublicacaoConsumer
           catalogo={props.catalogo}
           formulario={props.formulario}
@@ -207,16 +212,31 @@ async function consultarPublicacao(
   }
 }
 
-function pedidoElegivel(item: PedidoAtendimentoOperacional): boolean {
+function motivoBloqueioPedido(item: PedidoAtendimentoOperacional): string | null {
   const pedido = item.pedido;
+  if (pedido.modalidade === 'retirada')
+    return 'Retirada na loja ainda não pode ser publicada no Consumer. Para testar a integração atual, faça um novo pedido de restaurante com entrega.';
+  if (pedido.setor !== 'restaurante')
+    return 'Pedidos deste setor ainda exigem lançamento manual no Consumer.';
+  if (item.concluidoEmMs !== undefined || pedido.estado === 'cancelado')
+    return 'Pedido encerrado não pode ser publicado no Consumer.';
+  if (pedido.modalidade !== 'entrega')
+    return 'Confirme a modalidade de entrega antes de publicar no Consumer.';
+  if (precisaRevisaoHumana(pedido))
+    return 'Este pedido exige revisão humana e não pode ser publicado por este fluxo.';
+  if (
+    (pedido.estado === 'aguardando_revisao' && pedido.recebidoNaPrevia === true) ||
+    pedido.estado === 'aprovado'
+  )
+    return null;
+  return 'O pedido ainda não está pronto para publicação no Consumer.';
+}
+
+function precisaRevisaoHumana(pedido: PedidoAtendimentoOperacional['pedido']): boolean {
   return (
-    item.concluidoEmMs === undefined &&
-    pedido.setor === 'restaurante' &&
-    pedido.modalidade === 'entrega' &&
-    !pedido.requerAtendente &&
-    !pedido.liberadoManualmente &&
-    ((pedido.estado === 'aguardando_revisao' && pedido.recebidoNaPrevia === true) ||
-      pedido.estado === 'aprovado')
+    pedido.requerAtendente === true ||
+    pedido.liberadoManualmente === true ||
+    (pedido.solicitacoesCliente?.length ?? 0) > 0
   );
 }
 
