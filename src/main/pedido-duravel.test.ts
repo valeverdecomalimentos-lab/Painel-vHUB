@@ -113,15 +113,13 @@ describe('Pedido e outbox na mesma transação', () => {
         await receber('Rua Sintética\n808 Bairro Teste\nPagamento no pix', 'dados-juntos');
       else {
         await receber('Rua Sintética', 'rua-parcial');
-        expect((await atual.listarPedidos('loja'))[0]!.pedido.enderecoPendente).toBe(
-          'Rua Sintética',
-        );
-        await receber('808 Bairro Teste', 'numero-bairro');
+        expect((await atual.listarPedidos('loja'))[0]!.pedido.endereco).toBe('Rua Sintética');
+        expect((await atual.listarPedidos('loja'))[0]!.pedido.enderecoPendente).toBeUndefined();
         await receber('Pagamento no pix', 'pagamento');
       }
       expect((await atual.listarPedidos('loja'))[0]!.pedido).toMatchObject({
         etapa: 'salada',
-        endereco: 'Rua Sintética 808 Bairro Teste',
+        endereco: modo === 'juntos' ? 'Rua Sintética 808 Bairro Teste' : 'Rua Sintética',
         formaPagamento: 'pix',
         itens: [{ guarnicao: 'Aipim frito' }],
       });
@@ -143,7 +141,9 @@ describe('Pedido e outbox na mesma transação', () => {
         null,
       );
       expect(html.split('sem vinagrete')).toHaveLength(2);
-      expect(html).toContain('Rua Sintética 808 Bairro Teste');
+      expect(html).toContain(
+        modo === 'juntos' ? 'Rua Sintética 808 Bairro Teste' : 'Rua Sintética',
+      );
     },
   );
   it.each(['sem_ia', 'indisponivel', 'invalida', 'recusa', 'primeira_mensagem'] as const)(

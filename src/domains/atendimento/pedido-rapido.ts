@@ -270,7 +270,7 @@ function aplicarEnderecoDaMensagem(
   if (!dados && atual.enderecoPendente && /^\d{1,6}\s+\p{L}{3}/iu.test(mensagem.trim()))
     return aplicarEnderecoDaMensagem(atual, pratos, `${atual.enderecoPendente} ${mensagem}`, agora);
   if (!dados) return undefined;
-  if (!dados.completo && (atual.itens.length === 0 || dados.restante)) return undefined;
+  if (!dados.completo && dados.restante) return undefined;
   const anterior = dados.restante
     ? aplicarPedidoRapido(atual, pratos, dados.restante, agora)
     : {
@@ -278,12 +278,6 @@ function aplicarEnderecoDaMensagem(
         exigeHumano: false,
       };
   if (!anterior || anterior.exigeHumano) return encaminharAmbiguidade(atual, mensagem, agora);
-  if (!dados.completo)
-    return {
-      pedido: { ...anterior.pedido, enderecoPendente: dados.endereco },
-      exigeHumano: false,
-      texto: `Anotei ${dados.endereco}. Qual é o número e o bairro? Pode enviar os dois juntos.`,
-    };
   const { enderecoCadastrado: _origem, enderecoPendente: _parcial, ...base } = anterior.pedido;
   const preenchido = { ...base, endereco: dados.endereco };
   const pedido = { ...preenchido, etapa: proximaEtapaRestaurante(preenchido) };
