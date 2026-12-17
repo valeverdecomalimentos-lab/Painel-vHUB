@@ -2,8 +2,35 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PedidoAtendimentoOperacional } from '@contracts/pedidos-atendimento';
 import type { ConsultaPedidosAtendimento } from '@contracts/gestao-pedidos-atendimento';
 
+export const APRESENTACAO_GRUPOS_PEDIDOS = {
+  cozinha: {
+    nome: 'Cozinha',
+    descricao: 'Pedidos completos ou já aprovados pela equipe, prontos para a cozinha.',
+    vazio: 'Nenhum pedido pronto para cozinha.',
+  },
+  conferencia: {
+    nome: 'Conferência',
+    descricao:
+      'Pedidos com dúvidas, observações ou lista livre. Confira e aprove antes de enviar à cozinha.',
+    vazio: 'Nenhum pedido aguardando conferência nesta loja.',
+  },
+  rascunhos: {
+    nome: 'Rascunhos',
+    descricao:
+      'Pedidos ainda em montagem. A impressão manual mantém as pendências e não avisa produção.',
+    vazio: 'Nenhum rascunho com itens nesta loja.',
+  },
+  concluidos: {
+    nome: 'Histórico',
+    descricao: 'Pedidos concluídos e cancelados, preservados para consulta.',
+    vazio: 'Nenhum pedido concluído ou cancelado nesta loja.',
+  },
+} as const;
+
 export function useListaPedidosAtendimento() {
-  const [grupo, definirGrupo] = useState<'cozinha' | 'rascunhos' | 'concluidos'>('cozinha');
+  const [grupo, definirGrupo] = useState<'cozinha' | 'conferencia' | 'rascunhos' | 'concluidos'>(
+    'cozinha',
+  );
   const [itens, definirItens] = useState<readonly PedidoAtendimentoOperacional[]>([]);
   const [mensagem, definirMensagem] = useState<string | null>(null);
   const [ocupado, definirOcupado] = useState(false);

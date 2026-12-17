@@ -19,6 +19,7 @@ export type PerfilLoja = Readonly<{
   paleta: 'padrao' | 'verde' | 'azul';
   formatoImpressao: '80mm' | 'a4';
   impressoraNome: string | null;
+  impressaoAutomaticaPedidos?: boolean;
   logo: ImagemCardapio | null;
 }>;
 export type EstadoPerfilLoja = Readonly<{ perfil: PerfilLoja; logoPreviewDataUrl: string | null }>;
@@ -59,7 +60,9 @@ export function validarPerfilLoja(valor: unknown): PerfilLoja {
   const chaves = [...Object.keys(limites), 'paleta', 'formatoImpressao', 'logo'];
   if (
     !chaves.every((c) => Object.hasOwn(valor, c)) ||
-    Object.keys(valor).some((c) => ![...chaves, 'impressoraNome'].includes(c))
+    Object.keys(valor).some(
+      (c) => ![...chaves, 'impressoraNome', 'impressaoAutomaticaPedidos'].includes(c),
+    )
   )
     throw new Error('Campos do perfil inválidos.');
   const campos = Object.fromEntries(
@@ -84,11 +87,23 @@ export function validarPerfilLoja(valor: unknown): PerfilLoja {
     throw new Error('Formato de impressão inválido.');
   return {
     ...campos,
+    ...validarPoliticaImpressao(valor),
     paleta,
     formatoImpressao,
     logo: validarLogo(valor['logo']),
     impressoraNome: impressoraDoPerfil(valor),
   };
+}
+
+function validarPoliticaImpressao(
+  valor: Record<string, unknown>,
+): Pick<PerfilLoja, 'impressaoAutomaticaPedidos'> {
+  const automatica = valor['impressaoAutomaticaPedidos'];
+  if (automatica !== undefined && typeof automatica !== 'boolean')
+    throw new Error('Política de impressão automática inválida.');
+  if (automatica === true && impressoraDoPerfil(valor) === null)
+    throw new Error('Selecione uma impressora para ativar a impressão automática.');
+  return automatica === undefined ? {} : { impressaoAutomaticaPedidos: automatica };
 }
 function impressoraDoPerfil(valor: Record<string, unknown>): string | null {
   return validarNomeImpressora(

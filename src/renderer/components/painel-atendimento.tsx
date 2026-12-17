@@ -29,7 +29,8 @@ function useOperacaoAtendimento() {
   const [telefone, setTelefone] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [confirmado, setConfirmado] = useState(false);
-  const [retorno, setRetorno] = useState<string | null>(null);
+  const [retornoConexao, setRetornoConexao] = useState<string | null>(null);
+  const [retornoEnvio, setRetornoEnvio] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
@@ -37,7 +38,9 @@ function useOperacaoAtendimento() {
       .status()
       .then(setStatus)
       .catch(() => {
-        setRetorno('Não foi possível consultar a conexão. Reabra o painel para tentar novamente.');
+        setRetornoConexao(
+          'Não foi possível consultar a conexão. Reabra o painel para tentar novamente.',
+        );
       });
     return window.painel.whatsapp.aoMudarStatus(setStatus);
   }, []);
@@ -46,25 +49,33 @@ function useOperacaoAtendimento() {
     void executar(async () => {
       const resultado = await window.painel.whatsapp.iniciar();
       if (resultado.ok) setStatus(resultado.valor);
-      else setRetorno(resultado.erro.mensagem);
-    });
+      else setRetornoConexao(resultado.erro.mensagem);
+    }, 'conexao');
   }
 
   function desconectar(): void {
     void executar(async () => {
       const resultado = await window.painel.whatsapp.desconectar();
       if (resultado.ok) setStatus(resultado.valor);
-      else setRetorno(resultado.erro.mensagem);
-    });
+      else setRetornoConexao(resultado.erro.mensagem);
+    }, 'conexao');
   }
 
-  async function executar(operacao: () => Promise<void>): Promise<void> {
+  async function executar(
+    operacao: () => Promise<void>,
+    destino: 'conexao' | 'envio' = 'envio',
+  ): Promise<void> {
+    const registrarResultado = destino === 'conexao' ? setRetornoConexao : setRetornoEnvio;
     setOcupado(true);
-    setRetorno(null);
+    registrarResultado(null);
     try {
       await operacao();
     } catch {
-      setRetorno('A operação não foi confirmada. Confira o WhatsApp antes de repetir um envio.');
+      registrarResultado(
+        destino === 'conexao'
+          ? 'A conexão não foi confirmada. Confira o estado abaixo antes de tentar novamente.'
+          : 'A operação não foi confirmada. Confira o WhatsApp antes de repetir um envio.',
+      );
     } finally {
       setOcupado(false);
     }
@@ -74,7 +85,7 @@ function useOperacaoAtendimento() {
     evento.preventDefault();
     void executar(async () => {
       if (!confirmado) {
-        setRetorno('Confirme o contato e revise a mensagem antes de enviar.');
+        setRetornoEnvio('Confirme o contato e revise a mensagem antes de enviar.');
         return;
       }
       const resultado = await window.painel.whatsapp.enviarTeste({
@@ -82,7 +93,7 @@ function useOperacaoAtendimento() {
         mensagem,
         confirmado,
       });
-      setRetorno(
+      setRetornoEnvio(
         resultado.ok
           ? `Envio aceito para ${resultado.valor.telefoneMascarado}. Confira o recebimento no celular de destino.`
           : resultado.erro.mensagem,
@@ -98,7 +109,8 @@ function useOperacaoAtendimento() {
     iniciar,
     mensagem,
     ocupado,
-    retorno,
+    retornoConexao,
+    retornoEnvio,
     setConfirmado,
     setMensagem,
     setTelefone,
@@ -144,6 +156,12 @@ function ConexaoWhatsapp({
       {operacao.status.ultimoErro === null ? null : (
         <p className="mt-3 text-sm text-destructive" role="alert">
           {operacao.status.ultimoErro}
+        </p>
+      )}
+      {operacao.retornoConexao === null ||
+      operacao.retornoConexao === operacao.status.ultimoErro ? null : (
+        <p className="mt-3 text-sm text-destructive" role="alert">
+          {operacao.retornoConexao}
         </p>
       )}
       <span className="sr-only">{pronto ? 'Canal pronto' : 'Canal indisponível'}</span>
@@ -270,9 +288,9 @@ function FormularioEnvio({
       >
         Enviar teste agora
       </button>
-      {operacao.retorno === null ? null : (
+      {operacao.retornoEnvio === null ? null : (
         <p className="mt-4 text-sm" role="status">
-          {operacao.retorno}
+          {operacao.retornoEnvio}
         </p>
       )}
     </form>

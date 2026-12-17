@@ -362,7 +362,10 @@ describe('exclusão de comandos WhatsApp no processo principal', () => {
     await preparar();
     cenario.iniciar.mockRejectedValueOnce(new Error('Falha controlada'));
 
-    expect(await invocar(WHATSAPP_INICIAR_CHANNEL, 'loja-a')).toMatchObject({ ok: false });
+    expect(await invocar(WHATSAPP_INICIAR_CHANNEL, 'loja-a')).toMatchObject({
+      ok: false,
+      erro: { codigo: 'FALHA_INICIALIZACAO', mensagem: 'Não foi possível iniciar o WhatsApp.' },
+    });
     expect(await invocar(WHATSAPP_INICIAR_CHANNEL, 'loja-a')).toMatchObject({ ok: true });
 
     expect(cenario.iniciar).toHaveBeenCalledTimes(2);

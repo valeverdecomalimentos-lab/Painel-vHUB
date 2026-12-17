@@ -129,6 +129,61 @@ it('não responde à entrada anterior à retomada que aguardava outro envio na f
 });
 
 describe('AtendimentoWhatsapp', () => {
+  it('prepara a impressão antes da entrada e executa só após persistir e enviar a resposta', async () => {
+    await comAtendimento(async (_atendimento, canal, persistencia) => {
+      const registrarFalha = vi.fn<(codigo: string) => void>();
+      const ordem: string[] = [];
+      const preparar = vi.fn(() => {
+        ordem.push('preparar');
+        return Promise.resolve(async () => {
+          ordem.push('imprimir');
+          expect(canal.enviarMensagemAtendimento).toHaveBeenCalledOnce();
+          await expect(
+            persistencia.executar((t) =>
+              t.reservarEvento({
+                versao: 1,
+                canal: 'whatsapp_web',
+                lojaId: 'loja-teste',
+                ...MENSAGEM,
+                direcao: 'recebida',
+              }),
+            ),
+          ).resolves.toEqual({ ok: true, value: 'duplicado' });
+          const aviso = await persistencia.executar((t) =>
+            t.enfileirarMensagem({
+              versao: 1,
+              lojaId: 'loja-teste',
+              contatoId: MENSAGEM.contatoId,
+              correlacaoOrigem: 'producao-automatica',
+              idempotencia: 'aviso-producao-automatico',
+              finalidade: 'atendimento_solicitado',
+              criadaEmMs: Date.now(),
+              conteudo: { tipo: 'texto', texto: 'Pedido encaminhado para produção.' },
+            }),
+          );
+          expect(aviso.ok).toBe(true);
+          return 'producao-automatica';
+        });
+      });
+      const atendimento = new AtendimentoWhatsapp(persistencia, {
+        registrarFalha: (codigo) => {
+          registrarFalha(codigo);
+        },
+        prepararImpressaoAutomatica: preparar,
+      });
+      atendimento.observar(canal, 'loja-teste');
+      canal.emitir(MENSAGEM);
+      await atendimento.encerrar();
+      expect(preparar).toHaveBeenCalledWith('loja-teste', MENSAGEM.contatoId);
+      expect(ordem).toEqual(['preparar', 'imprimir']);
+      expect(canal.enviarMensagemAtendimento).toHaveBeenCalledTimes(2);
+      expect(canal.enviarMensagemAtendimento.mock.calls[1]?.[0].correlacaoOrigem).toBe(
+        'producao-automatica',
+      );
+      expect(registrarFalha).not.toHaveBeenCalled();
+    });
+  });
+
   it('preserva falha do aviso de produção e libera a fila para a próxima mensagem', async () => {
     await comAtendimento(async (atendimento, canal, persistencia, registrarFalha) => {
       vi.spyOn(persistencia, 'reservarMensagem').mockRejectedValueOnce(new Error('Aviso falhou'));

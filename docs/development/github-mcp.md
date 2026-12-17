@@ -6,7 +6,7 @@
 
 - O repositório possui o endpoint oficial `https://api.githubcopilot.com/mcp/` em `.mcp.json`,
   sem credenciais, para clientes compatíveis com OAuth.
-- O perfil local do Codex está configurado para ler um PAT da variável de ambiente
+- A configuração do Codex em `.codex/config.toml` lê um PAT da variável de ambiente
   `GITHUB_MCP_PAT`. O token não foi criado, lido nem gravado pelo projeto.
 - Commits locais continuam no Git/GitHub Desktop. O MCP atende operações remotas; ele não
   substitui `git commit` nem os hooks de qualidade.
@@ -49,7 +49,7 @@ if ([Environment]::GetEnvironmentVariable('GITHUB_MCP_PAT', 'User')) { 'configur
 ```
 
 Reinicie o Codex e abra `/mcp`; o servidor `github` deve aparecer ativo. O Codex lê a configuração
-local em `C:\Users\<usuário>\.codex\config.toml`, nunca a credencial de `.mcp.json`.
+do projeto em `.codex/config.toml`, mas o valor da credencial permanece somente no ambiente local.
 
 ## Commit e publicação normais
 
@@ -58,11 +58,40 @@ O fluxo local é sempre:
 ```powershell
 npm run verify
 git status --short
+git add <arquivos-intencionais>
 git commit -m "tipo: resumo curto"
-git push origin main
 ```
 
-O hook de pre-commit executa formatação, lint e varredura de segredos. Não use `--no-verify`.
+O hook de pre-commit executa formatação, lint e varredura de segredos. O post-commit tenta
+publicar commits na branch `painel/consumer-v2`. O pre-push executa `npm run verify`; se falhar,
+os commits permanecem locais. Não use `--no-verify`.
+
+### Recuperar um push esquecido
+
+Uma tarefa do Windows tenta novamente diariamente às 20h, enquanto o usuário estiver conectado.
+Para registrá-la ou atualizá-la para este clone:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-auto-push.ps1
+```
+
+Ela usa a autenticação Git já configurada no Windows; não armazena PAT ou senha. A tarefa chama
+o mesmo verificador do post-commit e só envia commits da branch `painel/consumer-v2` quando a
+árvore está limpa e o upstream é `origin/painel/consumer-v2`. Ela não cria commits ou branches,
+nem envia arquivos não commitados. O Git recusa conflitos sem force push.
+Computador desligado ou sem usuário conectado adia a tentativa; o Windows tenta executá-la
+quando possível. Para removê-la:
+
+```powershell
+Unregister-ScheduledTask -TaskName "Painel-vHUB Auto Push" -Confirm:$false
+```
+
+Árvore suja, branch/upstream diferentes ou conflito bloqueiam o envio; sincronize e revise.
+Alterações não commitadas não são salvas no GitHub; os bloqueios ficam visíveis no hook e no
+Histórico do Agendador. A automação não faz merge. Cada push inicia a CI do GitHub em qualquer
+branch; pull requests continuam validados contra `main`. Consulte o resultado em Actions com o
+GitHub MCP. O MCP não substitui `git commit` nem os hooks locais.
+
 Se um token vazar, revogue-o imediatamente em GitHub **Settings** → **Developer settings** →
 **Personal access tokens**, remova-o da variável do Windows e crie outro token somente se ainda
 for necessário.

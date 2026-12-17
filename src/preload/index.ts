@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- A ponte IPC do painel agrupa os contratos expostos ao renderer. */
 import { contextBridge, ipcRenderer } from 'electron';
 import { apiCampanhas } from './api-campanhas';
 import { PEDIDO_PREVIA, validarPreviaPedido } from '@contracts/previa-pedido';
@@ -112,7 +113,32 @@ import type {
   ValidacaoDownloadDrive,
 } from '@contracts/operacoes-integracoes';
 import { invocarIpcComLimite } from './invocar-ipc-com-limite';
-
+import {
+  CONSUMER_PARCEIRO_ESTADO,
+  CONSUMER_PARCEIRO_EMITIR,
+  CONSUMER_PARCEIRO_SERVICO_ESTADO,
+  CONSUMER_PARCEIRO_SERVICO_INICIAR,
+  CONSUMER_PARCEIRO_SERVICO_PARAR,
+  estadoServicoParceiroConsumerSchema,
+  estadoCredencialParceiroConsumerSchema,
+  emissaoCredencialParceiroConsumerSchema,
+} from '@contracts/configuracao-parceiro-consumer';
+import {
+  CONSUMER_CATALOGO_ESTADO,
+  CONSUMER_CATALOGO_IMPORTAR,
+  estadoCatalogoConsumerSchema,
+} from '@contracts/catalogo-exportado-consumer';
+import {
+  CONSUMER_PEDIDO_PREPARAR,
+  CONSUMER_PEDIDO_PUBLICAR,
+  CONSUMER_PEDIDO_ESTADO,
+  referenciaPublicacaoAtendimentoConsumerSchema,
+  entradaPublicacaoAtendimentoConsumerSchema,
+  resumoPublicacaoAtendimentoConsumerSchema,
+  comprovantePublicacaoAtendimentoConsumerSchema,
+  estadoPublicacaoAtendimentoConsumerSchema,
+} from '@contracts/publicacao-atendimento-consumer';
+const TEMPO_IMPORTACAO_CONSUMER_MS = 20 * 60_000;
 const api: PainelApi = {
   campanhas: apiCampanhas,
   pedidos: {
@@ -319,6 +345,95 @@ const api: PainelApi = {
     },
   },
   consumer: {
+    estadoPedido: async (id) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(
+            CONSUMER_PEDIDO_ESTADO,
+            referenciaPublicacaoAtendimentoConsumerSchema.parse({ id }),
+          ),
+          'A consulta da publicação excedeu o tempo limite.',
+        ),
+        (valor) => estadoPublicacaoAtendimentoConsumerSchema.nullable().parse(valor),
+      ),
+    prepararPedido: async (entrada) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(
+            CONSUMER_PEDIDO_PREPARAR,
+            entradaPublicacaoAtendimentoConsumerSchema.parse(entrada),
+          ),
+          'A conferência do pedido excedeu o tempo limite.',
+        ),
+        (valor) => resumoPublicacaoAtendimentoConsumerSchema.parse(valor),
+      ),
+    publicarPedido: async (entrada) =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(
+            CONSUMER_PEDIDO_PUBLICAR,
+            entradaPublicacaoAtendimentoConsumerSchema.parse(entrada),
+          ),
+          'A publicação pode ter sido concluída. Confira o Consumer antes de repetir.',
+        ),
+        (valor) => comprovantePublicacaoAtendimentoConsumerSchema.parse(valor),
+      ),
+    estadoCatalogo: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_CATALOGO_ESTADO),
+          'A consulta do cardápio Consumer excedeu o tempo limite.',
+        ),
+        (valor) => estadoCatalogoConsumerSchema.nullable().parse(valor),
+      ),
+    importarCatalogo: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_CATALOGO_IMPORTAR),
+          'A importação pode ter sido concluída. Consulte o estado antes de repetir.',
+        ),
+        (valor) => estadoCatalogoConsumerSchema.nullable().parse(valor),
+      ),
+    estadoParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_ESTADO),
+          'A consulta da credencial do parceiro excedeu o tempo limite.',
+        ),
+        (valor) => estadoCredencialParceiroConsumerSchema.parse(valor),
+      ),
+    emitirTokenParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_EMITIR),
+          'A emissão pode ter sido concluída. Consulte o estado antes de repetir.',
+        ),
+        (valor) => emissaoCredencialParceiroConsumerSchema.parse(valor),
+      ),
+    servicoParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_SERVICO_ESTADO),
+          'A consulta do serviço local excedeu o tempo limite.',
+        ),
+        (valor) => estadoServicoParceiroConsumerSchema.parse(valor),
+      ),
+    iniciarServicoParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_SERVICO_INICIAR),
+          'Confira se o serviço local iniciou antes de repetir.',
+        ),
+        (valor) => estadoServicoParceiroConsumerSchema.parse(valor),
+      ),
+    pararServicoParceiro: async () =>
+      validarResultadoPedidoOperacao(
+        await invocarIpcComLimite(
+          ipcRenderer.invoke(CONSUMER_PARCEIRO_SERVICO_PARAR),
+          'Confira se o serviço local parou antes de repetir.',
+        ),
+        (valor) => estadoServicoParceiroConsumerSchema.parse(valor),
+      ),
     monitoramento: async () =>
       validarResultadoMonitorConsumer(
         await invocarIpcComLimite(
@@ -331,6 +446,7 @@ const api: PainelApi = {
         await invocarIpcComLimite(
           ipcRenderer.invoke(MONITOR_CONSUMER_SALVAR, validarConfiguracaoMonitorConsumer(entrada)),
           'O salvamento da fonte excedeu o tempo limite. Consulte o estado antes de repetir.',
+          TEMPO_IMPORTACAO_CONSUMER_MS,
         ),
       ),
     verificarAtualizacao: async () =>
@@ -338,6 +454,7 @@ const api: PainelApi = {
         await invocarIpcComLimite(
           ipcRenderer.invoke(MONITOR_CONSUMER_VERIFICAR),
           'A verificação da fonte excedeu o tempo limite.',
+          TEMPO_IMPORTACAO_CONSUMER_MS,
         ),
       ),
     credencial: async () =>
@@ -386,5 +503,4 @@ const api: PainelApi = {
       >,
   },
 };
-
 contextBridge.exposeInMainWorld('painel', api);

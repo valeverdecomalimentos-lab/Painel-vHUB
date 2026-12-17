@@ -1,3 +1,4 @@
+import { reverterTransacaoSqlite } from './ciclo-conexao-sqlite';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { criarPerfilLoja, validarPerfilLoja, type PerfilLoja } from '@contracts/perfil-loja';
@@ -43,7 +44,7 @@ export class PerfilLojaSqlite {
           );
       this.banco.exec('COMMIT');
     } catch (erro) {
-      this.banco.exec('ROLLBACK');
+      reverterTransacaoSqlite(this.banco);
       throw erro;
     }
   }

@@ -1,5 +1,9 @@
 import type { ContextoInterpretacaoPedido } from '@contracts/ia-pedido';
-import { normalizarPedido, type PedidoAssistido } from '@domains/atendimento/pedido-assistido';
+import {
+  normalizarPedido,
+  itemEmMontagemPedido,
+  type PedidoAssistido,
+} from '@domains/atendimento/pedido-assistido';
 import type { PublicacaoCardapio } from '@domains/atendimento/publicacao-cardapio';
 import { resolverOpcaoAproximada } from '@domains/atendimento/opcao-aproximada-pedido';
 import { possuiRestricaoSensivelPedido } from '@domains/atendimento/restricoes-pedido';
@@ -22,7 +26,7 @@ export function criarContextoIaPedido(
   const pratos = (pub.pratos ?? []).filter((p) => p.publicado);
   const reduzida = reduzirMensagemPedido(pratos, mensagem);
   if (reduzida === undefined) return undefined;
-  const ultimo = pedido.itens.at(-1);
+  const ultimo = itemEmMontagemPedido(pedido);
   return {
     mensagem: reduzida,
     contextoLoja: '',

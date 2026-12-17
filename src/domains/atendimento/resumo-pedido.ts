@@ -1,4 +1,8 @@
-import { pagamentoPodeSerNaRetirada, type PedidoAssistido } from './pedido-assistido';
+import {
+  pagamentoPodeSerNaRetirada,
+  itemEmMontagemPedido,
+  type PedidoAssistido,
+} from './pedido-assistido';
 import { numerarOpcoesAtendimento } from './formatacao-atendimento';
 import { listaHortifrutiCompleta } from './lista-hortifruti';
 
@@ -72,7 +76,9 @@ function descricaoListaHortifruti(pedido: PedidoAssistido): string {
 }
 
 export function perguntarEtapaPedido(pedido: PedidoAssistido): string {
-  const item = pedido.itens.at(-1);
+  if (pedido.esclarecimentoPendente)
+    return 'Antes de finalizar, preciso esclarecer as quentinhas. Diga a quantidade, o prato, a guarnição e a salada de cada combinação. O que já estava anotado continua salvo.';
+  const item = itemEmMontagemPedido(pedido);
   const perguntas: Record<PedidoAssistido['etapa'], string> = {
     setor: `*Seu pedido é de qual setor?*\n\n${numerarOpcoesAtendimento(['Restaurante', 'Hortifruti e produtos'])}\n\nEnvie o número ou escreva *RESTAURANTE* ou *HORTIFRUTI*.\n\n*ATENDENTE* chama a loja.`,
     lista_hortifruti:
@@ -100,6 +106,9 @@ export function perguntarEtapaPedido(pedido: PedidoAssistido): string {
     ['modalidade', 'pagamento'].includes(pedido.etapa) &&
     pedido.itens.length < 8;
   return (
+    (pedido.itemEmMontagem === undefined
+      ? ''
+      : `*Quentinha ${String(pedido.itemEmMontagem + 1)} de ${String(pedido.itens.length)} · ${item?.prato.nome ?? ''}*\n\n`) +
     perguntas[pedido.etapa] +
     (podeAdicionar
       ? '\n\nQuer outra quentinha, com outro prato, guarnição ou salada? Envie *MAIS* para adicionar à mesma comanda antes de finalizar.'
@@ -135,7 +144,7 @@ function perguntarPagamento(pedido: PedidoAssistido): string {
 }
 
 function perguntarQuantidade(pedido: PedidoAssistido): string {
-  const item = pedido.itens.at(-1);
+  const item = itemEmMontagemPedido(pedido);
   return pedido.somenteQuentinhas
     ? `*Prato: ${item?.prato.nome ?? 'a escolher'}*\n\n*Quantas quentinhas iguais deste prato?*\nEnvie só a quantidade. Exemplo: *1* ou *2*.\n\nPara guarnições ou saladas diferentes, monte uma por vez e envie *MAIS* ao terminar as escolhas.`
     : item?.formato

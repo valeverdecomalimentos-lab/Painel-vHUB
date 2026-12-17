@@ -1,3 +1,4 @@
+import { reverterTransacaoSqlite } from './ciclo-conexao-sqlite';
 import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { EventoMensagemRecebida, MensagemSaidaAtendimento } from '@contracts/index';
@@ -35,6 +36,7 @@ export class ContinuidadeAtendimentoSqlite implements ControleContinuidadeAtendi
     private readonly banco: DatabaseSync,
     private readonly serializar: Serializador,
     private readonly agora: () => number = Date.now,
+    private readonly serializarProtegida: Serializador = serializar,
   ) {}
   prepararEntrada(
     evento: EventoMensagemRecebida,
@@ -152,7 +154,7 @@ export class ContinuidadeAtendimentoSqlite implements ControleContinuidadeAtendi
         this.banco.exec('COMMIT');
         return true;
       } catch (erro) {
-        this.banco.exec('ROLLBACK');
+        reverterTransacaoSqlite(this.banco);
         throw erro;
       }
     });
@@ -208,7 +210,7 @@ export class ContinuidadeAtendimentoSqlite implements ControleContinuidadeAtendi
   }
   assumir(loja: string, entrada: EntradaRetomadaBot): Promise<Readonly<{ assumidaEmMs: number }>> {
     entrada = validarEntradaRetomadaBot(entrada);
-    return this.serializar(() => {
+    return this.serializarProtegida(() => {
       this.banco.exec('BEGIN IMMEDIATE');
       try {
         const c = this.conversa(loja, entrada.contatoId);
@@ -230,7 +232,7 @@ export class ContinuidadeAtendimentoSqlite implements ControleContinuidadeAtendi
         this.banco.exec('COMMIT');
         return Promise.resolve({ assumidaEmMs: agora });
       } catch (erro) {
-        this.banco.exec('ROLLBACK');
+        reverterTransacaoSqlite(this.banco);
         throw erro;
       }
     });

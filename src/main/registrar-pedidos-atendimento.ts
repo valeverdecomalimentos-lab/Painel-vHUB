@@ -25,9 +25,11 @@ import { criarDocumentoPedido } from '@infrastructure/impressao/documento-pedido
 import { repositorioLogoLoja } from './registrar-perfil-loja';
 import { imprimirDocumento } from './registrar-impressao-cardapio';
 import { FalhaImpressoraSalva, conferirContextoImpressao } from './impressoras-disponiveis';
+import { pedidoPermiteImpressaoAutomatica } from '@domains/atendimento/impressao-automatica-pedido';
 import pino from 'pino';
 import type { ControleProducaoPedido, RegistroImpressaoPedido } from '@contracts/producao-pedido';
 const log = pino({ name: 'pedidos-atendimento' });
+const pedidosEmImpressao = new Set<string>();
 
 type Contexto = Readonly<{
   lojaAtiva: () => Promise<string>;
@@ -40,13 +42,21 @@ type Contexto = Readonly<{
 type PersistenciaPedidos = ControlePedidosAtendimento &
   ConfiguracaoPerfilLoja &
   Readonly<{ producao?: ControleProducaoPedido }>;
+type OpcoesImpressaoConferida = Readonly<{
+  persistencia: PersistenciaPedidos;
+  contexto: Contexto;
+  loja: string;
+  entrada: EntradaImpressaoPedido;
+  pai: BrowserWindow;
+  automatica?: boolean;
+}>;
 export function registrarPedidosAtendimento(
   persistencia: PersistenciaPedidos,
   contexto: Contexto,
 ): void {
-  const imprimindo = new Set<string>();
   const conferirLivre = (loja: string, id: string) => {
-    if (imprimindo.has(JSON.stringify([loja, id]))) throw new Error('Impressão em andamento.');
+    if (pedidosEmImpressao.has(JSON.stringify([loja, id])))
+      throw new Error('Impressão em andamento.');
   };
   ipcMain.handle(PEDIDOS_LISTAR, (_evento, valor: unknown) =>
     executar(contexto, async (loja) =>
@@ -90,22 +100,13 @@ export function registrarPedidosAtendimento(
     executar(contexto, async (loja) => {
       const entrada = validarEntradaImpressaoPedido(valor);
       conferirLivre(loja, entrada.id);
-      const chave = JSON.stringify([loja, entrada.id]);
-      imprimindo.add(chave);
-      try {
-        return await imprimirPedidoAtual({ persistencia, contexto, loja, entrada, evento });
-      } finally {
-        imprimindo.delete(chave);
-      }
+      return imprimirPedidoAtual({ persistencia, contexto, loja, entrada, evento });
     }),
   );
 }
 async function imprimirPedidoAtual({
-  persistencia,
-  contexto,
-  loja,
-  entrada,
   evento,
+  ...opcoes
 }: Readonly<{
   persistencia: PersistenciaPedidos;
   contexto: Contexto;
@@ -113,9 +114,39 @@ async function imprimirPedidoAtual({
   entrada: EntradaImpressaoPedido;
   evento: Electron.IpcMainInvokeEvent;
 }>) {
-  const documento = await prepararDocumentoPedido({ persistencia, contexto, loja, entrada });
   const pai = BrowserWindow.fromWebContents(evento.sender);
-  if (!pai || evento.senderFrame !== evento.sender.mainFrame) throw new Error('Janela inválida.');
+  if (!pai || !(pai instanceof BrowserWindow) || evento.senderFrame !== evento.sender.mainFrame)
+    throw new Error('Janela inválida.');
+  return imprimirPedidoConferido({ ...opcoes, pai });
+}
+
+export async function imprimirPedidoConferido(
+  opcoes: Parameters<typeof executarImpressaoPedido>[0],
+) {
+  const chave = JSON.stringify([opcoes.loja, opcoes.entrada.id]);
+  if (pedidosEmImpressao.has(chave)) throw new Error('Impressão em andamento.');
+  pedidosEmImpressao.add(chave);
+  try {
+    return await executarImpressaoPedido(opcoes);
+  } finally {
+    pedidosEmImpressao.delete(chave);
+  }
+}
+
+async function executarImpressaoPedido({
+  persistencia,
+  contexto,
+  loja,
+  entrada,
+  pai,
+  automatica = false,
+}: OpcoesImpressaoConferida) {
+  const documento = await prepararDocumentoPedido({ persistencia, contexto, loja, entrada });
+  if (
+    automatica &&
+    (!documento.perfil.impressaoAutomaticaPedidos || !documento.perfil.impressoraNome)
+  )
+    throw new Error('Selecione uma impressora e ative a impressão automática nesta loja.');
   let registro: RegistroImpressaoPedido | undefined;
   const sessao = contexto.sessaoWhatsapp?.(loja);
   let estado: 'enviada_impressora' | 'cancelada';
@@ -123,13 +154,19 @@ async function imprimirPedidoAtual({
     estado = await imprimirDocumento(documento.html, documento.formato, pai, {
       impressoraNome: documento.perfil.impressoraNome,
       verificarAntesDeImprimir: async () => {
-        conferirDocumento(
+        const atual = conferirDocumento(
           await persistencia.obterPedido(loja, entrada.id),
           entrada.revisao,
           entrada.acao,
         );
+        if (automatica && !pedidoPermiteImpressaoAutomatica(atual.pedido))
+          throw new Error('O pedido precisa de conferência antes de imprimir.');
         await conferirContextoImpressao(persistencia, contexto, loja, documento.perfil);
-        registro = await persistencia.producao?.reservarImpressaoPedido(loja, entrada);
+        registro = await persistencia.producao?.reservarImpressaoPedido(
+          loja,
+          entrada,
+          automatica ? { impressoraNome: documento.perfil.impressoraNome ?? '' } : undefined,
+        );
         if (entrada.acao === 'recebido' && !registro)
           throw new Error('Registro da impressão indisponível.');
       },
@@ -138,24 +175,45 @@ async function imprimirPedidoAtual({
     if (registro) await persistencia.producao?.concluirImpressaoPedido(registro, 'indeterminada');
     throw erro;
   }
-  if (registro) {
-    const correlacao = await persistencia.producao?.concluirImpressaoPedido(
-      registro,
-      estado,
-      sessao,
+  const correlacao = registro
+    ? await concluirImpressaoConferida({
+        persistencia,
+        contexto,
+        registro,
+        estado,
+        sessao,
+        automatica,
+      })
+    : undefined;
+  return { estado, ...(automatica && correlacao ? { correlacao } : {}) };
+}
+
+async function concluirImpressaoConferida({
+  persistencia,
+  contexto,
+  registro,
+  estado,
+  sessao,
+  automatica,
+}: Readonly<{
+  persistencia: PersistenciaPedidos;
+  contexto: Contexto;
+  registro: RegistroImpressaoPedido;
+  estado: 'enviada_impressora' | 'cancelada';
+  sessao: string | undefined;
+  automatica: boolean;
+}>): Promise<string | undefined> {
+  const correlacao = await persistencia.producao?.concluirImpressaoPedido(registro, estado, sessao);
+  if (!correlacao || automatica) return correlacao;
+  try {
+    await contexto.enviarAvisoProducao?.(registro.lojaId, correlacao);
+  } catch {
+    log.warn(
+      { codigo: 'AVISO_PRODUCAO_INDISPONIVEL' },
+      'Comanda impressa; aviso WhatsApp não confirmado.',
     );
-    if (correlacao) {
-      try {
-        await contexto.enviarAvisoProducao?.(loja, correlacao);
-      } catch {
-        log.warn(
-          { codigo: 'AVISO_PRODUCAO_INDISPONIVEL' },
-          'Comanda impressa; aviso WhatsApp não confirmado.',
-        );
-      }
-    }
   }
-  return { estado };
+  return undefined;
 }
 async function prepararDocumentoPedido({
   persistencia,

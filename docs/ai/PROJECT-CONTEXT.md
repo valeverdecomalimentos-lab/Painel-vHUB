@@ -1,9 +1,36 @@
 # Contexto do Projeto — Painel vHUB
 
 > Entrada rápida para qualquer IA, agente ou novo mantenedor.
-> Atualizado em 2026-10-23. Não substitui o Códice, os ADRs nem os documentos proprietários.
+> Atualizado em 2026-12-11. Não substitui o Códice, os ADRs nem os documentos proprietários.
+
+Prioridade de engenharia solicitada pelo proprietário: fortalecer o motor antes de ampliar a
+integração Consumer. Sequência e critérios em [`apiconsumer.md`](../../apiconsumer.md#0-fundação-v2-antes-da-ampliação-das-integrações);
+checkpoints da fundação em [`EXECUTION-PLAN.md`](EXECUTION-PLAN.md). Os pilotos comerciais continuam
+sujeitos às validações já registradas; a fundação não comprova homologação operacional.
+
+O [ADR-0041](../decisions/0041-credencial-padrao-em-backup-isolado.md) autoriza a tentativa
+automática da credencial pública padrão apenas na restauração temporária do backup Consumer.
+Credenciais personalizadas salvas no cofre têm prioridade. Um ensaio no executável empacotado,
+com perfil isolado e somente o link da pasta, importou 376 clientes e 621 produtos; a autorização
+financeira ficou desligada nesse ensaio.
+
+A fundação atual acrescenta ciclo SQLite com drenagem e recuperação compartilhada, referência
+sintética de carga, seletor de fontes por consulta e contratos separados para as quatro operações
+do parceiro Consumer. A revisão de prioridade sob saturação está em andamento. A seleção ainda usa
+fakes; publicação durável e composição HTTP passaram por simulador sintético. O painel emite token
+isolado por loja e inicia, sob comando, uma API de teste restrita ao loopback do mesmo computador.
+O vínculo com o pedido assistido e a homologação operacional permanecem pendentes.
+Evidência do protocolo e limitações estão em `apiconsumer.md`.
 
 ## 1. Estado em uma frase
+
+O [ADR-0042](../decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md) acrescenta
+combinações por quentinha, orientação contextual, recuperação de mal-entendidos, novo pedido
+separado do recebido e abas Cozinha/Conferência/Rascunhos/Histórico. Impressão automática depende
+de configuração explícita por loja e elegibilidade; implantação anterior continua manual.
+Piloto real de conversa e papel permanece necessário. A prioridade de arquitetura segue sendo
+motor independente dos adapters, com contingência por capacidade e um responsável por efeito;
+integrações oficiais adicionais permanecem no plano, sem troca automática de canal.
 
 O [ADR-0040](../decisions/0040-perfis-comportamentais-e-campanhas-manuais.md) implementa perfil
 comportamental local sobre o histórico disponível e caderno de lembretes para revisão. Campanhas
@@ -254,7 +281,7 @@ versionado. RepoWise mantém fatos regeneráveis do código em `.repowise/`, que
 - `docs/00-DISCOVERY-REPORT.md`: concluído;
 - `docs/01-TECHNOLOGY-DECISION.md`: concluído;
 - arquitetura alvo, dados, integrações, IA, segurança, update e migração: documentados;
-- ADRs 0001 a 0040: aceitos; donos descrevem atendimento, pedidos, impressão e consulta financeira própria com origem verificável;
+- ADRs 0001 a 0043: decisões registradas; donos descrevem atendimento, pedidos, impressão e consulta financeira própria com origem verificável;
 - shell Electron, domínio de atendimento, contratos e recepção transacional: implementados e
   testados;
 - preferência e opt-out por finalidade: implementados no domínio;

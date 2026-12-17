@@ -137,6 +137,7 @@ test('expõe os testes operacionais sem iniciar envio ou download automaticament
   await expect(window.getByRole('button', { name: 'Adicionar prato' })).toBeVisible();
   await window.getByRole('button', { name: 'Configurações', exact: true }).click();
   await window.getByRole('button', { name: 'Consumer e backup', exact: true }).click();
+  await window.getByText('Ferramentas técnicas de diagnóstico').click();
   await expect(
     window.getByRole('textbox', { name: 'Link compartilhado do backup no Google Drive' }),
   ).toBeVisible();
@@ -212,15 +213,17 @@ test('persiste a autorização financeira e avisa sobre ausência de origem vál
   await expect(financeiro).toBeEnabled();
   await expect(window.getByLabel('Pasta do backup para acompanhamento diário')).toHaveValue('');
   await financeiro.check();
-  await window.getByRole('button', { name: 'Salvar acompanhamento diário' }).click();
-  await expect(window.getByText('Fonte e autorização salvas para esta loja.')).toBeVisible();
+  await window.getByRole('button', { name: 'Salvar pasta e importar' }).click();
+  await expect(
+    window.getByText('Acompanhamento do Drive desativado para esta loja.'),
+  ).toBeVisible();
   await window.reload();
   await expect(window.getByRole('alert')).toContainText('Consultas financeiras bloqueadas');
   await window.getByRole('button', { name: 'Configurações', exact: true }).click();
   await window.getByRole('button', { name: 'Consumer e backup', exact: true }).click();
   await expect(financeiro).toBeEnabled();
   await expect(financeiro).toBeChecked();
-  await expect(window.getByRole('button', { name: 'Verificar atualização agora' })).toBeDisabled();
+  await expect(window.getByRole('button', { name: 'Atualizar dados agora' })).toBeDisabled();
 });
 
 test('retoma somente a conversa confirmada pela ponte real e mantém preferências sem criar saída', async () => {

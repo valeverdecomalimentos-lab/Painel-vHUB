@@ -1,3 +1,4 @@
+import { reverterTransacaoSqlite } from './ciclo-conexao-sqlite';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { CiclosAtendimentoSqlite } from './ciclos-atendimento-sqlite';
@@ -60,7 +61,7 @@ export class ControleConversasAtendimentoSqlite {
       this.banco.exec('COMMIT');
       return Promise.resolve(comprovante);
     } catch (erro) {
-      this.banco.exec('ROLLBACK');
+      reverterTransacaoSqlite(this.banco);
       throw erro;
     }
   }

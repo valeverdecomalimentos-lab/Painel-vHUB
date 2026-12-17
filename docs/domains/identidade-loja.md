@@ -58,8 +58,12 @@ amigável. Perfil antigo sem o campo lê como nulo/modo diálogo, sem regravar s
 Mesma persistência/auditoria do perfil, sem dado bruto de driver ou valor em log/auditoria.
 
 Impressora salva elimina seleção repetida do Windows após clicar em imprimir comanda/cardápio;
-não imprime ao salvar configuração, receber pedido ou aprovar. Comanda continua exigindo pedido
-aprovado e conferência humana. Para trocar, atualizar lista, escolher outra e salvar. Para remover,
+salvar a configuração não imprime. O [ADR-0042](../decisions/0042-pedidos-individuais-conversa-e-impressao-automatica.md)
+acrescenta uma opção explícita de impressão automática de novos pedidos completos e sem pendência.
+Ela exige impressora salva; configuração ausente conserva o caminho manual. Pedidos com dúvidas,
+observações ou solicitações livres seguem para conferência humana. Condições e recuperação pertencem
+a [Pedidos assistidos](pedidos-assistidos.md#impressão-automática-por-loja).
+Para trocar, atualizar lista, escolher outra e salvar. Para remover,
 escolher **Escolher no diálogo do Windows a cada impressão** e salvar. Não muda padrão global.
 
 Nome novo é conferido no main ao salvar. Seleção antiga removida do Windows permanece visível/salva
@@ -67,7 +71,8 @@ como não encontrada; pode editar outros campos do perfil ou limpar/trocar expli
 Antes de imprimir, conferir lista atual após carregar documento, depois loja/aplicativo/perfil e
 publicação vigente ou pedido aprovado/revisão/conclusão. Mudança exige atualizar e pedir nova
 impressão, sem escolher outro destino no mesmo clique. Enumeração tem limite de cinco segundos.
-Trava única entre documentos, uma cópia, timeout e limpeza permanecem.
+Trava única entre documentos, uma cópia, timeout e limpeza permanecem. Manual e automático
+compartilham a reserva de pedido; remover a impressora exige desativar a política automática.
 
 Falha/ausência não usa impressora padrão e não tenta novamente. Mensagem indica onde trocar a
 impressora; resultado duvidoso exige conferir fila e papel. Driver pode aceitar trabalho mesmo

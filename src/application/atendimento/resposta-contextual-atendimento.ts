@@ -7,7 +7,7 @@ import {
   cardapioEstaVigente,
   prazoPublicacaoCardapio,
 } from '@domains/atendimento/publicacao-cardapio';
-import { normalizarPedido } from '@domains/atendimento/pedido-assistido';
+import { normalizarPedido, itemEmMontagemPedido } from '@domains/atendimento/pedido-assistido';
 import { possuiRestricaoSensivelPedido } from '@domains/atendimento/restricoes-pedido';
 import {
   informacoesLojaAtendimento,
@@ -73,7 +73,7 @@ export function criarContextoRespostaAtendimento(
     pergunta: perguntaForaDaIa(ref, pergunta) ? '[omitido]' : sanitizada,
     aguardandoLoja: ref.estado === 'aguardando_humano',
     pedidoConfirmado: ref.pedido?.estado === 'aguardando_revisao',
-    itemAtual: ref.pedido?.itens.at(-1)?.prato.nome ?? null,
+    itemAtual: ref.pedido ? (itemEmMontagemPedido(ref.pedido)?.prato.nome ?? null) : null,
     pratos: pratos.map((p, i) => ({
       numero: i + 1,
       nome: p.nome,
@@ -164,7 +164,7 @@ function aberturaContextual(
 function descreverPedidoPreservado(ref: ReferenciaContinuidade): string {
   if (ref.pedido?.estado === 'aguardando_revisao')
     return '\n\nSeu pedido está com a equipe para conferência. O preparo ainda precisa ser confirmado; para mudar algo, envie *ATENDENTE*.';
-  const item = ref.pedido?.itens.at(-1);
+  const item = ref.pedido ? itemEmMontagemPedido(ref.pedido) : undefined;
   return item ? `\n\nSeu pedido com *${item.prato.nome}* continua anotado.` : '';
 }
 function detalharPrato(

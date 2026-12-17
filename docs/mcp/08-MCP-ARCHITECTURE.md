@@ -6,8 +6,8 @@
 Este documento é a **fonte única de verdade** sobre quais MCPs este projeto usa, por quê,
 e — igualmente importante (§72) — **quais foram rejeitados e por quê**.
 
-`.mcp.json` é a implementação. Este arquivo é a decisão. Nenhum servidor entra em
-`.mcp.json` sem uma linha aqui.
+`.mcp.json` é a implementação compartilhada; `.codex/config.toml` adapta a mesma lista ao Codex.
+Este arquivo é a decisão. Nenhum servidor entra nessas configurações sem uma linha aqui.
 
 ---
 
@@ -92,7 +92,7 @@ Reavaliar estes números a cada onda de migração (§82).
 | **Risco**             | **Médio** — pode editar arquivos. Mitigado por git + `arch:check` no pre-commit                  |
 | **Custo de contexto** | Médio. Mitigado pelo contexto `claude-code` (remove ferramentas que o cliente já tem)            |
 | **Licença / custo**   | MIT · gratuito · self-hosted                                                                     |
-| **Runtime**           | Python isolado via `uvx`, com pacote fixado em `serena-agent==1.7.0`                             |
+| **Runtime**           | Python 3.12 isolado via `uvx`, com pacote fixado em `serena-agent==1.7.0`                        |
 
 **Quando usar:** antes de qualquer alteração estrutural. É o executor obrigatório das
 regras §65 (_read before write_), §66 (_search before create_) e §67 (_impact before change_).
@@ -132,7 +132,7 @@ fotografia do legado contamine o índice semântico do produto alvo.
 | **Risco**             | **Baixo** — não modifica fonte                                                               |
 | **Custo de contexto** | Baixo. 10 ferramentas _task-shaped_, não 40 primitivas                                       |
 | **Licença / custo**   | AGPL-3.0 · gratuito · self-hosted · sem API key para o índice base                           |
-| **Runtime**           | Python (pip). Tree-sitter para TS/JS/Svelte entre 19 linguagens                              |
+| **Runtime**           | Python 3.12 isolado via `uvx`. Tree-sitter para TS/JS/Svelte entre 19 linguagens             |
 
 **Quando usar:**
 
@@ -241,9 +241,8 @@ manipula credenciais de IA e sessão do WhatsApp.
 
 1. `.mcp.json` mantém somente o endpoint público e versionável. Clientes que suportam OAuth
    podem autenticar por sua interface, sem criar token.
-2. O Codex local usa `~/.codex/config.toml`, fora do repositório, com
-   `bearer_token_env_var = "GITHUB_MCP_PAT"`. O valor do token permanece apenas na variável
-   de ambiente do usuário; nunca em `.mcp.json`, `.env`, terminal, chat ou Git.
+2. O Codex usa `.codex/config.toml`, com `bearer_token_env_var = "GITHUB_MCP_PAT"`. O valor
+   permanece apenas na variável do usuário; nunca em configuração, `.env`, terminal, chat ou Git.
 
 O GitHub MCP atua no repositório **remoto** (issues, PRs, releases e operações de API). O
 commit local continua sendo feito por `git` e passa pelos hooks de qualidade. A configuração,

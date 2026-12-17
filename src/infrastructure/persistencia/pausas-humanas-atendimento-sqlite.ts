@@ -1,3 +1,4 @@
+import { reverterTransacaoSqlite } from './ciclo-conexao-sqlite';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   DURACAO_PAUSA_HUMANA_MS,
@@ -52,7 +53,7 @@ export class PausasHumanasAtendimentoSqlite {
       }
       this.banco.exec('COMMIT');
     } catch (erro) {
-      this.banco.exec('ROLLBACK');
+      reverterTransacaoSqlite(this.banco);
       throw erro;
     }
   }

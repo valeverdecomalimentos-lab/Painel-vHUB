@@ -3,6 +3,36 @@ import { expect, it, vi } from 'vitest';
 import { criarPerfilLoja } from '@contracts/perfil-loja';
 import { EditorPerfilLoja } from './editor-perfil-loja';
 
+it('ativa impressão automática apenas com impressora salva e sem imprimir ao salvar', async () => {
+  const salvar = vi.spyOn(window.painel.loja, 'salvarPerfil');
+  const imprimir = vi.spyOn(window.painel.loja, 'imprimirCardapio');
+  const inicial = { perfil: criarPerfilLoja(), logoPreviewDataUrl: null };
+  const { unmount } = render(<EditorPerfilLoja inicial={inicial} onSalvo={vi.fn()} aba="perfil" />);
+  expect(screen.getByRole('checkbox', { name: /Imprimir automaticamente/ })).toBeDisabled();
+  unmount();
+  render(
+    <EditorPerfilLoja
+      inicial={{
+        perfil: { ...criarPerfilLoja(), impressoraNome: 'COZINHA' },
+        logoPreviewDataUrl: null,
+      }}
+      onSalvo={vi.fn()}
+      aba="perfil"
+    />,
+  );
+  const politica = screen.getByRole('checkbox', { name: /Imprimir automaticamente/ });
+  expect(politica).not.toBeChecked();
+  fireEvent.click(politica);
+  expect(salvar).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil e aparência' }));
+  await waitFor(() => {
+    expect(salvar).toHaveBeenCalledWith(
+      expect.objectContaining({ impressaoAutomaticaPedidos: true, impressoraNome: 'COZINHA' }),
+    );
+  });
+  expect(imprimir).not.toHaveBeenCalled();
+});
+
 it('busca e salva impressora pelo nome interno sem imprimir ao selecionar ou salvar', async () => {
   vi.spyOn(window.painel.loja, 'impressoras').mockResolvedValueOnce({
     ok: true,
@@ -32,6 +62,7 @@ it('busca e salva impressora pelo nome interno sem imprimir ao selecionar ou sal
   });
   expect(imprimir).not.toHaveBeenCalled();
 });
+
 it('impressora ausente continua selecionada e permite voltar ao diálogo do Windows', async () => {
   vi.spyOn(window.painel.loja, 'impressoras').mockResolvedValueOnce({ ok: true, valor: [] });
   const salvar = vi.spyOn(window.painel.loja, 'salvarPerfil');

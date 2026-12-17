@@ -113,22 +113,20 @@ describe('Pedido e outbox na mesma transação', () => {
         await receber('Rua Sintética\n808 Bairro Teste\nPagamento no pix', 'dados-juntos');
       else {
         await receber('Rua Sintética', 'rua-parcial');
-        expect((await atual.listarPedidos('loja'))[0]!.pedido.enderecoPendente).toBe(
-          'Rua Sintética',
-        );
-        await receber('808 Bairro Teste', 'numero-bairro');
+        expect((await atual.listarPedidos('loja'))[0]!.pedido.endereco).toBe('Rua Sintética');
+        expect((await atual.listarPedidos('loja'))[0]!.pedido.enderecoPendente).toBeUndefined();
         await receber('Pagamento no pix', 'pagamento');
       }
       expect((await atual.listarPedidos('loja'))[0]!.pedido).toMatchObject({
         etapa: 'salada',
-        endereco: 'Rua Sintética 808 Bairro Teste',
+        endereco: modo === 'juntos' ? 'Rua Sintética 808 Bairro Teste' : 'Rua Sintética',
         formaPagamento: 'pix',
         itens: [{ guarnicao: 'Aipim frito' }],
       });
       expect(await atual.listarPedidos('loja', { grupo: 'cozinha' })).toEqual([]);
       await receber('Sem salada', 'salada');
       await receber('entrega', 'modalidade');
-      const pedido = (await atual.listarPedidos('loja', { grupo: 'cozinha' }))[0]!.pedido;
+      const pedido = (await atual.listarPedidos('loja', { grupo: 'conferencia' }))[0]!.pedido;
       expect(pedido).toMatchObject({
         recebidoNaPrevia: true,
         modalidade: 'entrega',
@@ -143,7 +141,9 @@ describe('Pedido e outbox na mesma transação', () => {
         null,
       );
       expect(html.split('sem vinagrete')).toHaveLength(2);
-      expect(html).toContain('Rua Sintética 808 Bairro Teste');
+      expect(html).toContain(
+        modo === 'juntos' ? 'Rua Sintética 808 Bairro Teste' : 'Rua Sintética',
+      );
     },
   );
   it.each(['sem_ia', 'indisponivel', 'invalida', 'recusa', 'primeira_mensagem'] as const)(
@@ -186,6 +186,9 @@ describe('Pedido e outbox na mesma transação', () => {
         ],
       });
       expect((await receber.executar(entrada('retirada na loja', 'retirada-norma'))).ok).toBe(true);
+      expect(await atual.listarPedidos('loja', { grupo: 'cozinha' })).toEqual(
+        await atual.listarPedidos('loja'),
+      );
       const pedido = (await atual.listarPedidos('loja', { grupo: 'cozinha' }))[0]!.pedido;
       expect(pedido).toMatchObject({
         recebidoNaPrevia: true,
@@ -832,7 +835,7 @@ describe('IA governada com SQLite real e provedor simulado', () => {
     pedido = (await atual.listarPedidos('loja'))[0]!.pedido;
     expect(pedido.etapa).toBe('modalidade');
     expect((await receber.executar(entrada('entrega', 'nhoque-entrega'))).ok).toBe(true);
-    expect((await atual.listarPedidos('loja', { grupo: 'cozinha' }))[0]!.pedido).toMatchObject({
+    expect((await atual.listarPedidos('loja', { grupo: 'conferencia' }))[0]!.pedido).toMatchObject({
       recebidoNaPrevia: true,
       endereco: 'Rua Sintética, 10',
       formaPagamento: 'dinheiro',

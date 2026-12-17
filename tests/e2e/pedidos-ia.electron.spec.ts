@@ -118,12 +118,17 @@ test('mostra resumo limpo, exige conferência e aprova com revisão durável sem
   const janela = await app.firstWindow();
   await janela.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await janela.getByRole('button', { name: 'Pedidos e cozinha', exact: true }).click();
+  await expect(janela.getByRole('heading', { name: 'Cliente: 5511999999999' })).toHaveCount(0);
+  await janela.getByRole('button', { name: 'Conferência', exact: true }).click();
   await expect(janela.getByRole('heading', { name: 'Cliente: 5511999999999' })).toBeVisible();
+  await expect(janela.getByText('Conferência obrigatória', { exact: true })).toBeVisible();
   await expect(janela.getByText('987654321@lid', { exact: true })).toHaveCount(0);
   const aprovar = janela.getByRole('button', { name: 'Aprovar pedido para cozinha' });
   await expect(aprovar).toBeEnabled();
   await expect(janela.locator('.resumo-cozinha')).toContainText('feijão separado');
   await aprovar.click();
+  await expect(janela.getByText('Nenhum pedido aguardando conferência nesta loja.')).toBeVisible();
+  await janela.getByRole('button', { name: 'Cozinha', exact: true }).click();
   await expect(janela.getByText('Aprovado pela loja', { exact: true })).toBeVisible();
   await expect(janela.getByRole('button', { name: 'Imprimir comanda' })).toBeEnabled();
   await janela.getByText('Mais ações', { exact: true }).click();
@@ -176,27 +181,33 @@ test('edição humana, histórico e conclusão persistem pela ponte sandboxada s
     .getByLabel('Conferi estas alterações com o cliente e assumo o atendimento humano.')
     .check();
   await janela.getByRole('button', { name: 'Salvar alterações e revisar' }).click();
-  await expect(janela.getByText('Aguardando revisão da loja', { exact: true })).toBeVisible();
+  await expect(janela.getByRole('dialog', { name: 'Editar pedido', exact: true })).toHaveCount(0);
+  await janela.getByRole('button', { name: 'Conferência', exact: true }).click();
+  await expect(janela.getByText('Conferência obrigatória', { exact: true })).toBeVisible();
   await janela.reload();
   await janela.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await janela.getByRole('button', { name: 'Pedidos e cozinha', exact: true }).click();
+  await janela.getByRole('button', { name: 'Conferência', exact: true }).click();
+  await expect(janela.getByText('Conferência obrigatória', { exact: true })).toBeVisible();
   await expect(janela.locator('.resumo-cozinha')).toContainText('sem feijão');
   await expect(janela.locator('.resumo-cozinha')).toContainText('Débito · a conferir');
   await expect(janela.getByText('Linha do tempo do pedido', { exact: true })).toHaveCount(0);
   await janela.getByRole('button', { name: 'Aprovar pedido para cozinha' }).click();
+  await expect(janela.getByText('Nenhum pedido aguardando conferência nesta loja.')).toBeVisible();
+  await janela.getByRole('button', { name: 'Cozinha', exact: true }).click();
   await expect(janela.getByText('Aprovado pela loja', { exact: true })).toBeVisible();
   await janela.getByText('Mais ações', { exact: true }).click();
   await janela.getByRole('button', { name: 'Concluir pedido', exact: true }).click();
   await janela.getByRole('button', { name: 'Confirmar conclusão do pedido' }).click();
   await expect(janela.getByText('Nenhum pedido pronto para cozinha.')).toBeVisible();
-  await janela.getByRole('button', { name: 'Concluídos', exact: true }).click();
+  await janela.getByRole('button', { name: 'Histórico', exact: true }).click();
   await expect(janela.getByText('Concluído', { exact: true })).toBeVisible();
   await expect(janela.getByRole('button', { name: 'Editar pedido', exact: true })).toHaveCount(0);
   await janela.reload();
   await janela.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await janela.getByRole('button', { name: 'Pedidos e cozinha', exact: true }).click();
   await expect(janela.getByText('Nenhum pedido pronto para cozinha.')).toBeVisible();
-  await janela.getByRole('button', { name: 'Concluídos', exact: true }).click();
+  await janela.getByRole('button', { name: 'Histórico', exact: true }).click();
   await expect(janela.getByRole('heading', { name: 'Cliente: 5511999999999' })).toBeVisible();
   const perfil = await app.evaluate(({ app }) => app.getPath('userData'));
   expect(perfil).toContain('vhub-e2e-');
@@ -289,6 +300,7 @@ test('hortifruti permite texto livre, edição/revisão e prévia literal sem ca
   await janela.reload();
   await janela.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await janela.getByRole('button', { name: 'Pedidos e cozinha', exact: true }).click();
+  await janela.getByRole('button', { name: 'Conferência', exact: true }).click();
   await janela.getByText('Mais ações', { exact: true }).click();
   await janela.getByRole('button', { name: 'Editar pedido', exact: true }).click();
   await expect(janela.getByLabel('Quantidade da refeição 1')).toHaveCount(0);
@@ -300,8 +312,12 @@ test('hortifruti permite texto livre, edição/revisão e prévia literal sem ca
     .getByLabel('Conferi estas alterações com o cliente e assumo o atendimento humano.')
     .check();
   await janela.getByRole('button', { name: 'Salvar alterações e revisar' }).click();
-  await expect(janela.getByText('Aguardando revisão da loja', { exact: true })).toBeVisible();
+  await expect(janela.getByText('Conferência obrigatória', { exact: true })).toBeVisible();
   await janela.getByRole('button', { name: 'Aprovar pedido para cozinha' }).click();
+  await expect(janela.getByText('Nenhum pedido aguardando conferência nesta loja.')).toBeVisible();
+  await janela.getByRole('button', { name: 'Cozinha', exact: true }).click();
+  await expect(janela.getByText('Aprovado pela loja', { exact: true })).toBeVisible();
+  await janela.getByText('Mais ações', { exact: true }).click();
   await janela.getByRole('button', { name: 'Visualizar comanda antes de imprimir' }).click();
   const comanda = janela.frameLocator('iframe[title="Comanda para cozinha"]');
   await expect(comanda.getByText('PEDIDO · HORTIFRUTI')).toBeVisible();
@@ -354,6 +370,7 @@ test('cancelamento pela interface preserva pausa e histórico após reload', asy
   await janela.reload();
   await janela.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await janela.getByRole('button', { name: 'Pedidos e cozinha', exact: true }).click();
+  await janela.getByRole('button', { name: 'Conferência', exact: true }).click();
   await janela
     .locator('.cartao-pedido[data-situacao="aguardando_revisao"]')
     .getByText('Mais ações', { exact: true })
@@ -364,7 +381,7 @@ test('cancelamento pela interface preserva pausa e histórico após reload', asy
   await janela.reload();
   await janela.getByRole('button', { name: 'Atendimento', exact: true }).click();
   await janela.getByRole('button', { name: 'Pedidos e cozinha', exact: true }).click();
-  await janela.getByRole('button', { name: 'Concluídos', exact: true }).click();
+  await janela.getByRole('button', { name: 'Histórico', exact: true }).click();
   await expect(janela.getByRole('heading', { name: `Cliente: ${contato}` })).toBeVisible();
   const leitura = new DatabaseSync(join(perfil, 'atendimento.sqlite'), { readOnly: true });
   try {

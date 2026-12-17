@@ -53,6 +53,36 @@ export type {
 } from './canal-mensageria';
 export type { PainelApi } from './painel-api';
 export {
+  consultaEventosParceiroConsumerSchema,
+  validarConsultaEventosParceiroConsumer,
+} from './eventos-parceiro-consumer';
+export type { ConsultaEventosParceiroConsumer } from './eventos-parceiro-consumer';
+export {
+  detalhePedidoParceiroConsumerSchema,
+  validarDetalhePedidoParceiroConsumer,
+} from './detalhe-pedido-parceiro-consumer';
+export type { DetalhePedidoParceiroConsumer } from './detalhe-pedido-parceiro-consumer';
+export {
+  retornoDetalheParceiroConsumerSchema,
+  respostaRetornoDetalheParceiroConsumerSchema,
+  validarRetornoDetalheParceiroConsumer,
+  validarRespostaRetornoDetalheParceiroConsumer,
+} from './retorno-detalhe-parceiro-consumer';
+export type {
+  RetornoDetalheParceiroConsumer,
+  RespostaRetornoDetalheParceiroConsumer,
+} from './retorno-detalhe-parceiro-consumer';
+export {
+  alteracaoStatusPedidoParceiroConsumerSchema,
+  respostaStatusPedidoParceiroConsumerSchema,
+  validarAlteracaoStatusPedidoParceiroConsumer,
+  validarRespostaStatusPedidoParceiroConsumer,
+} from './status-pedido-parceiro-consumer';
+export type {
+  AlteracaoStatusPedidoParceiroConsumer,
+  RespostaStatusPedidoParceiroConsumer,
+} from './status-pedido-parceiro-consumer';
+export {
   CONSUMER_CONSULTAR_DRIVE_CHANNEL,
   CONSUMER_SINCRONIZAR_DRIVE_CHANNEL,
   CONSUMER_VALIDAR_RESTAURACAO_CHANNEL,

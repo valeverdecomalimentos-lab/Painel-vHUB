@@ -80,6 +80,29 @@ function normalizarTelefone(telefone: string): string | null {
   return digitos.length >= 12 && digitos.length <= 13 ? `${digitos}@c.us` : null;
 }
 
+function diagnosticarFalhaInicializacao(erro: unknown): string {
+  if (erro instanceof FalhaWhatsappWeb) return erro.message;
+  const codigo =
+    erro !== null && typeof erro === 'object' && 'code' in erro ? erro.code : undefined;
+  const detalhe = erro instanceof Error ? erro.message : '';
+  if (codigo === 'EACCES' || codigo === 'EPERM')
+    return 'O WhatsApp não conseguiu acessar o navegador ou a sessão local. Confira as permissões do Windows.';
+  if (
+    codigo === 'EBUSY' ||
+    /SingletonLock|profile.*in use|user data directory.*in use/iu.test(detalhe)
+  )
+    return 'A sessão local do WhatsApp está em uso por outro processo. Feche a outra janela antes de reconectar.';
+  if (/Chrome ou Edge não foi encontrado|Failed to launch|Browser was not found/iu.test(detalhe))
+    return 'O navegador não iniciou. Confira a instalação do Chrome ou Edge e tente novamente.';
+  if (
+    /ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION|Navigation timeout/iu.test(
+      detalhe,
+    )
+  )
+    return 'O WhatsApp Web não respondeu. Confira a conexão com a internet e tente novamente.';
+  return 'A inicialização do WhatsApp falhou. Confira Chrome ou Edge, internet e outra sessão aberta antes de tentar novamente.';
+}
+
 export class AdapterWhatsappWeb {
   private readonly instanciaId = randomUUID();
   private readonly clientId: string;
@@ -424,14 +447,13 @@ export class AdapterWhatsappWeb {
       this.cliente = cliente;
       this.anexarEventos(cliente, geracao);
       this.agendarLimiteInicializacao(cliente, geracao);
-      void cliente.inicializar().catch(() => {
-        this.falharSessao(cliente, geracao, 'Não foi possível iniciar o WhatsApp.');
+      void cliente.inicializar().catch((erro: unknown) => {
+        this.falharSessao(cliente, geracao, diagnosticarFalhaInicializacao(erro));
       });
       return this.consultarStatus();
     } catch (erro) {
       if (geracao !== this.geracao) return this.consultarStatus();
-      const mensagem =
-        erro instanceof FalhaWhatsappWeb ? erro.message : 'Não foi possível iniciar o WhatsApp.';
+      const mensagem = diagnosticarFalhaInicializacao(erro);
       this.erro = mensagem;
       this.mudarEstado('falhou');
       throw new FalhaWhatsappWeb('FALHA_INICIALIZACAO', mensagem);

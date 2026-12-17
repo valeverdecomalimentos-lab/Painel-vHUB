@@ -18,6 +18,9 @@ export function ehDuvidaInformativa(texto: string): boolean {
   return (
     texto.length <= 400 &&
     (texto.includes('?') ||
+      /\b(?:nao entendi|nao entendo|pode explicar|me (?:ajuda|ajude|explica)|estou confus[oa]|to confus[oa]|nao sei escolher)\b/u.test(
+        pergunta,
+      ) ||
       /^(?:qual|quais|como|onde|quando|voces|o que|que horas|tem |aceita|funciona)/u.test(pergunta))
   );
 }

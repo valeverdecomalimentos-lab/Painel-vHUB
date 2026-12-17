@@ -73,7 +73,8 @@ function CabecalhoClientes({
     <div className="cabecalho-operacional">
       <h2 className="text-xl font-semibold">Clientes projetados</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Perfil, histórico de compras e conta-corrente do último snapshot Consumer.
+        Perfil, histórico de compras e conta-corrente do último backup importado; não são consultas
+        ao vivo ao Consumer.
       </p>
       <p className="mt-3 text-xs text-muted-foreground">{textoSnapshot(lista)}</p>
     </div>
@@ -360,7 +361,7 @@ function celularValido(cliente: ClienteConsumer): boolean {
 function textoSnapshot(lista: ListaProjetadaConsumer<ClienteConsumer> | null): string {
   if (lista === null) return 'Consultando a projeção local...';
   if (lista.snapshot === null) return 'Nenhum snapshot Consumer foi importado nesta loja.';
-  return `${String(lista.registros.length)} clientes · importado em ${formatarData(lista.snapshot.importadoEm)} · checksum ${lista.snapshot.checksumAbreviado}…`;
+  return `${String(lista.registros.length)} clientes · backup de ${lista.snapshot.backupEm ? formatarData(lista.snapshot.backupEm) : 'data não informada'} · importado em ${formatarData(lista.snapshot.importadoEm)} · checksum ${lista.snapshot.checksumAbreviado}…`;
 }
 
 function formatarMoeda(valor: number | null): string {

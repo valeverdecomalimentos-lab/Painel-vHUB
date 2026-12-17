@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { BrowserWindow } from 'electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   criarPerfilLoja,
@@ -89,10 +90,8 @@ beforeEach(async () => {
   cenario.handlers.clear();
   cenario.janelas.length = 0;
   cenario.callback = null;
-  cenario.pai = {
-    isDestroyed: () => false,
-    webContents: { getPrintersAsync: cenario.impressoras },
-  };
+  cenario.pai = new BrowserWindow();
+  cenario.janelas.length = 0;
   cenario.impressoras
     .mockReset()
     .mockResolvedValue([{ name: 'FILA_INTERNA', displayName: 'Impressora da cozinha' }]);
